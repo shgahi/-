@@ -1984,7 +1984,7 @@ app.post('/api/broadcasts', requireAuth, async (req, res) => {
       db.counters.broadcasts += 1;
       const item = {
         id: db.counters.broadcasts, title: title.trim(), airDate: resolvedAirDate, airTime,
-        theme: theme || 'عام', presenters: presenters || req.user.fullName,
+        theme: theme || 'عام', presenters: String(presenters ?? '').trim(),
         supervisorName: isMgmt(req.user.role) ? req.user.fullName : 'الإدارة',
         status, officerChecked: false, reviewNote, segments: segs,
         createdAt: new Date().toISOString(),
@@ -1996,7 +1996,7 @@ app.post('/api/broadcasts', requireAuth, async (req, res) => {
     const r = await getPool().query(
       `INSERT INTO broadcasts (title, air_date, air_time, theme, presenters, supervisor_name, status, review_note, segments)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) RETURNING *`,
-      [title.trim(), resolvedAirDate, airTime, theme || 'عام', presenters || req.user.fullName, isMgmt(req.user.role) ? req.user.fullName : 'الإدارة', status, reviewNote, JSON.stringify(segs)]
+      [title.trim(), resolvedAirDate, airTime, theme || 'عام', String(presenters ?? '').trim(), isMgmt(req.user.role) ? req.user.fullName : 'الإدارة', status, reviewNote, JSON.stringify(segs)]
     );
     res.status(201).json({ broadcast: mapBroadcast(r.rows[0]) });
   } catch {
