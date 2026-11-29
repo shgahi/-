@@ -45,6 +45,15 @@ const isMgmt = (role) => MANAGEMENT_ROLES.includes(role);
 const isSupremePresident = (user) => Boolean(user && user.username === 'president');
 const canModerateChat = (user) =>
   Boolean(user && (isSupremePresident(user) || user.role === 'vice_president'));
+const ALLOWED_GROUP_COLORS = ['teal', 'amber', 'navy', 'emerald', 'rose', 'indigo'];
+const canManageGroups = (user) =>
+  Boolean(
+    user &&
+      (isSupremePresident(user) ||
+        isMgmt(user.role) ||
+        hasPerm(user, 'manage_activities') ||
+        hasPerm(user, 'manage_directory'))
+  );
 const CHAT_RETENTION_HOURS = 48;
 const CHAT_RETENTION_MS = CHAT_RETENTION_HOURS * 60 * 60 * 1000;
 const MAX_CHAT_IMAGE_CHARS = 2_000_000;
@@ -484,6 +493,7 @@ function createInitialData() {
       programReports: 0,
       certificates: 0,
       chatMessages: 0,
+      studentGroups: 0,
     },
     users: [
       {
@@ -615,6 +625,7 @@ function createInitialData() {
     },
     pushSubscriptions: [],
     pushVapidKeys: null,
+    studentGroups: [],
   };
 }
 
@@ -638,6 +649,7 @@ function readLocal() {
     programReports: 0,
     certificates: 0,
     chatMessages: 0,
+    studentGroups: 0,
     ...(parsed.counters || {}),
   };
   parsed.users = (parsed.users || []).map((u) => ({
@@ -690,6 +702,7 @@ function readLocal() {
   };
   parsed.pushSubscriptions = Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : [];
   parsed.pushVapidKeys = parsed.pushVapidKeys || null;
+  parsed.studentGroups = Array.isArray(parsed.studentGroups) ? parsed.studentGroups : [];
   return parsed;
 }
 
@@ -922,6 +935,17 @@ async function ensureReady() {
           public_key TEXT NOT NULL,
           private_key TEXT NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS student_groups (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          color TEXT NOT NULL DEFAULT 'teal',
+          leader_id INTEGER,
+          member_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+          notes TEXT NOT NULL DEFAULT '',
+          created_by_id INTEGER NOT NULL DEFAULT 1,
+          created_by_name TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
       const countRes = await p.query('SELECT COUNT(*)::int AS cnt FROM users');
@@ -3538,6 +3562,537 @@ app.patch('/api/chat/mute', requireAuth, async (req, res) => {
     res.json({ settings });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث حالة إسكات الدردشة' });
+  }
+});
+
+// ===== مجموعات الطلاب وقائد كل مجموعة =====
+const sanitizeGroupColor = (raw) =>
+  ALLOWED_GROUP_COLORS.includes(String(raw || '')) ? String(raw) : 'teal';
+
+const parseCleanGroupIdArray = (raw) => {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(new Set(raw.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0)));
+};
+
+function normalizeGroupMembersAndLeader(rawMembers, rawLeaderId) {
+  const seen = new Set();
+  const memberIds = [];
+  for (const id of rawMembers || []) {
+    const n = Number(id);
+    if (Number.isInteger(n) && n > 0 && !seen.has(n)) {
+      seen.add(n);
+      memberIds.push(n);
+    }
+  }
+  let leaderId =
+    rawLeaderId !== null && rawLeaderId !== undefined && Number.isInteger(Number(rawLeaderId)) && Number(rawLeaderId) > 0
+      ? Number(rawLeaderId)
+      : null;
+  if (leaderId !== null && !seen.has(leaderId)) {
+    memberIds.unshift(leaderId);
+  }
+  return { memberIds, leaderId };
+}
+
+const mapPgStudentGroup = (r) => ({
+  id: Number(r.id),
+  name: String(r.name || ''),
+  color: sanitizeGroupColor(r.color),
+  leaderId: r.leader_id === null || r.leader_id === undefined ? null : Number(r.leader_id),
+  memberIds: Array.isArray(r.member_ids)
+    ? r.member_ids.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0)
+    : [],
+  notes: String(r.notes || ''),
+  createdById: Number(r.created_by_id || 1),
+  createdByName: String(r.created_by_name || ''),
+  createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+});
+
+async function listAllUsersForGroups() {
+  await ensureReady();
+  if (!isNeon) {
+    return readLocal().users || [];
+  }
+  const r = await getPool().query('SELECT * FROM users ORDER BY id ASC');
+  return r.rows.map(mapUser);
+}
+
+async function listStudentGroupsDb() {
+  await ensureReady();
+  if (!isNeon) {
+    return readLocal().studentGroups || [];
+  }
+  const r = await getPool().query('SELECT * FROM student_groups ORDER BY id ASC');
+  return r.rows.map(mapPgStudentGroup);
+}
+
+app.get('/api/groups', requireAuth, async (_req, res) => {
+  try {
+    const [groups, allUsers] = await Promise.all([listStudentGroupsDb(), listAllUsersForGroups()]);
+    const studentsRoster = allUsers.map((u) => ({
+      id: u.id,
+      fullName: u.fullName,
+      memberCode: u.memberCode,
+      role: u.role,
+      unit: u.unit,
+      gradeOrDept: u.gradeOrDept || '',
+      points: Number(u.points || 0),
+      isActive: Boolean(u.isActive),
+    }));
+    res.json({ groups, studentsRoster });
+  } catch (err) {
+    console.error('List groups error:', err);
+    res.status(500).json({ error: 'تعذر جلب مجموعات الطلاب' });
+  }
+});
+
+app.post('/api/groups', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!canManageGroups(actor)) {
+      return res.status(403).json({ error: 'إدارة وتقسيم مجموعات الطلاب مخصصة للإدارة وأصحاب الصلاحية' });
+    }
+    const body = req.body || {};
+    const name = String(body.name || '').trim().slice(0, 80);
+    if (!name) return res.status(400).json({ error: 'يرجى إدخال اسم المجموعة' });
+
+    const allUsers = await listAllUsersForGroups();
+    const validIds = new Set(allUsers.map((u) => u.id));
+    const memberIdsRaw = parseCleanGroupIdArray(body.memberIds).filter((uid) => validIds.has(uid));
+    const rawLeader =
+      body.leaderId !== null && body.leaderId !== undefined && Number(body.leaderId) > 0
+        ? Number(body.leaderId)
+        : null;
+    const leaderIdRaw = rawLeader && validIds.has(rawLeader) ? rawLeader : null;
+    const norm = normalizeGroupMembersAndLeader(memberIdsRaw, leaderIdRaw);
+    const color = sanitizeGroupColor(body.color);
+    const notes = String(body.notes || '').trim().slice(0, 240);
+    const claimed = new Set(norm.memberIds);
+
+    await ensureReady();
+    if (!isNeon) {
+      const db = readLocal();
+      if (claimed.size > 0) {
+        db.studentGroups = db.studentGroups.map((g) => ({
+          ...g,
+          memberIds: g.memberIds.filter((uid) => !claimed.has(uid)),
+          leaderId: g.leaderId !== null && claimed.has(g.leaderId) ? null : g.leaderId,
+        }));
+      }
+      db.counters.studentGroups += 1;
+      const group = {
+        id: db.counters.studentGroups,
+        name,
+        color,
+        leaderId: norm.leaderId,
+        memberIds: norm.memberIds,
+        notes,
+        createdById: actor.id,
+        createdByName: actor.fullName,
+        createdAt: new Date().toISOString(),
+      };
+      db.studentGroups.push(group);
+      writeLocal(db);
+      return res.status(201).json({ group, groups: db.studentGroups });
+    }
+
+    const p = getPool();
+    if (claimed.size > 0) {
+      const existing = await p.query('SELECT * FROM student_groups');
+      for (const row of existing.rows) {
+        const g = mapPgStudentGroup(row);
+        const filtered = g.memberIds.filter((uid) => !claimed.has(uid));
+        const nextLeader = g.leaderId !== null && claimed.has(g.leaderId) ? null : g.leaderId;
+        if (filtered.length !== g.memberIds.length || nextLeader !== g.leaderId) {
+          await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+            JSON.stringify(filtered),
+            nextLeader,
+            g.id,
+          ]);
+        }
+      }
+    }
+    const inserted = await p.query(
+      `INSERT INTO student_groups (name, color, leader_id, member_ids, notes, created_by_id, created_by_name)
+       VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7) RETURNING *`,
+      [name, color, norm.leaderId, JSON.stringify(norm.memberIds), notes, actor.id, actor.fullName]
+    );
+    const group = mapPgStudentGroup(inserted.rows[0]);
+    const groups = await listStudentGroupsDb();
+    res.status(201).json({ group, groups });
+  } catch (err) {
+    console.error('Create group error:', err);
+    res.status(500).json({ error: 'تعذر إنشاء المجموعة' });
+  }
+});
+
+app.post('/api/groups/auto-divide', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!canManageGroups(actor)) {
+      return res.status(403).json({ error: 'تقسيم الطلاب لمجموعات مخصص للإدارة وأصحاب الصلاحية' });
+    }
+    const body = req.body || {};
+    if (!Array.isArray(body.groups) || body.groups.length === 0 || body.groups.length > 30) {
+      return res.status(400).json({ error: 'يرجى توفير مجموعة واحدة على الأقل للتقسيم (الحد الأقصى 30 مجموعة)' });
+    }
+
+    const allUsers = await listAllUsersForGroups();
+    const validIds = new Set(allUsers.map((u) => u.id));
+    const assignedGlobally = new Set();
+    const cleanBatch = body.groups.map((g, idx) => {
+      const name = String(g?.name || '').trim().slice(0, 80) || `المجموعة ${idx + 1}`;
+      const memberIds = parseCleanGroupIdArray(g?.memberIds).filter((uid) => {
+        if (!validIds.has(uid) || assignedGlobally.has(uid)) return false;
+        assignedGlobally.add(uid);
+        return true;
+      });
+      const rawLeader =
+        g?.leaderId !== null && g?.leaderId !== undefined && Number(g.leaderId) > 0
+          ? Number(g.leaderId)
+          : null;
+      let leaderId = null;
+      if (rawLeader && validIds.has(rawLeader)) {
+        if (memberIds.includes(rawLeader)) {
+          leaderId = rawLeader;
+        } else if (!assignedGlobally.has(rawLeader)) {
+          assignedGlobally.add(rawLeader);
+          memberIds.unshift(rawLeader);
+          leaderId = rawLeader;
+        }
+      }
+      return {
+        name,
+        color: sanitizeGroupColor(g?.color),
+        leaderId,
+        memberIds,
+        notes: String(g?.notes || '').trim().slice(0, 240),
+      };
+    });
+
+    await ensureReady();
+    const replaceExisting = Boolean(body.replaceExisting);
+    if (!isNeon) {
+      const db = readLocal();
+      if (replaceExisting) {
+        db.studentGroups = [];
+      } else if (assignedGlobally.size > 0) {
+        db.studentGroups = db.studentGroups.map((g) => ({
+          ...g,
+          memberIds: g.memberIds.filter((uid) => !assignedGlobally.has(uid)),
+          leaderId: g.leaderId !== null && assignedGlobally.has(g.leaderId) ? null : g.leaderId,
+        }));
+      }
+      const now = new Date().toISOString();
+      for (const g of cleanBatch) {
+        db.counters.studentGroups += 1;
+        db.studentGroups.push({
+          id: db.counters.studentGroups,
+          name: g.name,
+          color: g.color,
+          leaderId: g.leaderId,
+          memberIds: g.memberIds,
+          notes: g.notes,
+          createdById: actor.id,
+          createdByName: actor.fullName,
+          createdAt: now,
+        });
+      }
+      writeLocal(db);
+      return res.status(201).json({ groups: db.studentGroups });
+    }
+
+    const p = getPool();
+    if (replaceExisting) {
+      await p.query('DELETE FROM student_groups');
+    } else if (assignedGlobally.size > 0) {
+      const existing = await p.query('SELECT * FROM student_groups');
+      for (const row of existing.rows) {
+        const g = mapPgStudentGroup(row);
+        const filtered = g.memberIds.filter((uid) => !assignedGlobally.has(uid));
+        const nextLeader = g.leaderId !== null && assignedGlobally.has(g.leaderId) ? null : g.leaderId;
+        if (filtered.length !== g.memberIds.length || nextLeader !== g.leaderId) {
+          await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+            JSON.stringify(filtered),
+            nextLeader,
+            g.id,
+          ]);
+        }
+      }
+    }
+    for (const g of cleanBatch) {
+      await p.query(
+        `INSERT INTO student_groups (name, color, leader_id, member_ids, notes, created_by_id, created_by_name)
+         VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7)`,
+        [g.name, g.color, g.leaderId, JSON.stringify(g.memberIds), g.notes, actor.id, actor.fullName]
+      );
+    }
+    const groups = await listStudentGroupsDb();
+    res.status(201).json({ groups });
+  } catch (err) {
+    console.error('Auto-divide groups error:', err);
+    res.status(500).json({ error: 'تعذر حفظ تقسيم المجموعات' });
+  }
+});
+
+app.patch('/api/groups/:id', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!canManageGroups(actor)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل مجموعات الطلاب' });
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
+    }
+    const body = req.body || {};
+    const allUsers = await listAllUsersForGroups();
+    const validIds = new Set(allUsers.map((u) => u.id));
+
+    let cleanName;
+    if (body.name !== undefined) {
+      cleanName = String(body.name).trim().slice(0, 80);
+      if (!cleanName) return res.status(400).json({ error: 'لا يمكن ترك اسم المجموعة فارغاً' });
+    }
+
+    let cleanLeader;
+    if (body.leaderId !== undefined) {
+      if (body.leaderId === null || Number(body.leaderId) <= 0) {
+        cleanLeader = null;
+      } else {
+        const lid = Number(body.leaderId);
+        if (!validIds.has(lid)) return res.status(400).json({ error: 'الطالب المختار كقائد غير موجود' });
+        cleanLeader = lid;
+      }
+    }
+
+    const cleanMembers = body.memberIds !== undefined
+      ? parseCleanGroupIdArray(body.memberIds).filter((uid) => validIds.has(uid))
+      : undefined;
+
+    await ensureReady();
+    if (!isNeon) {
+      const db = readLocal();
+      const idx = db.studentGroups.findIndex((g) => g.id === id);
+      if (idx === -1) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+      const current = db.studentGroups[idx];
+      const nextMembersRaw = cleanMembers !== undefined ? cleanMembers : current.memberIds;
+      let nextLeaderRaw = cleanLeader !== undefined ? cleanLeader : current.leaderId;
+      if (cleanMembers !== undefined && cleanLeader === undefined && nextLeaderRaw !== null) {
+        if (!nextMembersRaw.includes(nextLeaderRaw)) nextLeaderRaw = null;
+      }
+      const norm = normalizeGroupMembersAndLeader(nextMembersRaw, nextLeaderRaw);
+      const claimed = new Set(norm.memberIds);
+      db.studentGroups = db.studentGroups.map((g, i) => {
+        if (i === idx) {
+          return {
+            ...g,
+            name: cleanName !== undefined ? cleanName : g.name,
+            color: body.color !== undefined ? sanitizeGroupColor(body.color) : g.color,
+            notes: body.notes !== undefined ? String(body.notes).trim().slice(0, 240) : g.notes,
+            memberIds: norm.memberIds,
+            leaderId: norm.leaderId,
+          };
+        }
+        return {
+          ...g,
+          memberIds: g.memberIds.filter((uid) => !claimed.has(uid)),
+          leaderId: g.leaderId !== null && claimed.has(g.leaderId) ? null : g.leaderId,
+        };
+      });
+      writeLocal(db);
+      return res.json({ group: db.studentGroups[idx], groups: db.studentGroups });
+    }
+
+    const p = getPool();
+    const existingRes = await p.query('SELECT * FROM student_groups WHERE id = $1 LIMIT 1', [id]);
+    if (!existingRes.rows[0]) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+    const current = mapPgStudentGroup(existingRes.rows[0]);
+    const nextMembersRaw = cleanMembers !== undefined ? cleanMembers : current.memberIds;
+    let nextLeaderRaw = cleanLeader !== undefined ? cleanLeader : current.leaderId;
+    if (cleanMembers !== undefined && cleanLeader === undefined && nextLeaderRaw !== null) {
+      if (!nextMembersRaw.includes(nextLeaderRaw)) nextLeaderRaw = null;
+    }
+    const norm = normalizeGroupMembersAndLeader(nextMembersRaw, nextLeaderRaw);
+    const claimed = new Set(norm.memberIds);
+    if (claimed.size > 0) {
+      const others = await p.query('SELECT * FROM student_groups WHERE id <> $1', [id]);
+      for (const row of others.rows) {
+        const g = mapPgStudentGroup(row);
+        const filtered = g.memberIds.filter((uid) => !claimed.has(uid));
+        const nextLeader = g.leaderId !== null && claimed.has(g.leaderId) ? null : g.leaderId;
+        if (filtered.length !== g.memberIds.length || nextLeader !== g.leaderId) {
+          await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+            JSON.stringify(filtered),
+            nextLeader,
+            g.id,
+          ]);
+        }
+      }
+    }
+    const updatedRes = await p.query(
+      `UPDATE student_groups SET name=$1, color=$2, leader_id=$3, member_ids=$4::jsonb, notes=$5
+       WHERE id=$6 RETURNING *`,
+      [
+        cleanName !== undefined ? cleanName : current.name,
+        body.color !== undefined ? sanitizeGroupColor(body.color) : current.color,
+        norm.leaderId,
+        JSON.stringify(norm.memberIds),
+        body.notes !== undefined ? String(body.notes).trim().slice(0, 240) : current.notes,
+        id,
+      ]
+    );
+    const group = mapPgStudentGroup(updatedRes.rows[0]);
+    const groups = await listStudentGroupsDb();
+    res.json({ group, groups });
+  } catch (err) {
+    console.error('Update group error:', err);
+    res.status(500).json({ error: 'تعذر تحديث بيانات المجموعة' });
+  }
+});
+
+app.post('/api/groups/:id/assign-student', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!canManageGroups(actor)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية نقل أو تعيين الطلاب في المجموعات' });
+    }
+    const groupId = Number(req.params.id);
+    const studentId = Number(req.body?.studentId);
+    const makeLeader = Boolean(req.body?.makeLeader);
+    if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(studentId) || studentId <= 0) {
+      return res.status(400).json({ error: 'بيانات المجموعة أو الطالب غير صالحة' });
+    }
+    const targetUser = await findUserById(studentId);
+    if (!targetUser) return res.status(404).json({ error: 'الطالب غير موجود' });
+
+    await ensureReady();
+    if (!isNeon) {
+      const db = readLocal();
+      if (!db.studentGroups.some((g) => g.id === groupId)) {
+        return res.status(404).json({ error: 'المجموعة غير موجودة' });
+      }
+      db.studentGroups = db.studentGroups.map((g) => {
+        if (g.id === groupId) {
+          const nextMembers = g.memberIds.includes(studentId) ? g.memberIds : [...g.memberIds, studentId];
+          return { ...g, memberIds: nextMembers, leaderId: makeLeader ? studentId : g.leaderId };
+        }
+        return {
+          ...g,
+          memberIds: g.memberIds.filter((uid) => uid !== studentId),
+          leaderId: g.leaderId === studentId ? null : g.leaderId,
+        };
+      });
+      writeLocal(db);
+      return res.json({ groups: db.studentGroups });
+    }
+
+    const p = getPool();
+    const targetRes = await p.query('SELECT * FROM student_groups WHERE id = $1 LIMIT 1', [groupId]);
+    if (!targetRes.rows[0]) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+    const allRes = await p.query('SELECT * FROM student_groups');
+    for (const row of allRes.rows) {
+      const g = mapPgStudentGroup(row);
+      if (g.id === groupId) {
+        const nextMembers = g.memberIds.includes(studentId) ? g.memberIds : [...g.memberIds, studentId];
+        const nextLeader = makeLeader ? studentId : g.leaderId;
+        await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+          JSON.stringify(nextMembers),
+          nextLeader,
+          g.id,
+        ]);
+      } else if (g.memberIds.includes(studentId) || g.leaderId === studentId) {
+        const filtered = g.memberIds.filter((uid) => uid !== studentId);
+        const nextLeader = g.leaderId === studentId ? null : g.leaderId;
+        await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+          JSON.stringify(filtered),
+          nextLeader,
+          g.id,
+        ]);
+      }
+    }
+    const groups = await listStudentGroupsDb();
+    res.json({ groups });
+  } catch (err) {
+    console.error('Assign student to group error:', err);
+    res.status(500).json({ error: 'تعذر إضافة الطالب للمجموعة' });
+  }
+});
+
+app.post('/api/groups/:id/remove-student', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!canManageGroups(actor)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية إزالة الطلاب من المجموعات' });
+    }
+    const groupId = Number(req.params.id);
+    const studentId = Number(req.body?.studentId);
+    if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(studentId) || studentId <= 0) {
+      return res.status(400).json({ error: 'بيانات المجموعة أو الطالب غير صالحة' });
+    }
+
+    await ensureReady();
+    if (!isNeon) {
+      const db = readLocal();
+      const idx = db.studentGroups.findIndex((g) => g.id === groupId);
+      if (idx === -1) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+      const g = db.studentGroups[idx];
+      db.studentGroups[idx] = {
+        ...g,
+        memberIds: g.memberIds.filter((uid) => uid !== studentId),
+        leaderId: g.leaderId === studentId ? null : g.leaderId,
+      };
+      writeLocal(db);
+      return res.json({ groups: db.studentGroups });
+    }
+
+    const p = getPool();
+    const targetRes = await p.query('SELECT * FROM student_groups WHERE id = $1 LIMIT 1', [groupId]);
+    if (!targetRes.rows[0]) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+    const g = mapPgStudentGroup(targetRes.rows[0]);
+    const filtered = g.memberIds.filter((uid) => uid !== studentId);
+    const nextLeader = g.leaderId === studentId ? null : g.leaderId;
+    await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+      JSON.stringify(filtered),
+      nextLeader,
+      groupId,
+    ]);
+    const groups = await listStudentGroupsDb();
+    res.json({ groups });
+  } catch (err) {
+    console.error('Remove student from group error:', err);
+    res.status(500).json({ error: 'تعذر إزالة الطالب من المجموعة' });
+  }
+});
+
+app.delete('/api/groups/:id', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!canManageGroups(actor)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية حذف المجموعات' });
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
+    }
+
+    await ensureReady();
+    if (!isNeon) {
+      const db = readLocal();
+      const prev = db.studentGroups.length;
+      db.studentGroups = db.studentGroups.filter((g) => g.id !== id);
+      if (db.studentGroups.length === prev) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+      writeLocal(db);
+      return res.json({ ok: true, groups: db.studentGroups });
+    }
+
+    const r = await getPool().query('DELETE FROM student_groups WHERE id = $1', [id]);
+    if ((r.rowCount ?? 0) === 0) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+    const groups = await listStudentGroupsDb();
+    res.json({ ok: true, groups });
+  } catch (err) {
+    console.error('Delete group error:', err);
+    res.status(500).json({ error: 'تعذر حذف المجموعة' });
   }
 });
 
