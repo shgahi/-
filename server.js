@@ -54,6 +54,14 @@ const canManageGroups = (user) =>
         hasPerm(user, 'manage_activities') ||
         hasPerm(user, 'manage_directory'))
   );
+const canAccessGroup = (user, group) => {
+  if (!user || !group) return false;
+  if (canManageGroups(user)) return true;
+  const uid = Number(user.id);
+  if (!Number.isInteger(uid) || uid <= 0) return false;
+  if (group.leaderId === uid) return true;
+  return Array.isArray(group.memberIds) && group.memberIds.includes(uid);
+};
 const CHAT_RETENTION_HOURS = 48;
 const CHAT_RETENTION_MS = CHAT_RETENTION_HOURS * 60 * 60 * 1000;
 const MAX_CHAT_IMAGE_CHARS = 2_000_000;
@@ -494,6 +502,8 @@ function createInitialData() {
       certificates: 0,
       chatMessages: 0,
       studentGroups: 0,
+      groupMissions: 0,
+      groupChatMessages: 0,
     },
     users: [
       {
@@ -626,6 +636,8 @@ function createInitialData() {
     pushSubscriptions: [],
     pushVapidKeys: null,
     studentGroups: [],
+    groupMissions: [],
+    groupChatMessages: [],
   };
 }
 
@@ -650,6 +662,8 @@ function readLocal() {
     certificates: 0,
     chatMessages: 0,
     studentGroups: 0,
+    groupMissions: 0,
+    groupChatMessages: 0,
     ...(parsed.counters || {}),
   };
   parsed.users = (parsed.users || []).map((u) => ({
@@ -703,6 +717,8 @@ function readLocal() {
   parsed.pushSubscriptions = Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : [];
   parsed.pushVapidKeys = parsed.pushVapidKeys || null;
   parsed.studentGroups = Array.isArray(parsed.studentGroups) ? parsed.studentGroups : [];
+  parsed.groupMissions = Array.isArray(parsed.groupMissions) ? parsed.groupMissions : [];
+  parsed.groupChatMessages = Array.isArray(parsed.groupChatMessages) ? parsed.groupChatMessages : [];
   return parsed;
 }
 
@@ -947,6 +963,35 @@ async function ensureReady() {
           created_by_name TEXT NOT NULL DEFAULT '',
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        CREATE TABLE IF NOT EXISTS group_missions (
+          id SERIAL PRIMARY KEY,
+          group_id INTEGER NOT NULL REFERENCES student_groups(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL DEFAULT 'mission',
+          title TEXT NOT NULL,
+          details TEXT NOT NULL DEFAULT '',
+          due_date TEXT NOT NULL DEFAULT '',
+          priority TEXT NOT NULL DEFAULT 'normal',
+          status TEXT NOT NULL DEFAULT 'pending',
+          created_by_id INTEGER NOT NULL DEFAULT 0,
+          created_by_name TEXT NOT NULL DEFAULT '',
+          updated_by_name TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_group_missions_group_id ON group_missions (group_id);
+        CREATE TABLE IF NOT EXISTS group_chat_messages (
+          id SERIAL PRIMARY KEY,
+          group_id INTEGER NOT NULL REFERENCES student_groups(id) ON DELETE CASCADE,
+          sender_id INTEGER NOT NULL,
+          sender_name TEXT NOT NULL,
+          sender_role TEXT NOT NULL,
+          sender_is_supreme BOOLEAN NOT NULL DEFAULT FALSE,
+          sender_is_leader BOOLEAN NOT NULL DEFAULT FALSE,
+          text_content TEXT NOT NULL DEFAULT '',
+          image_data TEXT,
+          reply_to JSONB,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_group_chat_group_id ON group_chat_messages (group_id);
       `);
       const countRes = await p.query('SELECT COUNT(*)::int AS cnt FROM users');
       if (countRes.rows[0].cnt === 0) {
@@ -3139,6 +3184,15 @@ function broadcastChatPresence() {
   broadcastChatEvent({ type: 'chat:presence', onlineUsers: getOnlineChatUsers() });
 }
 
+function broadcastGroupChatEvent(group, payload) {
+  const raw = JSON.stringify(payload);
+  for (const c of chatClients) {
+    if (c.ws.readyState !== WebSocket.OPEN) continue;
+    if (!canAccessGroup(c.user, group)) continue;
+    try { c.ws.send(raw); } catch { /* ignore */ }
+  }
+}
+
 app.get('/api/chat/state', requireAuth, async (_req, res) => {
   try {
     const [messages, settings] = await Promise.all([listChatMessages(150), getChatSettings()]);
@@ -3776,6 +3830,8 @@ app.post('/api/groups/auto-divide', requireAuth, async (req, res) => {
       const db = readLocal();
       if (replaceExisting) {
         db.studentGroups = [];
+        db.groupMissions = [];
+        db.groupChatMessages = [];
       } else if (assignedGlobally.size > 0) {
         db.studentGroups = db.studentGroups.map((g) => ({
           ...g,
@@ -4082,6 +4138,8 @@ app.delete('/api/groups/:id', requireAuth, async (req, res) => {
       const prev = db.studentGroups.length;
       db.studentGroups = db.studentGroups.filter((g) => g.id !== id);
       if (db.studentGroups.length === prev) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+      db.groupMissions = (db.groupMissions || []).filter((m) => m.groupId !== id);
+      db.groupChatMessages = (db.groupChatMessages || []).filter((c) => c.groupId !== id);
       writeLocal(db);
       return res.json({ ok: true, groups: db.studentGroups });
     }
@@ -4093,6 +4151,358 @@ app.delete('/api/groups/:id', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Delete group error:', err);
     res.status(500).json({ error: 'تعذر حذف المجموعة' });
+  }
+});
+
+// ===== مهام ومبادرات المجموعات + شات كل مجموعة =====
+const mapPgGroupMission = (r) => ({
+  id: Number(r.id),
+  groupId: Number(r.group_id),
+  kind: String(r.kind || '') === 'initiative' ? 'initiative' : 'mission',
+  title: String(r.title || ''),
+  details: String(r.details || ''),
+  dueDate: String(r.due_date || ''),
+  priority: String(r.priority || '') === 'high' ? 'high' : 'normal',
+  status: ['pending', 'in_progress', 'completed'].includes(String(r.status || '')) ? String(r.status) : 'pending',
+  createdById: Number(r.created_by_id || 0),
+  createdByName: String(r.created_by_name || ''),
+  updatedByName: String(r.updated_by_name || ''),
+  createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+});
+
+const mapPgGroupChatMessage = (r) => {
+  let replyTo = null;
+  if (r.reply_to) {
+    try {
+      const obj = typeof r.reply_to === 'string' ? JSON.parse(r.reply_to) : r.reply_to;
+      if (obj && Number.isFinite(Number(obj.id))) {
+        replyTo = {
+          id: Number(obj.id),
+          senderName: String(obj.senderName || ''),
+          snippet: String(obj.snippet || ''),
+        };
+      }
+    } catch { replyTo = null; }
+  }
+  return {
+    id: Number(r.id),
+    groupId: Number(r.group_id),
+    senderId: Number(r.sender_id),
+    senderName: String(r.sender_name || ''),
+    senderRole: String(r.sender_role || 'member'),
+    senderIsSupreme: Boolean(r.sender_is_supreme),
+    senderIsLeader: Boolean(r.sender_is_leader),
+    text: String(r.text_content || ''),
+    imageData: r.image_data ? String(r.image_data) : null,
+    replyTo,
+    createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+  };
+};
+
+async function findStudentGroupByIdDb(id) {
+  await ensureReady();
+  if (!isNeon) {
+    return (readLocal().studentGroups || []).find((g) => g.id === id) || null;
+  }
+  const r = await getPool().query('SELECT * FROM student_groups WHERE id = $1 LIMIT 1', [id]);
+  return r.rows[0] ? mapPgStudentGroup(r.rows[0]) : null;
+}
+
+app.get('/api/groups/:id/missions', requireAuth, async (req, res) => {
+  try {
+    const groupId = Number(req.params.id);
+    if (!Number.isInteger(groupId) || groupId <= 0) {
+      return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
+    }
+    const group = await findStudentGroupByIdDb(groupId);
+    if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+    if (!canAccessGroup(req.user, group)) {
+      return res.status(403).json({ error: 'هذا القسم متاح لإدارة النشاط وأعضاء هذه المجموعة فقط' });
+    }
+    if (!isNeon) {
+      const missions = (readLocal().groupMissions || [])
+        .filter((m) => m.groupId === groupId)
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      return res.json({ missions });
+    }
+    const r = await getPool().query('SELECT * FROM group_missions WHERE group_id = $1 ORDER BY id DESC', [groupId]);
+    res.json({ missions: r.rows.map(mapPgGroupMission) });
+  } catch (err) {
+    console.error('List group missions error:', err);
+    res.status(500).json({ error: 'تعذر جلب مهام ومبادرات المجموعة' });
+  }
+});
+
+app.post('/api/groups/:id/missions', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!canManageGroups(actor)) {
+      return res.status(403).json({ error: 'إرسال المهام والمبادرات للمجموعات مخصص لإدارة النشاط فقط' });
+    }
+    const groupId = Number(req.params.id);
+    if (!Number.isInteger(groupId) || groupId <= 0) {
+      return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
+    }
+    const group = await findStudentGroupByIdDb(groupId);
+    if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+
+    const body = req.body || {};
+    const title = String(body.title || '').trim().slice(0, 140);
+    if (!title) return res.status(400).json({ error: 'يرجى كتابة عنوان المهمة أو المبادرة' });
+    const kind = body.kind === 'initiative' ? 'initiative' : 'mission';
+    const priority = body.priority === 'high' ? 'high' : 'normal';
+    const details = String(body.details || '').trim().slice(0, 1200);
+    const dueDate = String(body.dueDate || '').trim().slice(0, 40);
+
+    let mission;
+    if (!isNeon) {
+      const db = readLocal();
+      db.counters.groupMissions = (db.counters.groupMissions || 0) + 1;
+      mission = {
+        id: db.counters.groupMissions,
+        groupId,
+        kind,
+        title,
+        details,
+        dueDate,
+        priority,
+        status: 'pending',
+        createdById: actor.id,
+        createdByName: actor.fullName,
+        updatedByName: '',
+        createdAt: new Date().toISOString(),
+      };
+      db.groupMissions.push(mission);
+      writeLocal(db);
+    } else {
+      const r = await getPool().query(
+        `INSERT INTO group_missions (group_id, kind, title, details, due_date, priority, status, created_by_id, created_by_name, updated_by_name)
+         VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8,'') RETURNING *`,
+        [groupId, kind, title, details, dueDate, priority, actor.id, actor.fullName]
+      );
+      mission = mapPgGroupMission(r.rows[0]);
+    }
+    broadcastGroupChatEvent(group, { type: 'groupMission:created', groupId, mission });
+    res.status(201).json({ mission });
+  } catch (err) {
+    console.error('Create group mission error:', err);
+    res.status(500).json({ error: 'تعذر إرسال المهمة أو المبادرة للمجموعة' });
+  }
+});
+
+app.patch('/api/groups/:id/missions/:missionId', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    const groupId = Number(req.params.id);
+    const missionId = Number(req.params.missionId);
+    if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(missionId) || missionId <= 0) {
+      return res.status(400).json({ error: 'معرف المجموعة أو المهمة غير صالح' });
+    }
+    const group = await findStudentGroupByIdDb(groupId);
+    if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+    if (!canManageGroups(actor) && group.leaderId !== actor.id) {
+      return res.status(403).json({ error: 'تحديث حالة التنفيذ متاح لقائد المجموعة أو إدارة النشاط فقط' });
+    }
+    const status = String(req.body?.status || '');
+    if (!['pending', 'in_progress', 'completed'].includes(status)) {
+      return res.status(400).json({ error: 'حالة المهمة غير صالحة' });
+    }
+
+    let mission = null;
+    if (!isNeon) {
+      const db = readLocal();
+      const idx = (db.groupMissions || []).findIndex((m) => m.id === missionId && m.groupId === groupId);
+      if (idx === -1) return res.status(404).json({ error: 'المهمة أو المبادرة غير موجودة' });
+      db.groupMissions[idx] = { ...db.groupMissions[idx], status, updatedByName: actor.fullName };
+      mission = db.groupMissions[idx];
+      writeLocal(db);
+    } else {
+      const r = await getPool().query(
+        'UPDATE group_missions SET status = $1, updated_by_name = $2 WHERE id = $3 AND group_id = $4 RETURNING *',
+        [status, actor.fullName, missionId, groupId]
+      );
+      if (!r.rows[0]) return res.status(404).json({ error: 'المهمة أو المبادرة غير موجودة' });
+      mission = mapPgGroupMission(r.rows[0]);
+    }
+    broadcastGroupChatEvent(group, { type: 'groupMission:updated', groupId, mission });
+    res.json({ mission });
+  } catch (err) {
+    console.error('Update group mission error:', err);
+    res.status(500).json({ error: 'تعذر تحديث حالة المهمة' });
+  }
+});
+
+app.delete('/api/groups/:id/missions/:missionId', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!canManageGroups(actor)) {
+      return res.status(403).json({ error: 'حذف مهام ومبادرات المجموعة مخصص لإدارة النشاط فقط' });
+    }
+    const groupId = Number(req.params.id);
+    const missionId = Number(req.params.missionId);
+    if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(missionId) || missionId <= 0) {
+      return res.status(400).json({ error: 'معرف المجموعة أو المهمة غير صالح' });
+    }
+    const group = await findStudentGroupByIdDb(groupId);
+    if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+    if (!isNeon) {
+      const db = readLocal();
+      const prev = (db.groupMissions || []).length;
+      db.groupMissions = (db.groupMissions || []).filter((m) => !(m.id === missionId && m.groupId === groupId));
+      if (db.groupMissions.length === prev) return res.status(404).json({ error: 'المهمة أو المبادرة غير موجودة' });
+      writeLocal(db);
+    } else {
+      const r = await getPool().query('DELETE FROM group_missions WHERE id = $1 AND group_id = $2', [missionId, groupId]);
+      if ((r.rowCount ?? 0) === 0) return res.status(404).json({ error: 'المهمة أو المبادرة غير موجودة' });
+    }
+    broadcastGroupChatEvent(group, { type: 'groupMission:deleted', groupId, missionId });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete group mission error:', err);
+    res.status(500).json({ error: 'تعذر حذف المهمة أو المبادرة' });
+  }
+});
+
+app.get('/api/groups/:id/chat', requireAuth, async (req, res) => {
+  try {
+    const groupId = Number(req.params.id);
+    if (!Number.isInteger(groupId) || groupId <= 0) {
+      return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
+    }
+    const group = await findStudentGroupByIdDb(groupId);
+    if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+    if (!canAccessGroup(req.user, group)) {
+      return res.status(403).json({ error: 'دردشة المجموعة خاصة بأعضائها وقائدها وإدارة النشاط فقط' });
+    }
+    if (!isNeon) {
+      const messages = (readLocal().groupChatMessages || [])
+        .filter((m) => m.groupId === groupId)
+        .sort((a, b) => a.id - b.id)
+        .slice(-150);
+      return res.json({ messages });
+    }
+    const r = await getPool().query(
+      'SELECT * FROM (SELECT * FROM group_chat_messages WHERE group_id = $1 ORDER BY id DESC LIMIT 150) sub ORDER BY id ASC',
+      [groupId]
+    );
+    res.json({ messages: r.rows.map(mapPgGroupChatMessage) });
+  } catch (err) {
+    console.error('List group chat error:', err);
+    res.status(500).json({ error: 'تعذر تحميل دردشة المجموعة' });
+  }
+});
+
+app.post('/api/groups/:id/chat', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    const groupId = Number(req.params.id);
+    if (!Number.isInteger(groupId) || groupId <= 0) {
+      return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
+    }
+    const group = await findStudentGroupByIdDb(groupId);
+    if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+    if (!canAccessGroup(actor, group)) {
+      return res.status(403).json({ error: 'دردشة المجموعة خاصة بأعضائها وقائدها وإدارة النشاط فقط' });
+    }
+
+    const body = req.body || {};
+    const text = String(body.text || '').trim().slice(0, 1500);
+    let imageData = null;
+    if (typeof body.imageData === 'string' && body.imageData.trim()) {
+      const candidate = body.imageData.trim();
+      if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(candidate)) {
+        return res.status(400).json({ error: 'صيغة الصورة غير مدعومة (يرجى رفع PNG أو JPG أو WebP)' });
+      }
+      if (candidate.length > MAX_CHAT_IMAGE_CHARS) {
+        return res.status(400).json({ error: 'حجم الصورة كبير جداً بعد الضغط، يرجى اختيار صورة أصغر' });
+      }
+      imageData = candidate;
+    }
+    if (!text && !imageData) {
+      return res.status(400).json({ error: 'يرجى كتابة رسالة أو إرفاق صورة قبل الإرسال' });
+    }
+
+    let replyTo = null;
+    if (body.replyTo && Number.isFinite(Number(body.replyTo.id))) {
+      replyTo = {
+        id: Number(body.replyTo.id),
+        senderName: String(body.replyTo.senderName || '').trim().slice(0, 80) || 'عضو',
+        snippet: String(body.replyTo.snippet || '').trim().slice(0, 140) || 'صورة مرفقة',
+      };
+    }
+
+    let message;
+    if (!isNeon) {
+      const db = readLocal();
+      db.counters.groupChatMessages = (db.counters.groupChatMessages || 0) + 1;
+      message = {
+        id: db.counters.groupChatMessages,
+        groupId,
+        senderId: actor.id,
+        senderName: actor.fullName,
+        senderRole: actor.role,
+        senderIsSupreme: isSupremePresident(actor),
+        senderIsLeader: group.leaderId === actor.id,
+        text,
+        imageData,
+        replyTo,
+        createdAt: new Date().toISOString(),
+      };
+      db.groupChatMessages.push(message);
+      if (db.groupChatMessages.length > 1500) {
+        db.groupChatMessages = db.groupChatMessages.slice(-1500);
+      }
+      writeLocal(db);
+    } else {
+      const r = await getPool().query(
+        `INSERT INTO group_chat_messages (group_id, sender_id, sender_name, sender_role, sender_is_supreme, sender_is_leader, text_content, image_data, reply_to)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) RETURNING *`,
+        [groupId, actor.id, actor.fullName, actor.role, isSupremePresident(actor), group.leaderId === actor.id, text, imageData, replyTo ? JSON.stringify(replyTo) : null]
+      );
+      message = mapPgGroupChatMessage(r.rows[0]);
+    }
+    broadcastGroupChatEvent(group, { type: 'groupChat:message:created', groupId, message });
+    res.status(201).json({ message });
+  } catch (err) {
+    console.error('Send group chat error:', err);
+    res.status(500).json({ error: 'تعذر إرسال الرسالة في دردشة المجموعة' });
+  }
+});
+
+app.delete('/api/groups/:id/chat/:msgId', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    const groupId = Number(req.params.id);
+    const msgId = Number(req.params.msgId);
+    if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(msgId) || msgId <= 0) {
+      return res.status(400).json({ error: 'معرف المجموعة أو الرسالة غير صالح' });
+    }
+    const group = await findStudentGroupByIdDb(groupId);
+    if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+
+    let existing = null;
+    if (!isNeon) {
+      existing = (readLocal().groupChatMessages || []).find((m) => m.id === msgId && m.groupId === groupId) || null;
+    } else {
+      const r = await getPool().query('SELECT * FROM group_chat_messages WHERE id = $1 AND group_id = $2 LIMIT 1', [msgId, groupId]);
+      existing = r.rows[0] ? mapPgGroupChatMessage(r.rows[0]) : null;
+    }
+    if (!existing) return res.status(404).json({ error: 'الرسالة غير موجودة' });
+    if (existing.senderId !== actor.id && !canManageGroups(actor) && group.leaderId !== actor.id) {
+      return res.status(403).json({ error: 'لا تملك صلاحية حذف هذه الرسالة' });
+    }
+    if (!isNeon) {
+      const db = readLocal();
+      db.groupChatMessages = (db.groupChatMessages || []).filter((m) => !(m.id === msgId && m.groupId === groupId));
+      writeLocal(db);
+    } else {
+      await getPool().query('DELETE FROM group_chat_messages WHERE id = $1 AND group_id = $2', [msgId, groupId]);
+    }
+    broadcastGroupChatEvent(group, { type: 'groupChat:message:deleted', groupId, msgId });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete group chat error:', err);
+    res.status(500).json({ error: 'تعذر حذف الرسالة' });
   }
 });
 
