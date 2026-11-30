@@ -24,8 +24,8 @@ const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
 const isNeon = Boolean(DATABASE_URL);
 const DB_FILE = path.join(__dirname, 'activity-db.json');
 
-const MANAGEMENT_ROLES = ['president', 'vice_president'];
-const ALLOWED_ROLES = ['president', 'vice_president', 'officer', 'member'];
+const MANAGEMENT_ROLES = ['president', 'vice_president', 'teacher'];
+const ALLOWED_ROLES = ['president', 'vice_president', 'teacher', 'officer', 'student', 'member'];
 const ALL_PERMISSIONS = [
   'manage_directory',
   'manage_broadcasts',
@@ -43,7 +43,9 @@ const ALL_PERMISSIONS = [
 const DEFAULT_ROLE_PERMISSIONS = {
   president: [...ALL_PERMISSIONS],
   vice_president: [...ALL_PERMISSIONS],
+  teacher: [],
   officer: [],
+  student: [],
   member: [],
 };
 
@@ -1354,7 +1356,7 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(403).json({ error: 'هذا الرمز مخصص لبوابة الأفراد (الطلاب)' });
     }
     if (portalType === 'member' && isMgmt(u.role)) {
-      return res.status(403).json({ error: 'هذا الرمز مخصص لبوابة الإدارة' });
+      return res.status(403).json({ error: 'هذا الرمز مخصص للإدارة والمعلمين. يرجى اختيار "دخول الإدارة".' });
     }
     const token = jwt.sign({ userId: u.id, role: u.role }, JWT_SECRET, { expiresIn: '7d' });
     res.json({ token, user: sanitizeUser(u) });
@@ -1570,7 +1572,7 @@ app.post('/api/users', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'الوصول إلى الأفراد والصلاحيات يتطلب امتلاك كامل الصلاحيات الإدارية' });
     }
     const { fullName, loginCode, role, unit, title, phone, gradeOrDept, memberCode, username: requestedUsername, permissions } = req.body || {};
-    const targetRole = ALLOWED_ROLES.includes(role) ? role : 'member';
+    const targetRole = ALLOWED_ROLES.includes(role) ? role : 'student';
 
     if (targetRole === 'president' && !isSupremePresident(actor)) {
       return res.status(403).json({ error: 'منح رتبة رئيس النشاط مخصص للرئيس عبدالرحمن نسيم فقط' });
@@ -1586,7 +1588,7 @@ app.post('/api/users', requireAuth, async (req, res) => {
     const reqUser = String(requestedUsername || '').trim().toLowerCase();
     const username = (reqUser && reqUser !== 'president') ? reqUser : `user_${cleanCode}`.toLowerCase();
     const hash = bcrypt.hashSync(cleanCode, 10);
-    const targetUnit = unit || 'activity_1';
+    const targetUnit = unit || (targetRole === 'teacher' ? 'exempt' : 'activity_1');
     const parsedPerms = sanitizePermissions(permissions) || DEFAULT_ROLE_PERMISSIONS[targetRole];
 
     if (!isNeon) {
@@ -3257,8 +3259,9 @@ function getOnlineChatUsers() {
     if (u.isSupreme) return 0;
     if (u.role === 'president') return 1;
     if (u.role === 'vice_president') return 2;
-    if (u.role === 'officer') return 3;
-    return 4;
+    if (u.role === 'teacher') return 3;
+    if (u.role === 'officer') return 4;
+    return 5;
   };
   return Array.from(byId.values()).sort((a, b) => {
     const d = roleWeight(a) - roleWeight(b);
