@@ -30,9 +30,15 @@ const ALL_PERMISSIONS = [
   'manage_directory',
   'manage_broadcasts',
   'manage_activities',
+  'manage_reports',
+  'manage_groups',
   'manage_discipline',
+  'award_badges',
+  'manage_certificates',
+  'manage_wheel',
   'review_submissions',
   'issue_directives',
+  'moderate_chat',
 ];
 const DEFAULT_ROLE_PERMISSIONS = {
   president: [...ALL_PERMISSIONS],
@@ -43,17 +49,9 @@ const DEFAULT_ROLE_PERMISSIONS = {
 
 const isMgmt = (role) => MANAGEMENT_ROLES.includes(role);
 const isSupremePresident = (user) => Boolean(user && user.username === 'president');
-const canModerateChat = (user) =>
-  Boolean(user && (isSupremePresident(user) || user.role === 'vice_president'));
+const canModerateChat = (user) => hasPerm(user, 'moderate_chat');
 const ALLOWED_GROUP_COLORS = ['teal', 'amber', 'navy', 'emerald', 'rose', 'indigo'];
-const canManageGroups = (user) =>
-  Boolean(
-    user &&
-      (isSupremePresident(user) ||
-        isMgmt(user.role) ||
-        hasPerm(user, 'manage_activities') ||
-        hasPerm(user, 'manage_directory'))
-  );
+const canManageGroups = (user) => hasPerm(user, 'manage_groups');
 const canAccessGroup = (user, group) => {
   if (!user || !group) return false;
   if (canManageGroups(user)) return true;
@@ -638,6 +636,7 @@ function createInitialData() {
     studentGroups: [],
     groupMissions: [],
     groupChatMessages: [],
+    permissionsV2Upgraded: true,
   };
 }
 
@@ -719,6 +718,26 @@ function readLocal() {
   parsed.studentGroups = Array.isArray(parsed.studentGroups) ? parsed.studentGroups : [];
   parsed.groupMissions = Array.isArray(parsed.groupMissions) ? parsed.groupMissions : [];
   parsed.groupChatMessages = Array.isArray(parsed.groupChatMessages) ? parsed.groupChatMessages : [];
+  if (!parsed.permissionsV2Upgraded) {
+    const legacySix = [
+      'manage_directory',
+      'manage_broadcasts',
+      'manage_activities',
+      'manage_discipline',
+      'review_submissions',
+      'issue_directives',
+    ];
+    for (const u of parsed.users) {
+      if (u.role === 'president' || u.role === 'vice_president') {
+        const currentPerms = Array.isArray(u.permissions) ? u.permissions : legacySix;
+        if (legacySix.every((p) => currentPerms.includes(p))) {
+          u.permissions = Array.from(new Set([...currentPerms, ...ALL_PERMISSIONS]));
+        }
+      }
+    }
+    parsed.permissionsV2Upgraded = true;
+    writeLocal(parsed);
+  }
   return parsed;
 }
 
@@ -1030,6 +1049,50 @@ async function ensureReady() {
           [getTomorrowHijriDate()]
         );
       }
+
+      await p.query(`
+        CREATE TABLE IF NOT EXISTS app_meta (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL DEFAULT ''
+        );
+      `);
+      const metaV2 = await p.query("SELECT value FROM app_meta WHERE key = 'permissions_v2_upgraded' LIMIT 1");
+      if (metaV2.rows.length === 0) {
+        const legacySix = [
+          'manage_directory',
+          'manage_broadcasts',
+          'manage_activities',
+          'manage_discipline',
+          'review_submissions',
+          'issue_directives',
+        ];
+        const mgmtUsers = await p.query(
+          "SELECT id, role, permissions FROM users WHERE role IN ('president', 'vice_president')"
+        );
+        for (const row of mgmtUsers.rows) {
+          let existingPerms = null;
+          if (Array.isArray(row.permissions)) {
+            existingPerms = row.permissions;
+          } else if (typeof row.permissions === 'string') {
+            try {
+              const parsedPerms = JSON.parse(row.permissions);
+              if (Array.isArray(parsedPerms)) existingPerms = parsedPerms;
+            } catch {
+              existingPerms = null;
+            }
+          }
+          if (!existingPerms || legacySix.every((perm) => existingPerms.includes(perm))) {
+            const merged = Array.from(new Set([...(existingPerms || []), ...ALL_PERMISSIONS]));
+            await p.query('UPDATE users SET permissions = $1::jsonb WHERE id = $2', [
+              JSON.stringify(merged),
+              row.id,
+            ]);
+          }
+        }
+        await p.query(
+          "INSERT INTO app_meta (key, value) VALUES ('permissions_v2_upgraded', '1') ON CONFLICT (key) DO NOTHING"
+        );
+      }
     })();
   }
   return dbInitPromise;
@@ -1316,12 +1379,17 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       hasAllSixPerms(viewer) ||
       isMgmt(viewer.role) ||
       hasPerm(viewer, 'manage_activities') ||
-      hasPerm(viewer, 'manage_discipline');
+      hasPerm(viewer, 'manage_discipline') ||
+      hasPerm(viewer, 'manage_reports') ||
+      hasPerm(viewer, 'manage_groups') ||
+      hasPerm(viewer, 'manage_certificates') ||
+      hasPerm(viewer, 'manage_wheel') ||
+      hasPerm(viewer, 'award_badges');
     const canSeeBroadcasts = hasPerm(viewer, 'manage_broadcasts');
-    const canSeeDiscipline = isMgmt(viewer.role) || hasPerm(viewer, 'manage_discipline');
-    const canReviewSubs = isMgmt(viewer.role) || hasPerm(viewer, 'review_submissions');
-
-    const canSeeReports = isMgmt(viewer.role) || hasPerm(viewer, 'manage_activities');
+    const canSeeDiscipline = hasPerm(viewer, 'manage_discipline');
+    const canReviewSubs = hasPerm(viewer, 'review_submissions');
+    const canSeeReports = hasPerm(viewer, 'manage_reports');
+    const canManageCerts = hasPerm(viewer, 'manage_certificates');
 
     if (!isNeon) {
       const db = readLocal();
@@ -1338,7 +1406,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
         complaints: canReviewSubs ? db.complaints : db.complaints.filter((c) => c.reporterId === viewer.id),
         suggestions: canReviewSubs ? db.suggestions : db.suggestions.filter((s) => s.studentId === viewer.id),
         programReports: canSeeReports ? (db.programReports || []) : [],
-        certificates: isMgmt(viewer.role) ? (db.certificates || []) : (db.certificates || []).filter((c) => c.studentId === viewer.id),
+        certificates: canManageCerts ? (db.certificates || []) : (db.certificates || []).filter((c) => c.studentId === viewer.id),
         leaderboard: { entries: leaderboard, myRank, totalRanked: leaderboard.length, updatedAt: new Date().toISOString() },
       });
     }
@@ -1361,7 +1429,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
         ? p.query('SELECT * FROM suggestions ORDER BY id DESC')
         : p.query('SELECT * FROM suggestions WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
       canSeeReports ? p.query('SELECT * FROM program_reports ORDER BY id DESC') : Promise.resolve({ rows: [] }),
-      isMgmt(viewer.role)
+      canManageCerts
         ? p.query('SELECT * FROM certificates ORDER BY id DESC')
         : p.query('SELECT * FROM certificates WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
       p.query('SELECT id, member_code, full_name, role, unit, grade_or_dept, points, is_active, badges_json FROM users ORDER BY id ASC'),
@@ -1472,7 +1540,12 @@ app.get('/api/users', requireAuth, async (req, res) => {
       hasAllSixPerms(viewer) ||
       isMgmt(viewer.role) ||
       hasPerm(viewer, 'manage_activities') ||
-      hasPerm(viewer, 'manage_discipline');
+      hasPerm(viewer, 'manage_discipline') ||
+      hasPerm(viewer, 'manage_reports') ||
+      hasPerm(viewer, 'manage_groups') ||
+      hasPerm(viewer, 'manage_certificates') ||
+      hasPerm(viewer, 'manage_wheel') ||
+      hasPerm(viewer, 'award_badges');
 
     if (!isNeon) {
       const db = readLocal();
@@ -1494,7 +1567,7 @@ app.post('/api/users', requireAuth, async (req, res) => {
     await ensureReady();
     const actor = req.user;
     if (!hasAllSixPerms(actor)) {
-      return res.status(403).json({ error: 'الوصول إلى الأفراد والصلاحيات يتطلب امتلاك الصلاحيات الست كاملة' });
+      return res.status(403).json({ error: 'الوصول إلى الأفراد والصلاحيات يتطلب امتلاك كامل الصلاحيات الإدارية' });
     }
     const { fullName, loginCode, role, unit, title, phone, gradeOrDept, memberCode, username: requestedUsername, permissions } = req.body || {};
     const targetRole = ALLOWED_ROLES.includes(role) ? role : 'member';
@@ -1568,7 +1641,7 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
     await ensureReady();
     const actor = req.user;
     if (!hasAllSixPerms(actor)) {
-      return res.status(403).json({ error: 'تعديل الأفراد والصلاحيات يتطلب امتلاك الصلاحيات الست كاملة' });
+      return res.status(403).json({ error: 'تعديل الأفراد والصلاحيات يتطلب امتلاك كامل الصلاحيات الإدارية' });
     }
 
     const id = Number(req.params.id);
@@ -1707,7 +1780,7 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    const canReviewSubs = isMgmt(u.role) || hasPerm(u, 'review_submissions');
+    const canReviewSubs = hasPerm(u, 'review_submissions');
     if (!isNeon) {
       const db = readLocal();
       const list = canReviewSubs ? db.submissions : db.submissions.filter((s) => s.studentId === u.id);
@@ -1807,7 +1880,7 @@ app.get('/api/complaints', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    const canReview = isMgmt(u.role) || hasPerm(u, 'review_submissions');
+    const canReview = hasPerm(u, 'review_submissions');
     if (!isNeon) {
       const db = readLocal();
       const list = canReview ? db.complaints : db.complaints.filter((c) => c.reporterId === u.id);
@@ -1886,7 +1959,7 @@ app.get('/api/suggestions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    const canReview = isMgmt(u.role) || hasPerm(u, 'review_submissions');
+    const canReview = hasPerm(u, 'review_submissions');
     if (!isNeon) {
       const db = readLocal();
       const list = canReview ? db.suggestions : db.suggestions.filter((s) => s.studentId === u.id);
@@ -2326,8 +2399,11 @@ app.get('/api/tasks', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/tasks', requireAuth, requireMgmt, async (req, res) => {
+app.post('/api/tasks', requireAuth, async (req, res) => {
   try {
+    if (!hasPerm(req.user, 'manage_activities')) {
+      return res.status(403).json({ error: 'إسناد المهام يتطلب صلاحية إدارة الأنشطة والمهام' });
+    }
     await ensureReady();
     const { title, unit, activityId, assignedToId, dueDate, priority, notes } = req.body || {};
     if (!title || !unit || !dueDate) return res.status(400).json({ error: 'يرجى كتابة عنوان المهمة والقسم وتاريخ التسليم' });
@@ -2381,7 +2457,7 @@ app.patch('/api/tasks/:id', requireAuth, async (req, res) => {
       const idx = (db.tasks || []).findIndex((t) => t.id === id);
       if (idx === -1) return res.status(404).json({ error: 'المهمة غير موجودة' });
       const existing = db.tasks[idx];
-      if (!isMgmt(user.role)) {
+      if (!hasPerm(user, 'manage_activities')) {
         if (existing.assignedToId !== user.id && existing.unit !== user.unit) {
           return res.status(403).json({ error: 'هذه المهمة غير مسندة إليك' });
         }
@@ -2401,7 +2477,7 @@ app.patch('/api/tasks/:id', requireAuth, async (req, res) => {
     const curR = await p.query('SELECT * FROM tasks WHERE id=$1', [id]);
     if (curR.rowCount === 0) return res.status(404).json({ error: 'المهمة غير موجودة' });
     const existing = mapTask(curR.rows[0]);
-    if (!isMgmt(user.role)) {
+    if (!hasPerm(user, 'manage_activities')) {
       if (existing.assignedToId !== user.id && existing.unit !== user.unit) {
         return res.status(403).json({ error: 'هذه المهمة غير مسندة إليك' });
       }
@@ -2424,8 +2500,11 @@ app.patch('/api/tasks/:id', requireAuth, async (req, res) => {
   }
 });
 
-app.delete('/api/tasks/:id', requireAuth, requireMgmt, async (req, res) => {
+app.delete('/api/tasks/:id', requireAuth, async (req, res) => {
   try {
+    if (!hasPerm(req.user, 'manage_activities')) {
+      return res.status(403).json({ error: 'حذف المهام يتطلب صلاحية إدارة الأنشطة والمهام' });
+    }
     await ensureReady();
     const id = Number(req.params.id);
     if (!isNeon) {
@@ -2448,7 +2527,7 @@ app.get('/api/discipline', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    const canSeeAll = isMgmt(u.role) || hasPerm(u, 'manage_discipline');
+    const canSeeAll = hasPerm(u, 'manage_discipline');
     if (!isNeon) {
       const logs = readLocal().disciplineLogs;
       return res.json({ logs: canSeeAll ? logs : logs.filter((d) => d.userId === u.id) });
@@ -2623,8 +2702,8 @@ app.delete('/api/directives/:id', requireAuth, async (req, res) => {
 
 app.get('/api/reports', requireAuth, async (req, res) => {
   try {
-    if (!isMgmt(req.user.role) && !hasPerm(req.user, 'manage_activities')) {
-      return res.status(403).json({ error: 'الاطلاع على تقارير البرامج مخصص للإدارة فقط' });
+    if (!hasPerm(req.user, 'manage_reports')) {
+      return res.status(403).json({ error: 'الاطلاع على تقارير البرامج يتطلب صلاحية إدارة التقارير والشواهد' });
     }
     await ensureReady();
     if (!isNeon) {
@@ -2639,8 +2718,8 @@ app.get('/api/reports', requireAuth, async (req, res) => {
 
 app.post('/api/reports/generate', requireAuth, async (req, res) => {
   try {
-    if (!isMgmt(req.user.role) && !hasPerm(req.user, 'manage_activities')) {
-      return res.status(403).json({ error: 'إعداد تقارير البرامج مخصص للإدارة فقط' });
+    if (!hasPerm(req.user, 'manage_reports')) {
+      return res.status(403).json({ error: 'إعداد تقارير البرامج يتطلب صلاحية إدارة التقارير والشواهد' });
     }
     const cleanTitle = String(req.body?.title || '').trim();
     if (!cleanTitle) return res.status(400).json({ error: 'يرجى كتابة عنوان البرنامج أولاً' });
@@ -2654,8 +2733,8 @@ app.post('/api/reports/generate', requireAuth, async (req, res) => {
 
 app.post('/api/reports', requireAuth, async (req, res) => {
   try {
-    if (!isMgmt(req.user.role) && !hasPerm(req.user, 'manage_activities')) {
-      return res.status(403).json({ error: 'إضافة تقارير البرامج مخصصة للإدارة فقط' });
+    if (!hasPerm(req.user, 'manage_reports')) {
+      return res.status(403).json({ error: 'إضافة تقارير البرامج تتطلب صلاحية إدارة التقارير والشواهد' });
     }
     await ensureReady();
     const { schoolName, departmentName, title, field, executors, executionDate, beneficiaries, beneficiariesCount, steps, objectives, images } = req.body || {};
@@ -2719,8 +2798,8 @@ app.post('/api/reports', requireAuth, async (req, res) => {
 
 app.patch('/api/reports/:id', requireAuth, async (req, res) => {
   try {
-    if (!isMgmt(req.user.role) && !hasPerm(req.user, 'manage_activities')) {
-      return res.status(403).json({ error: 'تعديل التقارير مخصص للإدارة فقط' });
+    if (!hasPerm(req.user, 'manage_reports')) {
+      return res.status(403).json({ error: 'تعديل تقارير البرامج يتطلب صلاحية إدارة التقارير والشواهد' });
     }
     await ensureReady();
     const id = Number(req.params.id);
@@ -2793,8 +2872,8 @@ app.patch('/api/reports/:id', requireAuth, async (req, res) => {
 
 app.delete('/api/reports/:id', requireAuth, async (req, res) => {
   try {
-    if (!isMgmt(req.user.role) && !hasPerm(req.user, 'manage_activities')) {
-      return res.status(403).json({ error: 'حذف التقارير مخصص للإدارة فقط' });
+    if (!hasPerm(req.user, 'manage_reports')) {
+      return res.status(403).json({ error: 'حذف تقارير البرامج يتطلب صلاحية إدارة التقارير والشواهد' });
     }
     await ensureReady();
     const id = Number(req.params.id);
@@ -2815,14 +2894,15 @@ app.get('/api/certificates', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const viewer = req.user;
+    const canManageCerts = hasPerm(viewer, 'manage_certificates');
     if (!isNeon) {
       const list = readLocal().certificates || [];
       return res.json({
-        certificates: isMgmt(viewer.role) ? list : list.filter((c) => c.studentId === viewer.id),
+        certificates: canManageCerts ? list : list.filter((c) => c.studentId === viewer.id),
       });
     }
     const p = getPool();
-    const r = isMgmt(viewer.role)
+    const r = canManageCerts
       ? await p.query('SELECT * FROM certificates ORDER BY id DESC')
       : await p.query('SELECT * FROM certificates WHERE student_id=$1 ORDER BY id DESC', [viewer.id]);
     res.json({ certificates: r.rows.map(mapCertificate) });
@@ -2831,8 +2911,11 @@ app.get('/api/certificates', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/certificates', requireAuth, requireMgmt, async (req, res) => {
+app.post('/api/certificates', requireAuth, async (req, res) => {
   try {
+    if (!hasPerm(req.user, 'manage_certificates')) {
+      return res.status(403).json({ error: 'إصدار الشهادات يتطلب صلاحية إصدار الشهادات والتكريم' });
+    }
     await ensureReady();
     const u = req.user;
     const b = req.body || {};
@@ -2883,8 +2966,11 @@ app.post('/api/certificates', requireAuth, requireMgmt, async (req, res) => {
   }
 });
 
-app.patch('/api/certificates/:id', requireAuth, requireMgmt, async (req, res) => {
+app.patch('/api/certificates/:id', requireAuth, async (req, res) => {
   try {
+    if (!hasPerm(req.user, 'manage_certificates')) {
+      return res.status(403).json({ error: 'تعديل الشهادات يتطلب صلاحية إصدار الشهادات والتكريم' });
+    }
     await ensureReady();
     const id = Number(req.params.id);
     const b = req.body || {};
@@ -2942,8 +3028,11 @@ app.patch('/api/certificates/:id', requireAuth, requireMgmt, async (req, res) =>
   }
 });
 
-app.delete('/api/certificates/:id', requireAuth, requireMgmt, async (req, res) => {
+app.delete('/api/certificates/:id', requireAuth, async (req, res) => {
   try {
+    if (!hasPerm(req.user, 'manage_certificates')) {
+      return res.status(403).json({ error: 'حذف الشهادات يتطلب صلاحية إصدار الشهادات والتكريم' });
+    }
     await ensureReady();
     const id = Number(req.params.id);
     if (!isNeon) {
@@ -2984,8 +3073,11 @@ app.get('/api/leaderboard', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/users/:id/badges', requireAuth, requireMgmt, async (req, res) => {
+app.post('/api/users/:id/badges', requireAuth, async (req, res) => {
   try {
+    if (!hasPerm(req.user, 'award_badges')) {
+      return res.status(403).json({ error: 'منح الأوسمة والشارات يتطلب صلاحية منح الأوسمة والشارات' });
+    }
     await ensureReady();
     const id = Number(req.params.id);
     const { key, label, tone, icon } = req.body || {};
@@ -3030,8 +3122,11 @@ app.post('/api/users/:id/badges', requireAuth, requireMgmt, async (req, res) => 
   }
 });
 
-app.delete('/api/users/:id/badges/:badgeId', requireAuth, requireMgmt, async (req, res) => {
+app.delete('/api/users/:id/badges/:badgeId', requireAuth, async (req, res) => {
   try {
+    if (!hasPerm(req.user, 'award_badges')) {
+      return res.status(403).json({ error: 'سحب الشارات يتطلب صلاحية منح الأوسمة والشارات' });
+    }
     await ensureReady();
     const id = Number(req.params.id);
     const badgeId = String(req.params.badgeId || '').trim();
@@ -3588,7 +3683,7 @@ app.delete('/api/chat/messages/:id', requireAuth, async (req, res) => {
 app.post('/api/chat/clear', requireAuth, async (req, res) => {
   try {
     if (!canModerateChat(req.user)) {
-      return res.status(403).json({ error: 'مسح الدردشة مخصص للرئيس المؤسس ونائب الرئيس فقط' });
+      return res.status(403).json({ error: 'مسح الدردشة مخصص لأصحاب صلاحية الإشراف على الدردشة فقط' });
     }
     await ensureReady();
     if (!isNeon) {
@@ -3608,7 +3703,7 @@ app.post('/api/chat/clear', requireAuth, async (req, res) => {
 app.patch('/api/chat/mute', requireAuth, async (req, res) => {
   try {
     if (!canModerateChat(req.user)) {
-      return res.status(403).json({ error: 'التحكم بإسكات الدردشة مخصص للرئيس المؤسس ونائب الرئيس فقط' });
+      return res.status(403).json({ error: 'التحكم بإسكات الدردشة مخصص لأصحاب صلاحية الإشراف على الدردشة فقط' });
     }
     const mutedAll = Boolean(req.body?.mutedAll);
     const settings = await setChatMute(mutedAll, req.user.fullName);
