@@ -91,6 +91,48 @@ const getTomorrowHijriDate = () => {
   }
   return target.toISOString().slice(0, 10);
 };
+const getBroadcastDateSortKey = (rawDate) => {
+  const clean = String(rawDate || '')
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .trim();
+  if (!clean) return 0;
+  const isoMatch = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch && Number(isoMatch[1]) >= 1900) {
+    const parsed = new Date(`${clean}T12:00:00Z`);
+    if (!Number.isNaN(parsed.getTime())) {
+      for (const cal of ['islamic-umalqura', 'islamic-tbla', 'islamic']) {
+        try {
+          const parts = new Intl.DateTimeFormat(`en-u-ca-${cal}-nu-latn`, {
+            timeZone: 'Asia/Riyadh',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+          }).formatToParts(parsed);
+          const y = Number(parts.find((p) => p.type === 'year')?.value || '');
+          const m = Number(parts.find((p) => p.type === 'month')?.value || '');
+          const d = Number(parts.find((p) => p.type === 'day')?.value || '');
+          if (Number.isFinite(y) && y > 1300 && y < 1700 && Number.isFinite(m) && Number.isFinite(d)) {
+            return y * 10000 + m * 100 + d;
+          }
+        } catch {
+          // try next calendar
+        }
+      }
+    }
+  }
+  const m = clean.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (!m) return 0;
+  return Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+};
+const sortBroadcastsNewestFirst = (items) =>
+  [...(Array.isArray(items) ? items : [])].sort((a, b) => {
+    const dateDiff = getBroadcastDateSortKey(b.airDate) - getBroadcastDateSortKey(a.airDate);
+    if (dateDiff !== 0) return dateDiff;
+    const timeDiff = String(b.airTime || '').localeCompare(String(a.airTime || ''));
+    if (timeDiff !== 0) return timeDiff;
+    return Number(b.id) - Number(a.id);
+  });
 const hasPerm = (user, perm) => {
   if (!user) return false;
   if (isSupremePresident(user)) return true;
@@ -193,6 +235,14 @@ function formatBroadcastSegmentSpacing(text) {
     }
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function formatBroadcastIntroBlessing(text) {
+  const formatted = formatBroadcastSegmentSpacing(text);
+  if (!formatted) return '';
+  return formatted.replace(
+    /على\s+أشرف\s+الأنبياء\s+والمرسلين(?![\s،,.]*سيدنا\s+محمد)/g,
+    'على أشرف الأنبياء والمرسلين سيدنا محمد وعلى آله وصحبه أجمعين'
+  );
 }
 
 function buildFallbackReportContent(title, executors) {
@@ -598,7 +648,7 @@ function createInitialData() {
         officerChecked: true,
         reviewNote: 'معتمدة مباشرة',
         segments: {
-          intro: 'بسم الله الرحمن الرحيم، والصلاة والسلام على أشرف الأنبياء والمرسلين.\nمديرنا الفاضل، معلمينا الكرام، زملائي الطلاب، السلام عليكم ورحمة الله وبركاته.\nأهلاً بكم في إذاعتنا الصباحية عن الانضباط والهمة العالية.',
+          intro: 'بسم الله الرحمن الرحيم، والصلاة والسلام على أشرف الأنبياء والمرسلين سيدنا محمد وعلى آله وصحبه أجمعين.\nمديرنا الفاضل، معلمينا الكرام، زملائي الطلاب، السلام عليكم ورحمة الله وبركاته.\nأهلاً بكم في إذاعتنا الصباحية عن الانضباط والهمة العالية.',
           quran: 'خير ما نبدأ به إذاعتنا آيات عطرة من القرآن الكريم، يتلوها على مسامعكم الطالب............\n\n﴿وَالْعَصْرِ * إِنَّ الْإِنسَانَ لَفِي خُسْرٍ * إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ﴾.',
           hadith: 'والآن مع الحديث الشريف، يقدمه الطالب............\n\nقال رسول الله ﷺ: «كُلُّكُمْ رَاعٍ وَكُلُّكُمْ مَسْؤُولٌ عَنْ رَعِيَّتِهِ».',
           morningWord: 'والآن مع كلمة الصباح، يقدمها الطالب............\n\nالالتزام بالوقت والمحافظة على النظام سر تميز الطالب المتفوق، وبناء مستقبل مشرق بالعلم والعمل.',
@@ -1407,7 +1457,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       return res.json({
         users: visibleUsers.map((u) => sanitizeUser(u, viewer)),
         activities: db.activities,
-        broadcasts: canSeeBroadcasts ? db.broadcasts : [],
+        broadcasts: canSeeBroadcasts ? sortBroadcastsNewestFirst(db.broadcasts) : [],
         disciplineLogs: canSeeDiscipline ? db.disciplineLogs : db.disciplineLogs.filter((d) => d.userId === viewer.id),
         directives: db.directives,
         submissions: canReviewSubs ? db.submissions : db.submissions.filter((s) => s.studentId === viewer.id),
@@ -1422,7 +1472,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
     const [uR, aR, bR, disR, dirR, subR, cmpR, sugR, repR, certR, lbUR, lbSubR] = await Promise.all([
       canSeeUsers ? p.query('SELECT * FROM users ORDER BY id ASC') : p.query('SELECT * FROM users WHERE id=$1', [viewer.id]),
       p.query('SELECT * FROM activities ORDER BY id DESC'),
-      canSeeBroadcasts ? p.query('SELECT * FROM broadcasts ORDER BY id DESC') : Promise.resolve({ rows: [] }),
+      canSeeBroadcasts ? p.query('SELECT * FROM broadcasts ORDER BY air_date DESC, id DESC') : Promise.resolve({ rows: [] }),
       canSeeDiscipline
         ? p.query('SELECT * FROM discipline_logs ORDER BY id DESC')
         : p.query('SELECT * FROM discipline_logs WHERE user_id=$1 ORDER BY id DESC', [viewer.id]),
@@ -1448,7 +1498,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
     res.json({
       users: uR.rows.map((r) => sanitizeUser(mapUser(r), viewer)),
       activities: aR.rows.map(mapActivity),
-      broadcasts: bR.rows.map(mapBroadcast),
+      broadcasts: sortBroadcastsNewestFirst(bR.rows.map(mapBroadcast)),
       disciplineLogs: disR.rows.map(mapDiscipline),
       directives: dirR.rows.map(mapDirective),
       submissions: subR.rows.map(mapSubmission),
@@ -1475,7 +1525,7 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
       users = db.users;
       activities = db.activities;
       tasks = db.tasks || [];
-      broadcasts = db.broadcasts;
+      broadcasts = sortBroadcastsNewestFirst(db.broadcasts);
       disciplineLogs = db.disciplineLogs;
       directives = db.directives;
       submissions = db.submissions;
@@ -1487,7 +1537,7 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
         p.query('SELECT * FROM users ORDER BY id ASC'),
         p.query('SELECT * FROM activities ORDER BY event_date ASC, id DESC'),
         p.query('SELECT * FROM tasks ORDER BY id DESC'),
-        canSeeBroadcasts ? p.query('SELECT * FROM broadcasts ORDER BY air_date ASC, id DESC') : Promise.resolve({ rows: [] }),
+        canSeeBroadcasts ? p.query('SELECT * FROM broadcasts ORDER BY air_date DESC, id DESC') : Promise.resolve({ rows: [] }),
         p.query('SELECT * FROM discipline_logs ORDER BY id DESC'),
         p.query('SELECT * FROM directives ORDER BY id DESC'),
         p.query('SELECT * FROM submissions ORDER BY id DESC'),
@@ -1497,7 +1547,7 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
       users = uR.rows.map(mapUser);
       activities = aR.rows.map(mapActivity);
       tasks = tR.rows.map(mapTask);
-      broadcasts = bR.rows.map(mapBroadcast);
+      broadcasts = sortBroadcastsNewestFirst(bR.rows.map(mapBroadcast));
       disciplineLogs = disR.rows.map(mapDiscipline);
       directives = dirR.rows.map(mapDirective);
       submissions = subR.rows.map(mapSubmission);
@@ -2048,7 +2098,7 @@ app.post('/api/broadcasts/generate', requireAuth, async (req, res) => {
 
     const prompt = `اكتب إذاعة مدرسية كاملة للمرحلة المتوسطة بعنوان/موضوع: "${topic}"
 بنفس الأسلوب والترتيب التالي بالضبط، مع التزام حتمي بترك سطر فاضي (سطرين \\n\\n) مباشرة بعد كل عبارة تذكر اسم الطالب (الطالب.........) قبل بدء الآية أو الحديث أو الكلمة أو النقاط:
-1- المقدمة: تبدأ بـ "بسم الله الرحمن الرحيم، والصلاة والسلام على أشرف الأنبياء والمرسلين.\nمديرنا الفاضل، معلمينا الكرام، زملائي الطلاب، السلام عليكم ورحمة الله وبركاته." ثم تعريف جميل وواضح بموضوع الإذاعة.
+1- المقدمة: تبدأ بـ "بسم الله الرحمن الرحيم، والصلاة والسلام على أشرف الأنبياء والمرسلين سيدنا محمد وعلى آله وصحبه أجمعين.\nمديرنا الفاضل، معلمينا الكرام، زملائي الطلاب، السلام عليكم ورحمة الله وبركاته." ثم تعريف جميل وواضح بموضوع الإذاعة.
 2- القرآن الكريم: السطر الأول "خير ما نبدأ به إذاعتنا آيات عطرة من القرآن الكريم، يتلوها على مسامعكم الطالب............" ثم سطر فاضي (\\n\\n) ثم آية قرآنية مناسبة وصحيحة للموضوع بين ﴿...﴾.
 3- الحديث الشريف: السطر الأول "والآن مع الحديث الشريف والطالب............" ثم سطر فاضي (\\n\\n) ثم "قال رسول الله ﷺ: «...»." بحديث نبوي صحيح أو مشهور مناسب للموضوع.
 4- كلمة الصباح: السطر الأول "والآن مع كلمة الصباح والطالب............" ثم سطر فاضي (\\n\\n) ثم كلمة مفيدة ومبسطة لطلاب المرحلة المتوسطة عن الموضوع.
@@ -2077,7 +2127,7 @@ app.post('/api/broadcasts/generate', requireAuth, async (req, res) => {
       title: parsed.title || `إذاعة مدرسية عن ${topic}`,
       theme: parsed.theme || topic,
       segments: {
-        intro: formatBroadcastSegmentSpacing(parsed.segments?.intro || ''),
+        intro: formatBroadcastIntroBlessing(parsed.segments?.intro || ''),
         quran: formatBroadcastSegmentSpacing(parsed.segments?.quran || ''),
         hadith: formatBroadcastSegmentSpacing(parsed.segments?.hadith || ''),
         morningWord: formatBroadcastSegmentSpacing(parsed.segments?.morningWord || ''),
@@ -2100,10 +2150,10 @@ app.get('/api/broadcasts', requireAuth, async (req, res) => {
     }
     await ensureReady();
     if (!isNeon) {
-      return res.json({ broadcasts: readLocal().broadcasts });
+      return res.json({ broadcasts: sortBroadcastsNewestFirst(readLocal().broadcasts) });
     }
-    const r = await getPool().query('SELECT * FROM broadcasts ORDER BY air_date ASC, id DESC');
-    res.json({ broadcasts: r.rows.map(mapBroadcast) });
+    const r = await getPool().query('SELECT * FROM broadcasts ORDER BY air_date DESC, id DESC');
+    res.json({ broadcasts: sortBroadcastsNewestFirst(r.rows.map(mapBroadcast)) });
   } catch {
     res.status(500).json({ error: 'تعذر جلب جدول الإذاعات' });
   }
@@ -2123,7 +2173,9 @@ app.post('/api/broadcasts', requireAuth, async (req, res) => {
     const status = autoApprove ? 'approved' : 'pending_approval';
     const reviewNote = autoApprove ? 'معتمدة مباشرة' : 'بانتظار مراجعة واعتماد القيادة';
     const segs = {
-      intro: segments?.intro || 'بسم الله الرحمن الرحيم، نبدأ معكم إذاعتنا الصباحية.',
+      intro:
+        segments?.intro ||
+        'بسم الله الرحمن الرحيم، والصلاة والسلام على أشرف الأنبياء والمرسلين سيدنا محمد وعلى آله وصحبه أجمعين، نبدأ معكم إذاعتنا الصباحية.',
       quran: segments?.quran || 'آيات عطرة من القرآن الكريم.',
       hadith: segments?.hadith || 'الحديث الشريف.',
       morningWord: segments?.morningWord || 'كلمة الصباح.',
@@ -3590,8 +3642,8 @@ async function sendPushNotificationForChatMessage(message) {
     const payload = JSON.stringify({
       title: `${message.senderName} · الدردشة العامة`,
       body: bodyText,
-      icon: '/assets/moe-logo.png',
-      badge: '/assets/moe-logo.png',
+      icon: '/assets/system-logo.jpeg',
+      badge: '/assets/system-logo.jpeg',
       tag: 'public-chat-message',
       messageId: message.id,
       data: { url: '/?section=chat', messageId: message.id },
@@ -4628,6 +4680,10 @@ app.get(['/moe-logo.png', '/assets/moe-logo.png'], (_req, res) => {
   res.sendFile(path.join(__dirname, 'moe-logo.png'));
 });
 
+app.get(['/system-logo.jpeg', '/assets/system-logo.jpeg', '/favicon.ico'], (_req, res) => {
+  res.sendFile(path.join(__dirname, 'system-logo.jpeg'));
+});
+
 app.get(['/portal_hero_scene_1794824065167.jpg', '/src/assets/images/portal_hero_scene_1794824065167.jpg'], (_req, res) => {
   res.sendFile(path.join(__dirname, 'portal_hero_scene_1794824065167.jpg'));
 });
@@ -4648,8 +4704,8 @@ self.addEventListener('push', (event) => {
   let payload = {
     title: 'رسالة جديدة في الدردشة العامة',
     body: 'وصلت رسالة جديدة في دردشة النشاط الطلابي.',
-    icon: '/assets/moe-logo.png',
-    badge: '/assets/moe-logo.png',
+    icon: '/assets/system-logo.jpeg',
+    badge: '/assets/system-logo.jpeg',
     tag: 'public-chat-message',
     url: '/?section=chat',
   };
@@ -4670,8 +4726,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: payload.body,
-    icon: payload.icon || '/assets/moe-logo.png',
-    badge: payload.badge || '/assets/moe-logo.png',
+    icon: payload.icon || '/assets/system-logo.jpeg',
+    badge: payload.badge || '/assets/system-logo.jpeg',
     tag: payload.tag || 'public-chat-message',
     renotify: true,
     dir: 'rtl',
@@ -4727,8 +4783,8 @@ const WEB_MANIFEST_JSON = JSON.stringify({
   theme_color: '#0e5645',
   background_color: '#f8fafc',
   icons: [
-    { src: '/assets/moe-logo.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-    { src: '/assets/moe-logo.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: '/assets/system-logo.jpeg', sizes: '192x192', type: 'image/jpeg', purpose: 'any' },
+    { src: '/assets/system-logo.jpeg', sizes: '512x512', type: 'image/jpeg', purpose: 'any' },
   ],
 }, null, 2);
 
