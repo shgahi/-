@@ -16,6 +16,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -1401,19 +1402,161 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_LOCKOUT_MS = 5 * 60 * 1000;
+const loginAttemptsMap = new Map();
+
+function getLoginClientKey(req) {
+  return String(req.ip || req.socket?.remoteAddress || 'unknown').trim() || 'unknown';
+}
+
+function formatArabicLockWait(seconds) {
+  const mins = Math.max(1, Math.ceil(seconds / 60));
+  if (mins === 1) return 'دقيقة واحدة';
+  if (mins === 2) return 'دقيقتين';
+  if (mins <= 10) return `${mins} دقائق`;
+  return `${mins} دقيقة`;
+}
+
+function getLoginAttemptStatus(clientKey) {
+  const now = Date.now();
+  const entry = loginAttemptsMap.get(clientKey);
+  if (!entry) {
+    return {
+      locked: false,
+      retryAfterSeconds: 0,
+      remainingAttempts: MAX_LOGIN_ATTEMPTS,
+      maxAttempts: MAX_LOGIN_ATTEMPTS,
+    };
+  }
+  if (entry.lockedUntil > now) {
+    return {
+      locked: true,
+      retryAfterSeconds: Math.max(1, Math.ceil((entry.lockedUntil - now) / 1000)),
+      remainingAttempts: 0,
+      maxAttempts: MAX_LOGIN_ATTEMPTS,
+    };
+  }
+  if (entry.lockedUntil > 0 || now > entry.resetAt) {
+    loginAttemptsMap.delete(clientKey);
+    return {
+      locked: false,
+      retryAfterSeconds: 0,
+      remainingAttempts: MAX_LOGIN_ATTEMPTS,
+      maxAttempts: MAX_LOGIN_ATTEMPTS,
+    };
+  }
+  return {
+    locked: false,
+    retryAfterSeconds: 0,
+    remainingAttempts: Math.max(0, MAX_LOGIN_ATTEMPTS - entry.count),
+    maxAttempts: MAX_LOGIN_ATTEMPTS,
+  };
+}
+
+function recordFailedLoginAttempt(clientKey) {
+  const now = Date.now();
+  if (loginAttemptsMap.size > 2000) {
+    for (const [k, v] of loginAttemptsMap.entries()) {
+      if (now > v.resetAt && now > v.lockedUntil) {
+        loginAttemptsMap.delete(k);
+      }
+    }
+  }
+  let entry = loginAttemptsMap.get(clientKey);
+  if (!entry || entry.lockedUntil > 0 || now > entry.resetAt) {
+    entry = { count: 0, resetAt: now + LOGIN_ATTEMPT_WINDOW_MS, lockedUntil: 0 };
+  }
+  entry.count += 1;
+  entry.resetAt = now + LOGIN_ATTEMPT_WINDOW_MS;
+  if (entry.count >= MAX_LOGIN_ATTEMPTS) {
+    entry.lockedUntil = now + LOGIN_LOCKOUT_MS;
+    loginAttemptsMap.set(clientKey, entry);
+    return {
+      locked: true,
+      retryAfterSeconds: Math.ceil(LOGIN_LOCKOUT_MS / 1000),
+      remainingAttempts: 0,
+      maxAttempts: MAX_LOGIN_ATTEMPTS,
+    };
+  }
+  loginAttemptsMap.set(clientKey, entry);
+  return {
+    locked: false,
+    retryAfterSeconds: 0,
+    remainingAttempts: Math.max(0, MAX_LOGIN_ATTEMPTS - entry.count),
+    maxAttempts: MAX_LOGIN_ATTEMPTS,
+  };
+}
+
+function clearLoginAttempts(clientKey) {
+  loginAttemptsMap.delete(clientKey);
+}
+
+app.get('/api/auth/login-status', (req, res) => {
+  const clientKey = getLoginClientKey(req);
+  res.json(getLoginAttemptStatus(clientKey));
+});
+
 app.post('/api/auth/login', async (req, res) => {
   try {
+    const clientKey = getLoginClientKey(req);
+    const lockState = getLoginAttemptStatus(clientKey);
+    if (lockState.locked) {
+      res.setHeader('Retry-After', String(lockState.retryAfterSeconds));
+      return res.status(429).json({
+        error: `تم تجاوز الحد الأقصى لمحاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). يرجى الانتظار ${formatArabicLockWait(lockState.retryAfterSeconds)} قبل المحاولة مجدداً.`,
+        ...lockState,
+      });
+    }
+
     const { code, portalType } = req.body || {};
     if (!String(code || '').trim()) return res.status(400).json({ error: 'يرجى إدخال رمز الدخول' });
     const u = await findUserByLoginCode(code);
-    if (!u) return res.status(401).json({ error: 'رمز الدخول غير صحيح' });
+    if (!u) {
+      const attempt = recordFailedLoginAttempt(clientKey);
+      if (attempt.locked) {
+        res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
+        return res.status(429).json({
+          error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
+          ...attempt,
+        });
+      }
+      return res.status(401).json({
+        error: `رمز الدخول غير صحيح — المتبقي ${attempt.remainingAttempts} من أصل ${MAX_LOGIN_ATTEMPTS} محاولات`,
+        ...attempt,
+      });
+    }
     if (!u.isActive) return res.status(403).json({ error: 'الحساب موقوف حالياً' });
     if (portalType === 'management' && !isMgmt(u.role)) {
-      return res.status(403).json({ error: 'هذا الرمز مخصص لبوابة الأفراد (الطلاب)' });
+      const attempt = recordFailedLoginAttempt(clientKey);
+      if (attempt.locked) {
+        res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
+        return res.status(429).json({
+          error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
+          ...attempt,
+        });
+      }
+      return res.status(403).json({
+        error: `هذا الرمز مخصص لبوابة الأفراد (الطلاب) — المتبقي ${attempt.remainingAttempts} محاولات`,
+        ...attempt,
+      });
     }
     if (portalType === 'member' && isMgmt(u.role)) {
-      return res.status(403).json({ error: 'هذا الرمز مخصص للإدارة والمعلمين. يرجى اختيار "دخول الإدارة".' });
+      const attempt = recordFailedLoginAttempt(clientKey);
+      if (attempt.locked) {
+        res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
+        return res.status(429).json({
+          error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
+          ...attempt,
+        });
+      }
+      return res.status(403).json({
+        error: `هذا الرمز مخصص للإدارة والمعلمين. يرجى اختيار "دخول الإدارة" — المتبقي ${attempt.remainingAttempts} محاولات`,
+        ...attempt,
+      });
     }
+    clearLoginAttempts(clientKey);
     const token = jwt.sign({ userId: u.id, role: u.role }, JWT_SECRET, { expiresIn: '7d' });
     res.json({ token, user: sanitizeUser(u) });
   } catch {
