@@ -588,6 +588,7 @@ function createInitialData() {
       {
         id: 1,
         title: 'إذاعة الانضباط والهمة العالية',
+        department: 'النشاط الطلابي',
         airDate: getTomorrowHijriDate(),
         airTime: '07:15',
         theme: 'القيم والانضباط',
@@ -682,8 +683,10 @@ function readLocal() {
   }));
   parsed.tasks = parsed.tasks || [];
   parsed.broadcasts = (parsed.broadcasts || []).map((b) => ({
+    department: 'النشاط الطلابي',
     reviewNote: '',
     ...b,
+    department: b.department || 'النشاط الطلابي',
   }));
   parsed.disciplineLogs = (parsed.disciplineLogs || []).map((d) => ({
     recordedById: 1,
@@ -819,6 +822,7 @@ async function ensureReady() {
         CREATE TABLE IF NOT EXISTS broadcasts (
           id SERIAL PRIMARY KEY,
           title TEXT NOT NULL,
+          department TEXT NOT NULL DEFAULT 'النشاط الطلابي',
           air_date TEXT NOT NULL,
           air_time TEXT NOT NULL,
           theme TEXT NOT NULL DEFAULT 'عام',
@@ -831,6 +835,7 @@ async function ensureReady() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS review_note TEXT NOT NULL DEFAULT '';
+        ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'النشاط الطلابي';
         CREATE TABLE IF NOT EXISTS discipline_logs (
           id SERIAL PRIMARY KEY,
           user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1033,9 +1038,9 @@ async function ensureReady() {
         }
         for (const b of seed.broadcasts) {
           await p.query(
-            `INSERT INTO broadcasts (title, air_date, air_time, theme, presenters, supervisor_name, status, officer_checked, review_note, segments)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)`,
-            [b.title, b.airDate, b.airTime, b.theme, b.presenters, b.supervisorName, b.status, b.officerChecked, b.reviewNote || '', JSON.stringify(b.segments)]
+            `INSERT INTO broadcasts (title, department, air_date, air_time, theme, presenters, supervisor_name, status, officer_checked, review_note, segments)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)`,
+            [b.title, b.department || 'النشاط الطلابي', b.airDate, b.airTime, b.theme, b.presenters, b.supervisorName, b.status, b.officerChecked, b.reviewNote || '', JSON.stringify(b.segments)]
           );
         }
         for (const d of seed.directives) {
@@ -1159,6 +1164,7 @@ const mapTask = (r) => ({
 const mapBroadcast = (r) => ({
   id: r.id,
   title: r.title,
+  department: r.department || 'النشاط الطلابي',
   airDate: r.air_date,
   airTime: r.air_time,
   theme: r.theme || '',
@@ -2109,9 +2115,10 @@ app.post('/api/broadcasts', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'إضافة الإذاعات مخصصة لأصحاب صلاحية الإذاعة فقط' });
     }
     await ensureReady();
-    const { title, airDate, airTime, theme, presenters, segments } = req.body || {};
+    const { title, department, airDate, airTime, theme, presenters, segments } = req.body || {};
     const resolvedAirDate = String(airDate || '').trim() || getTomorrowHijriDate();
     if (!title || !airTime) return res.status(400).json({ error: 'يرجى إدخال عنوان الإذاعة ووقت البث' });
+    const safeDepartment = String(department || '').trim() || 'النشاط الطلابي';
     const autoApprove = req.user.role === 'president' || req.user.role === 'vice_president';
     const status = autoApprove ? 'approved' : 'pending_approval';
     const reviewNote = autoApprove ? 'معتمدة مباشرة' : 'بانتظار مراجعة واعتماد القيادة';
@@ -2127,7 +2134,7 @@ app.post('/api/broadcasts', requireAuth, async (req, res) => {
       const db = readLocal();
       db.counters.broadcasts += 1;
       const item = {
-        id: db.counters.broadcasts, title: title.trim(), airDate: resolvedAirDate, airTime,
+        id: db.counters.broadcasts, title: title.trim(), department: safeDepartment, airDate: resolvedAirDate, airTime,
         theme: theme || 'عام', presenters: String(presenters ?? '').trim(),
         supervisorName: isMgmt(req.user.role) ? req.user.fullName : 'الإدارة',
         status, officerChecked: false, reviewNote, segments: segs,
@@ -2138,9 +2145,9 @@ app.post('/api/broadcasts', requireAuth, async (req, res) => {
       return res.status(201).json({ broadcast: item });
     }
     const r = await getPool().query(
-      `INSERT INTO broadcasts (title, air_date, air_time, theme, presenters, supervisor_name, status, review_note, segments)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) RETURNING *`,
-      [title.trim(), resolvedAirDate, airTime, theme || 'عام', String(presenters ?? '').trim(), isMgmt(req.user.role) ? req.user.fullName : 'الإدارة', status, reviewNote, JSON.stringify(segs)]
+      `INSERT INTO broadcasts (title, department, air_date, air_time, theme, presenters, supervisor_name, status, review_note, segments)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) RETURNING *`,
+      [title.trim(), safeDepartment, resolvedAirDate, airTime, theme || 'عام', String(presenters ?? '').trim(), isMgmt(req.user.role) ? req.user.fullName : 'الإدارة', status, reviewNote, JSON.stringify(segs)]
     );
     res.status(201).json({ broadcast: mapBroadcast(r.rows[0]) });
   } catch {
@@ -2156,13 +2163,14 @@ app.patch('/api/broadcasts/:id', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'ليس لديك صلاحية تعديل الإذاعة' });
     }
     const id = Number(req.params.id);
-    const { title, airDate, airTime, theme, presenters, status, officerChecked, reviewNote, segments } = req.body || {};
+    const { title, department, airDate, airTime, theme, presenters, status, officerChecked, reviewNote, segments } = req.body || {};
 
     if (!isNeon) {
       const db = readLocal();
       const item = db.broadcasts.find((b) => b.id === id);
       if (!item) return res.status(404).json({ error: 'الإذاعة غير موجودة' });
       if (title !== undefined) item.title = String(title).trim();
+      if (department !== undefined) item.department = String(department).trim() || 'النشاط الطلابي';
       if (airDate !== undefined) item.airDate = airDate;
       if (airTime !== undefined) item.airTime = airTime;
       if (theme !== undefined) item.theme = String(theme).trim();
@@ -2185,17 +2193,19 @@ app.patch('/api/broadcasts/:id', requireAuth, async (req, res) => {
     const r = await getPool().query(
       `UPDATE broadcasts SET
         title = COALESCE($1, title),
-        air_date = COALESCE($2, air_date),
-        air_time = COALESCE($3, air_time),
-        theme = COALESCE($4, theme),
-        presenters = COALESCE($5, presenters),
-        status = COALESCE($6, status),
-        officer_checked = COALESCE($7, officer_checked),
-        review_note = COALESCE($8, review_note),
-        segments = COALESCE($9::jsonb, segments)
-       WHERE id=$10 RETURNING *`,
+        department = COALESCE($2, department),
+        air_date = COALESCE($3, air_date),
+        air_time = COALESCE($4, air_time),
+        theme = COALESCE($5, theme),
+        presenters = COALESCE($6, presenters),
+        status = COALESCE($7, status),
+        officer_checked = COALESCE($8, officer_checked),
+        review_note = COALESCE($9, review_note),
+        segments = COALESCE($10::jsonb, segments)
+       WHERE id=$11 RETURNING *`,
       [
         title !== undefined ? String(title).trim() : null,
+        department !== undefined ? (String(department).trim() || 'النشاط الطلابي') : null,
         airDate ?? null,
         airTime ?? null,
         theme !== undefined ? String(theme).trim() : null,
