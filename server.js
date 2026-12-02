@@ -544,8 +544,11 @@ const STICKER_PREFIX_PRIORITY = {
   twemoji: 4,
 };
 const VALID_ICON_ID_RE = /^[a-z0-9-]+:[a-z0-9-]+$/i;
-const HUMAN_BLOCKLIST_RE =
-  /(?:^|[-:])(person|people|man|men|woman|women|boy|boys|girl|girls|child|children|kid|kids|baby|babies|face|faces|smile|smiling|smirk|grin|grinning|wink|kiss|eye|eyes|mouth|tongue|lip|lips|nose|ear|hand|hands|finger|fingers|thumb|thumbs|wave|waving|clap|clapping|hug|hugging|family|couple|student|teacher|doctor|nurse|officer|police|guard|pilot|chef|cook|singer|dancer|runner|walker|athlete|head|hair|beard|mustache|skin|tone|bust|portrait|avatar|user|users|crowd|team|bride|groom|prince|princess|king|queen|angel|elf|fairy|genie|vampire|zombie|clown|skull|ghost|skeleton|alien|monster|santa|claus|ninja|superhero|detective|farmer|judge|scientist|worker|leg|foot|feet|knee|selfie|shrug|frown|cry|crying|angry|laugh|sweat|dizzy|thinking|nerd|cowboy|disguised|partying|pleading|woozy|saluting|peeking|melting|mermaid|merman|mage|pregnant|kneel|standing|walking|biking|swimming|surfing|climbing|juggling|wrestling|cartwheel|fencer|bowing|gesturing|raising|waiter|waitress|astronaut|firefighter|mechanic|technologist|elder|older|adult|youth|toddler|infant|couple|holding)(?:$|[-:])/i;
+const HUMAN_BLOCKLIST_WORD_RE =
+  /\b(person|people|human|humans|man|men|woman|women|female|male|lady|ladies|gentleman|boy|boys|girl|girls|schoolgirl|schoolboy|child|children|kid|kids|baby|babies|toddler|infant|teen|teenager|youth|adult|elder|older|face|faces|smile|smiling|smirk|grin|grinning|wink|kiss|eye|eyes|mouth|tongue|lip|lips|nose|ear|hand|hands|finger|fingers|thumb|thumbs|arm|arms|leg|legs|foot|feet|knee|head|hair|beard|mustache|skin|body|portrait|portraits|avatar|selfie|silhouette|silhouettes|profile|couple|couples|romantic|romance|love story|kissing|hug|hugging|wedding|valentine|family|mother|mom|father|dad|son|daughter|brother|sister|wife|husband|bride|groom|prince|princess|king|queen|sheikh|student|students|teacher|doctor|nurse|patient|officer|police|guard|pilot|chef|cook|singer|dancer|musician|runner|walker|athlete|farmer|judge|scientist|worker|employee|soldier|knight|angel|elf|fairy|genie|vampire|zombie|clown|skull|ghost|skeleton|alien|monster|witch|santa|claus|ninja|superhero|detective|astronaut|firefighter|mechanic|technologist|mermaid|merman|mage|pregnant|crowd|team|friends|friendship|user|users|character|characters|mascot|bikini|lingerie|fashion|model|makeup|dress|sexy|nude|alcohol|wine|beer|pig|pork|cross|church|bible|christmas|halloween|shrug|frown|cry|crying|angry|laugh|sweat|dizzy|thinking|nerd|cowboy|holding|standing|walking|biking|swimming|surfing|climbing|juggling|wrestling)\b/i;
+
+const HUMAN_ICON_TOKEN_RE =
+  /(?:^|[-:])(person|people|man|men|woman|women|female|male|lady|boy|boys|girl|girls|child|children|kid|kids|baby|babies|face|faces|smile|smiling|smirk|grin|grinning|wink|kiss|eye|eyes|mouth|tongue|lip|lips|nose|ear|hand|hands|finger|fingers|thumb|thumbs|wave|waving|clap|clapping|hug|hugging|family|couple|student|teacher|doctor|nurse|officer|police|guard|pilot|chef|cook|singer|dancer|runner|walker|athlete|head|hair|beard|mustache|skin|tone|bust|portrait|avatar|user|users|crowd|team|bride|groom|prince|princess|king|queen|angel|elf|fairy|genie|vampire|zombie|clown|skull|ghost|skeleton|alien|monster|santa|claus|ninja|superhero|detective|farmer|judge|scientist|worker|leg|foot|feet|knee|selfie|shrug|frown|cry|crying|angry|laugh|sweat|dizzy|thinking|nerd|cowboy|disguised|partying|pleading|woozy|saluting|peeking|melting|mermaid|merman|mage|pregnant|kneel|standing|walking|biking|swimming|surfing|climbing|juggling|wrestling|cartwheel|fencer|bowing|gesturing|raising|waiter|waitress|astronaut|firefighter|mechanic|technologist|elder|older|adult|youth|toddler|infant|holding)(?:$|[-:])/i;
 
 const ARABIC_STICKER_MAP = [
   { words: ['سكري', 'السكر', 'أنسولين', 'انسولين'], queries: ['stethoscope', 'green-apple'] },
@@ -553,32 +556,32 @@ const ARABIC_STICKER_MAP = [
   { words: ['غذاء', 'فطور', 'تغذية', 'سمنة', 'فاكهة', 'طعام', 'أكل'], queries: ['red-apple', 'broccoli'] },
   { words: ['ماء', 'شرب', 'ترشيد', 'سقيا'], queries: ['droplet', 'globe'] },
   { words: ['رياضة', 'خطوات', 'لياقة', 'بدنية', 'كرة', 'نشاط بدني'], queries: ['soccer-ball', 'trophy'] },
-  { words: ['إسعاف', 'اسعاف', 'طوارئ صحية', 'جروح'], queries: ['adhesive-bandage', 'stethoscope'] },
+  { words: ['إسعاف', 'اسعاف', 'طوارئ صحية', 'جروح'], queries: ['first-aid', 'stethoscope'] },
   { words: ['تدخين', 'تبغ', 'مخدرات', 'سموم'], queries: ['shield', 'heart'] },
   { words: ['نوم', 'سهر', 'استيقاظ'], queries: ['crescent-moon', 'alarm-clock'] },
-  { words: ['صحة', 'مرض', 'وقاية', 'طبي', 'علاج', 'دواء', 'نظر'], queries: ['red-heart', 'red-apple'] },
+  { words: ['صحة', 'مرض', 'وقاية', 'طبي', 'علاج', 'دواء', 'نظر'], queries: ['heart', 'apple'] },
   { words: ['مرور', 'طريق', 'قيادة', 'سيارة', 'حزام'], queries: ['traffic-light', 'shield'] },
-  { words: ['سيبراني', 'إنترنت', 'انترنت', 'رقمي', 'جوال', 'تقنية', 'هاتف', 'إلكتروني', 'حاسب', 'ذكاء'], queries: ['locked', 'laptop'] },
+  { words: ['سيبراني', 'إنترنت', 'انترنت', 'رقمي', 'جوال', 'تقنية', 'هاتف', 'إلكتروني', 'حاسب', 'ذكاء'], queries: ['padlock', 'laptop'] },
   { words: ['حريق', 'إطفاء', 'اطفاء', 'دفاع مدني'], queries: ['fire-extinguisher', 'shield'] },
   { words: ['أمن', 'سلامة', 'إخلاء', 'اخلاء', 'مخاطر', 'وقاية'], queries: ['shield', 'warning'] },
   { words: ['وطن', 'وطني', 'تأسيس', 'علم', 'مملكة', 'بيعة', 'سعودية'], queries: ['palm-tree', 'trophy'] },
   { words: ['قرآن', 'تلاوة', 'مصحف', 'تجويد'], queries: ['open-book', 'mosque'] },
   { words: ['صلاة', 'رمضان', 'مسجد', 'زكاة', 'صدقة', 'حج', 'صيام', 'عمرة', 'أذكار', 'إيمان'], queries: ['mosque', 'crescent-moon'] },
-  { words: ['بر الوالدين', 'والدين', 'أم', 'أب', 'أسرة', 'صلة الرحم'], queries: ['red-heart', 'bouquet'] },
-  { words: ['تسامح', 'سلام', 'تعايش', 'رحمة', 'عطف', 'تنمر'], queries: ['dove', 'sparkling-heart'] },
-  { words: ['أمانة', 'صدق', 'عدالة', 'نزاهة', 'أخلاق', 'اخلاق', 'احترام', 'قيم'], queries: ['balance-scale', 'star'] },
+  { words: ['بر الوالدين', 'والدين', 'أم', 'أب', 'أسرة', 'صلة الرحم'], queries: ['heart', 'flower'] },
+  { words: ['تسامح', 'سلام', 'تعايش', 'رحمة', 'عطف', 'تنمر'], queries: ['dove', 'olive-branch'] },
+  { words: ['أمانة', 'صدق', 'عدالة', 'نزاهة', 'أخلاق', 'اخلاق', 'احترام', 'قيم'], queries: ['scale', 'star'] },
   { words: ['انضباط', 'وقت', 'غياب', 'تأخر', 'تاخر', 'مبكر', 'حضور', 'تنظيم'], queries: ['alarm-clock', 'calendar'] },
   { words: ['سلوك', 'إيجابي', 'ايجابي', 'قدوة', 'تميز', 'تفوق', 'نجاح', 'تكريم'], queries: ['trophy', 'medal'] },
   { words: ['اختبار', 'امتحان', 'مذاكرة', 'دروس', 'تفكير', 'نجاح دراسي'], queries: ['graduation-cap', 'books'] },
   { words: ['قراءة', 'كتاب', 'مكتبة', 'ثقافة', 'علم', 'معرفة'], queries: ['open-book', 'light-bulb'] },
-  { words: ['لغة', 'عربية', 'خط', 'إملاء', 'أدب', 'شعر'], queries: ['scroll', 'fountain-pen'] },
-  { words: ['بيئة', 'شجرة', 'تشجير', 'تدوير', 'نبات', 'أرض', 'حديقة', 'زراعة'], queries: ['seedling', 'deciduous-tree'] },
+  { words: ['لغة', 'عربية', 'خط', 'إملاء', 'أدب', 'شعر'], queries: ['scroll', 'pen'] },
+  { words: ['بيئة', 'شجرة', 'تشجير', 'تدوير', 'نبات', 'أرض', 'حديقة', 'زراعة'], queries: ['plant', 'tree'] },
   { words: ['تطوع', 'مبادرة', 'عطاء', 'تعاون', 'خير'], queries: ['ribbon', 'seedling'] },
-  { words: ['حفظ النعمة', 'نعمة', 'إسراف', 'خبز'], queries: ['sheaf-of-rice', 'seedling'] },
+  { words: ['حفظ النعمة', 'نعمة', 'إسراف', 'خبز'], queries: ['wheat', 'plant'] },
   { words: ['إبداع', 'موهبة', 'طموح', 'هدف', 'مستقبل', 'فكرة', 'ابتكار'], queries: ['light-bulb', 'rocket'] },
-  { words: ['علوم', 'تجربة', 'مختبر', 'فيزياء', 'كيمياء', 'فضاء'], queries: ['microscope', 'test-tube'] },
-  { words: ['رسم', 'فني', 'فن', 'ألوان', 'خط عربي'], queries: ['artist-palette', 'sparkles'] },
-  { words: ['مدرسة', 'معلم', 'تعليم', 'طابور', 'إذاعة', 'اذاعة'], queries: ['studio-microphone', 'books'] },
+  { words: ['علوم', 'تجربة', 'مختبر', 'فيزياء', 'كيمياء', 'فضاء'], queries: ['microscope', 'laboratory'] },
+  { words: ['رسم', 'فني', 'فن', 'ألوان', 'خط عربي'], queries: ['palette', 'paint-brush'] },
+  { words: ['مدرسة', 'معلم', 'تعليم', 'طابور', 'إذاعة', 'اذاعة'], queries: ['microphone', 'books'] },
 ];
 
 const ARABIC_SINGLE_TERMS = [
@@ -594,7 +597,7 @@ const ARABIC_SINGLE_TERMS = [
   ['ميدالية', 'medal'],
   ['درع', 'shield'],
   ['شجرة', 'tree'],
-  ['نبتة', 'seedling'],
+  ['نبتة', 'plant'],
   ['نخلة', 'palm-tree'],
   ['وردة', 'flower'],
   ['مسجد', 'mosque'],
@@ -604,12 +607,12 @@ const ARABIC_SINGLE_TERMS = [
   ['تفاحة', 'apple'],
   ['فطور', 'breakfast'],
   ['حليب', 'milk'],
-  ['ماء', 'droplet'],
+  ['ماء', 'water-drop'],
   ['نار', 'fire'],
   ['حريق', 'fire-extinguisher'],
   ['كمبيوتر', 'laptop'],
   ['حاسب', 'laptop'],
-  ['قفل', 'locked'],
+  ['قفل', 'padlock'],
   ['ميكروفون', 'microphone'],
   ['مايك', 'microphone'],
   ['إذاعة', 'microphone'],
@@ -618,7 +621,7 @@ const ARABIC_SINGLE_TERMS = [
   ['مصباح', 'light-bulb'],
   ['فكرة', 'light-bulb'],
   ['ميكروسكوب', 'microscope'],
-  ['مختبر', 'test-tube'],
+  ['مختبر', 'laboratory'],
   ['كرة', 'soccer-ball'],
   ['حمامة', 'dove'],
   ['كوكب', 'globe'],
@@ -633,14 +636,16 @@ const ARABIC_SINGLE_TERMS = [
   ['سحابة', 'cloud'],
   ['مطر', 'umbrella'],
   ['فراشة', 'butterfly'],
-  ['نحلة', 'honeybee'],
+  ['نحلة', 'bee'],
 ];
 
+const pixabaySearchCache = new Map();
 const stickerSearchCache = new Map();
 const stickerSvgCache = new Map();
 const stickerGroqCache = new Map();
 
 function pruneStickerCaches() {
+  if (pixabaySearchCache.size > 400) pixabaySearchCache.clear();
   if (stickerSearchCache.size > 400) stickerSearchCache.clear();
   if (stickerSvgCache.size > 600) stickerSvgCache.clear();
   if (stickerGroqCache.size > 300) stickerGroqCache.clear();
@@ -649,7 +654,24 @@ function pruneStickerCaches() {
 function isSafeNonHumanIcon(iconId) {
   if (!VALID_ICON_ID_RE.test(iconId)) return false;
   const [, name = ''] = iconId.split(':');
-  return Boolean(name) && !HUMAN_BLOCKLIST_RE.test(name);
+  return Boolean(name) && !HUMAN_ICON_TOKEN_RE.test(name);
+}
+
+function isSafeNonHumanPixabayHit(hit) {
+  if (!hit || !hit.webformatURL) return false;
+  if (hit.type && String(hit.type).toLowerCase() === 'photo') return false;
+  const tags = String(hit.tags || '').toLowerCase();
+  const slug = String(hit.pageURL || '').toLowerCase().replace(/[-/_]+/g, ' ');
+  if (!tags.trim()) return false;
+  return !HUMAN_BLOCKLIST_WORD_RE.test(`${tags} ${slug}`);
+}
+
+function formatPixabayLabel(hit) {
+  const firstTag = String(hit.tags || '')
+    .split(',')
+    .map((t) => t.trim())
+    .find((t) => t && !/^(ai generated|cut out|clip art|vector|illustration)$/i.test(t));
+  return firstTag || 'ملصق Pixabay';
 }
 
 function sanitizeStickerSvg(rawSvg) {
@@ -676,6 +698,87 @@ function getStickerConceptKey(iconId) {
   return name
     .replace(/^(red|green|blue|yellow|orange|purple|studio|open|closed)-/, '')
     .replace(/-(1|2|3|4)$/, '');
+}
+
+async function queryPixabayApi(query, imageType, transparentOnly, perPage) {
+  const apiKey = (process.env.PIXABAY_API_KEY || '').trim();
+  if (!apiKey) return [];
+
+  const cleanQuery = String(query || '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleanQuery) return [];
+
+  const cacheKey = `${cleanQuery}|${imageType}|${transparentOnly ? 'trans' : 'all'}|${perPage}`;
+  const cached = pixabaySearchCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.items;
+
+  const params = new URLSearchParams({
+    key: apiKey,
+    q: cleanQuery,
+    image_type: imageType,
+    safesearch: 'true',
+    per_page: String(Math.min(50, Math.max(12, perPage))),
+  });
+  if (transparentOnly) params.set('colors', 'transparent');
+
+  try {
+    const res = await fetch(`https://pixabay.com/api/?${params.toString()}`, {
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const safeHits = (data.hits || []).filter((hit) => isSafeNonHumanPixabayHit(hit));
+    safeHits.sort((a, b) => {
+      const aPng = String(a.webformatURL || '').toLowerCase().endsWith('.png') ? 0 : 1;
+      const bPng = String(b.webformatURL || '').toLowerCase().endsWith('.png') ? 0 : 1;
+      return aPng - bPng;
+    });
+
+    const items = safeHits.map((hit) => ({
+      id: `pixabay:${hit.id}`,
+      label: formatPixabayLabel(hit),
+      imageUrl: hit.webformatURL,
+      previewUrl: hit.previewURL || hit.webformatURL,
+      source: 'pixabay',
+    }));
+
+    pruneStickerCaches();
+    pixabaySearchCache.set(cacheKey, {
+      expiresAt: Date.now() + 12 * 60 * 60000,
+      items,
+    });
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+async function searchPixabayStickers(query, limit = 12) {
+  const apiKey = (process.env.PIXABAY_API_KEY || '').trim();
+  if (!apiKey) return [];
+
+  const perPage = Math.max(16, limit * 3);
+  const transVectors = await queryPixabayApi(query, 'vector', true, perPage);
+  if (transVectors.length >= limit) return transVectors.slice(0, limit);
+
+  const combined = [...transVectors];
+  const seenIds = new Set(combined.map((item) => item.id));
+  const pushUnique = (list) => {
+    for (const item of list) {
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        combined.push(item);
+        if (combined.length >= limit) break;
+      }
+    }
+  };
+
+  if (combined.length < limit) {
+    pushUnique(await queryPixabayApi(query, 'vector', false, perPage));
+  }
+  if (combined.length < limit) {
+    pushUnique(await queryPixabayApi(query, 'illustration', true, perPage));
+  }
+  return combined.slice(0, limit);
 }
 
 async function searchIconifyStickers(query, limit = 16) {
@@ -748,7 +851,7 @@ async function translateArabicStickerTermsWithGroq(text) {
           {
             role: 'system',
             content:
-              'Convert Arabic school broadcast topics or sticker search terms into 3 simple single-word or hyphenated English object/symbol nouns for Iconify flat emoji stickers (e.g. "open-book", "trophy", "heart", "shield", "apple", "seedling", "mosque", "laptop"). STRICTLY FORBIDDEN: any human, boy, girl, person, man, woman, face, hand, or body part. Reply with JSON array of strings only.',
+              'Convert Arabic school broadcast topics or sticker search terms into 3 simple single-word or hyphenated English object/symbol nouns for Pixabay vector stickers (e.g. "open-book", "trophy", "heart", "shield", "apple", "seedling", "mosque", "laptop"). STRICTLY FORBIDDEN: any human, boy, girl, woman, man, person, face, hand, or body part. Reply with JSON array of strings only.',
           },
           { role: 'user', content: cleanText },
         ],
@@ -763,7 +866,7 @@ async function translateArabicStickerTermsWithGroq(text) {
     if (!Array.isArray(parsed)) return [];
     const queries = parsed
       .map((item) => String(item || '').trim().toLowerCase())
-      .filter((q) => /^[a-z0-9-\s]{2,28}$/.test(q) && !HUMAN_BLOCKLIST_RE.test(q))
+      .filter((q) => /^[a-z0-9-\s]{2,28}$/.test(q) && !HUMAN_ICON_TOKEN_RE.test(q) && !HUMAN_BLOCKLIST_WORD_RE.test(q))
       .slice(0, 4);
     pruneStickerCaches();
     stickerGroqCache.set(cleanText, { expiresAt: Date.now() + 60 * 60000, queries });
@@ -792,7 +895,7 @@ function getHeuristicStickerQueries(title, department, theme) {
   } else if (department.includes('توجيه') || department.includes('إرشاد')) {
     out.push('light-bulb', 'open-book', 'compass');
   } else {
-    out.push('studio-microphone', 'trophy', 'star');
+    out.push('microphone', 'trophy', 'star');
   }
   return Array.from(new Set(out)).slice(0, 5);
 }
@@ -804,8 +907,41 @@ async function resolveAutoOnlineStickers(params) {
   const heuristicQueries = getHeuristicStickerQueries(title, department, theme);
   const aiQueries = title ? await translateArabicStickerTermsWithGroq(`${title} ${theme} ${department}`.trim()) : [];
   const allQueries = Array.from(new Set([...aiQueries, ...heuristicQueries])).slice(0, 6);
-  const searchResults = await Promise.all(allQueries.slice(0, 4).map((q) => searchIconifyStickers(q, 6)));
 
+  const stickers = [];
+  const usedIds = new Set();
+
+  if ((process.env.PIXABAY_API_KEY || '').trim()) {
+    const pixabayLists = await Promise.all(allQueries.slice(0, 3).map((q) => searchPixabayStickers(q, 5)));
+    for (const list of pixabayLists) {
+      for (const item of list) {
+        if (!usedIds.has(item.id)) {
+          usedIds.add(item.id);
+          stickers.push(item);
+          break;
+        }
+      }
+      if (stickers.length >= 2) break;
+    }
+    if (stickers.length < 2) {
+      for (const list of pixabayLists) {
+        for (const item of list) {
+          if (!usedIds.has(item.id)) {
+            usedIds.add(item.id);
+            stickers.push(item);
+            if (stickers.length >= 2) break;
+          }
+        }
+        if (stickers.length >= 2) break;
+      }
+    }
+  }
+
+  if (stickers.length >= 2) {
+    return { stickers: stickers.slice(0, 2), queries: allQueries };
+  }
+
+  const searchResults = await Promise.all(allQueries.slice(0, 4).map((q) => searchIconifyStickers(q, 6)));
   const chosenIds = [];
   const usedConcepts = new Set();
   for (const list of searchResults) {
@@ -817,24 +953,23 @@ async function resolveAutoOnlineStickers(params) {
         break;
       }
     }
-    if (chosenIds.length >= 2) break;
+    if (stickers.length + chosenIds.length >= 2) break;
   }
-  if (chosenIds.length < 2) {
+  if (stickers.length + chosenIds.length < 2) {
     for (const list of searchResults) {
       for (const id of list) {
         const concept = getStickerConceptKey(id);
         if (!usedConcepts.has(concept)) {
           chosenIds.push(id);
           usedConcepts.add(concept);
-          if (chosenIds.length >= 2) break;
+          if (stickers.length + chosenIds.length >= 2) break;
         }
       }
-      if (chosenIds.length >= 2) break;
+      if (stickers.length + chosenIds.length >= 2) break;
     }
   }
 
   const svgs = await Promise.all(chosenIds.map((id) => fetchStickerSvgFromIconify(id)));
-  const stickers = [];
   for (let i = 0; i < chosenIds.length; i++) {
     if (svgs[i]) {
       stickers.push({
@@ -845,7 +980,7 @@ async function resolveAutoOnlineStickers(params) {
       });
     }
   }
-  return { stickers, queries: allQueries };
+  return { stickers: stickers.slice(0, 2), queries: allQueries };
 }
 
 async function searchOnlineStickerLibrary(rawQuery, limit = 12) {
@@ -875,10 +1010,36 @@ async function searchOnlineStickerLibrary(rawQuery, limit = 12) {
   const uniqueQueries = Array.from(new Set(queries)).slice(0, 4);
   if (uniqueQueries.length === 0) uniqueQueries.push('star', 'sparkles');
 
-  const lists = await Promise.all(uniqueQueries.map((q) => searchIconifyStickers(q, limit)));
-  const candidates = [];
+  const stickers = [];
   const seenIds = new Set();
-  const maxPerQuery = Math.max(4, Math.ceil(limit / Math.max(1, lists.length)) + 2);
+
+  if ((process.env.PIXABAY_API_KEY || '').trim()) {
+    const pixabayLists = await Promise.all(
+      uniqueQueries.slice(0, 3).map((q) => searchPixabayStickers(q, Math.max(6, Math.ceil(limit / 2) + 2)))
+    );
+    const maxPerQuery = Math.max(4, Math.ceil(limit / Math.max(1, pixabayLists.length)) + 2);
+    for (const list of pixabayLists) {
+      let added = 0;
+      for (const item of list) {
+        if (!seenIds.has(item.id)) {
+          seenIds.add(item.id);
+          stickers.push(item);
+          added++;
+          if (added >= maxPerQuery || stickers.length >= limit) break;
+        }
+      }
+      if (stickers.length >= limit) break;
+    }
+  }
+
+  if (stickers.length >= limit) {
+    return { stickers: stickers.slice(0, limit), queries: uniqueQueries };
+  }
+
+  const remaining = limit - stickers.length;
+  const lists = await Promise.all(uniqueQueries.map((q) => searchIconifyStickers(q, remaining)));
+  const candidates = [];
+  const maxPerQuery = Math.max(4, Math.ceil(remaining / Math.max(1, lists.length)) + 2);
   for (const list of lists) {
     let added = 0;
     for (const id of list) {
@@ -886,14 +1047,13 @@ async function searchOnlineStickerLibrary(rawQuery, limit = 12) {
         seenIds.add(id);
         candidates.push(id);
         added++;
-        if (added >= maxPerQuery || candidates.length >= limit) break;
+        if (added >= maxPerQuery || candidates.length >= remaining) break;
       }
     }
-    if (candidates.length >= limit) break;
+    if (candidates.length >= remaining) break;
   }
 
   const svgs = await Promise.all(candidates.map((id) => fetchStickerSvgFromIconify(id)));
-  const stickers = [];
   for (let i = 0; i < candidates.length; i++) {
     if (svgs[i]) {
       stickers.push({
@@ -904,7 +1064,7 @@ async function searchOnlineStickerLibrary(rawQuery, limit = 12) {
       });
     }
   }
-  return { stickers, queries: uniqueQueries };
+  return { stickers: stickers.slice(0, limit), queries: uniqueQueries };
 }
 
 function createInitialData() {
