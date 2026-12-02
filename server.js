@@ -9,6 +9,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import pg from 'pg';
 import * as webpush from 'web-push';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { WebSocketServer, WebSocket } from 'ws';
 
 const { Pool } = pg;
@@ -639,16 +640,30 @@ const ARABIC_SINGLE_TERMS = [
   ['نحلة', 'bee'],
 ];
 
-const pixabaySearchCache = new Map();
 const stickerSearchCache = new Map();
 const stickerSvgCache = new Map();
-const stickerGroqCache = new Map();
+const stickerGeminiKeywordCache = new Map();
+const stickerGeminiAutoCache = new Map();
+let paidImageModelCooldownUntil = 0;
 
 function pruneStickerCaches() {
-  if (pixabaySearchCache.size > 400) pixabaySearchCache.clear();
   if (stickerSearchCache.size > 400) stickerSearchCache.clear();
   if (stickerSvgCache.size > 600) stickerSvgCache.clear();
-  if (stickerGroqCache.size > 300) stickerGroqCache.clear();
+  if (stickerGeminiKeywordCache.size > 300) stickerGeminiKeywordCache.clear();
+  if (stickerGeminiAutoCache.size > 200) stickerGeminiAutoCache.clear();
+}
+
+function getGeminiClient() {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
 }
 
 function isSafeNonHumanIcon(iconId) {
@@ -657,35 +672,34 @@ function isSafeNonHumanIcon(iconId) {
   return Boolean(name) && !HUMAN_ICON_TOKEN_RE.test(name);
 }
 
-function isSafeNonHumanPixabayHit(hit) {
-  if (!hit || !hit.webformatURL) return false;
-  if (hit.type && String(hit.type).toLowerCase() === 'photo') return false;
-  const tags = String(hit.tags || '').toLowerCase();
-  const slug = String(hit.pageURL || '').toLowerCase().replace(/[-/_]+/g, ' ');
-  if (!tags.trim()) return false;
-  return !HUMAN_BLOCKLIST_WORD_RE.test(`${tags} ${slug}`);
-}
-
-function formatPixabayLabel(hit) {
-  const firstTag = String(hit.tags || '')
-    .split(',')
-    .map((t) => t.trim())
-    .find((t) => t && !/^(ai generated|cut out|clip art|vector|illustration)$/i.test(t));
-  return firstTag || 'ملصق Pixabay';
-}
-
 function sanitizeStickerSvg(rawSvg) {
-  const trimmed = String(rawSvg || '').trim();
+  let trimmed = String(rawSvg || '')
+    .trim()
+    .replace(/^```(?:svg|xml|html)?\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  const svgMatch = trimmed.match(/<svg[\s\S]*?<\/svg>/i);
+  if (svgMatch) {
+    trimmed = svgMatch[0];
+  }
+
   if (!trimmed.startsWith('<svg') || !trimmed.includes('</svg>') || trimmed.length > 120000) {
     return null;
   }
-  return trimmed
+  const cleaned = trimmed
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/<image[\s\S]*?(?:\/>|<\/image>)/gi, '')
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/javascript:/gi, '')
     .replace(/width="1em"/gi, 'width="100%"')
     .replace(/height="1em"/gi, 'height="100%"');
+
+  if (!/<(path|rect|circle|ellipse|polygon|polyline|line)\b/i.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
 }
 
 function formatStickerIconLabel(iconId) {
@@ -700,85 +714,167 @@ function getStickerConceptKey(iconId) {
     .replace(/-(1|2|3|4)$/, '');
 }
 
-async function queryPixabayApi(query, imageType, transparentOnly, perPage) {
-  const apiKey = (process.env.PIXABAY_API_KEY || '').trim();
-  if (!apiKey) return [];
-
-  const cleanQuery = String(query || '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!cleanQuery) return [];
-
-  const cacheKey = `${cleanQuery}|${imageType}|${transparentOnly ? 'trans' : 'all'}|${perPage}`;
-  const cached = pixabaySearchCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.items;
-
-  const params = new URLSearchParams({
-    key: apiKey,
-    q: cleanQuery,
-    image_type: imageType,
-    safesearch: 'true',
-    per_page: String(Math.min(50, Math.max(12, perPage))),
-  });
-  if (transparentOnly) params.set('colors', 'transparent');
-
+async function generateSemiFlatRasterWithGemini(ai, prompt) {
+  if (Date.now() < paidImageModelCooldownUntil) return null;
   try {
-    const res = await fetch(`https://pixabay.com/api/?${params.toString()}`, {
-      signal: AbortSignal.timeout(4500),
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.1-flash-lite-image',
+      contents: {
+        parts: [
+          {
+            text: `Create a single cute semi-flat cartoon vector graphic sticker illustration of: "${prompt}". Style rules: semi-flat 2.5D graphic sticker with clean crisp outlines, smooth cel-shading, subtle warm highlights, vibrant school-friendly colors, white die-cut sticker border on a pure solid #FFFFFF background. Strictly NO photorealism, NO real photographs, NO real people or girls, and NO random text inside the image.`,
+          },
+        ],
+      },
+      config: {
+        imageConfig: { aspectRatio: '1:1' },
+      },
     });
-    if (!res.ok) return [];
-    const data = await res.json();
-    const safeHits = (data.hits || []).filter((hit) => isSafeNonHumanPixabayHit(hit));
-    safeHits.sort((a, b) => {
-      const aPng = String(a.webformatURL || '').toLowerCase().endsWith('.png') ? 0 : 1;
-      const bPng = String(b.webformatURL || '').toLowerCase().endsWith('.png') ? 0 : 1;
-      return aPng - bPng;
-    });
-
-    const items = safeHits.map((hit) => ({
-      id: `pixabay:${hit.id}`,
-      label: formatPixabayLabel(hit),
-      imageUrl: hit.webformatURL,
-      previewUrl: hit.previewURL || hit.webformatURL,
-      source: 'pixabay',
-    }));
-
-    pruneStickerCaches();
-    pixabaySearchCache.set(cacheKey, {
-      expiresAt: Date.now() + 12 * 60 * 60000,
-      items,
-    });
-    return items;
-  } catch {
-    return [];
+    for (const part of response.candidates?.[0]?.content?.parts ?? []) {
+      if (part.inlineData?.data) {
+        const mime = part.inlineData.mimeType || 'image/png';
+        const dataUrl = `data:${mime};base64,${part.inlineData.data}`;
+        return {
+          id: `gemini:img:${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          label: prompt.slice(0, 48),
+          imageUrl: dataUrl,
+          previewUrl: dataUrl,
+          source: 'gemini',
+        };
+      }
+    }
+    return null;
+  } catch (err) {
+    const status = err?.status;
+    const msg = String(err?.message || '');
+    if (status === 429 || status === 403 || status === 400 || /quota|free.?tier|billing/i.test(msg)) {
+      paidImageModelCooldownUntil = Date.now() + 60 * 60000;
+    }
+    return null;
   }
 }
 
-async function searchPixabayStickers(query, limit = 12) {
-  const apiKey = (process.env.PIXABAY_API_KEY || '').trim();
-  if (!apiKey) return [];
+async function generateSemiFlatSvgWithGemini(ai, prompt) {
+  const systemInstruction =
+    'You are a master vector sticker illustrator specializing in semi-flat graphic design (رسوم شبه سطحية). ' +
+    'Output ONLY a single valid standalone <svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">...</svg> with NO markdown code fences and NO explanation text. ' +
+    'Visual style requirements: ' +
+    '1) Crisp die-cut sticker silhouette: start with a soft rounded square or organic white badge backdrop (#ffffff) with a delicate soft drop-shadow filter (<feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.14"/>) and subtle pastel tint fill (#f0fdfa or #fffbeb or #eff6ff). ' +
+    '2) Semi-flat shading: include <defs> with 2-3 rich <linearGradient> fills, smooth layered geometric/bezier shapes (10 to 24 shapes), clean bold dark slate outlines (stroke="#1e293b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"), subtle inner glossy highlight paths, and decorative sparkles/stars. ' +
+    '3) Safety: NEVER draw photorealistic humans or female/girl characters; prefer symbolic, educational, cartoon objects, tools, nature, badges, or geometric mascots without human realism. ' +
+    '4) Do not place random Arabic/English words inside the SVG. Keep all coordinates safely inside 16..224 of the 240x240 viewBox.';
 
-  const perPage = Math.max(16, limit * 3);
-  const transVectors = await queryPixabayApi(query, 'vector', true, perPage);
-  if (transVectors.length >= limit) return transVectors.slice(0, limit);
+  const attempts = [
+    { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
+    { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
+    { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.LOW },
+  ];
 
-  const combined = [...transVectors];
-  const seenIds = new Set(combined.map((item) => item.id));
-  const pushUnique = (list) => {
-    for (const item of list) {
-      if (!seenIds.has(item.id)) {
-        seenIds.add(item.id);
-        combined.push(item);
-        if (combined.length >= limit) break;
+  for (let i = 0; i < attempts.length; i++) {
+    const attempt = attempts[i];
+    try {
+      const response = await ai.models.generateContent({
+        model: attempt.model,
+        contents: `ارسم ملصقاً رسومياً شبه سطحي (Semi-flat graphic sticker) دقيق التفاصيل وجميلاً يعبر عن: "${prompt}"`,
+        config: {
+          thinkingConfig: { thinkingLevel: attempt.thinkingLevel },
+          systemInstruction,
+        },
+      });
+      const svg = sanitizeStickerSvg(response.text || '');
+      if (svg) {
+        return {
+          id: `gemini:svg:${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          label: prompt.slice(0, 48),
+          svg,
+          source: 'gemini',
+        };
+      }
+    } catch {
+      if (i < attempts.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 350 * (i + 1)));
       }
     }
-  };
+  }
+  return null;
+}
 
-  if (combined.length < limit) {
-    pushUnique(await queryPixabayApi(query, 'vector', false, perPage));
+async function generateAiSemiFlatSticker(rawPrompt) {
+  const prompt = String(rawPrompt || '').trim().slice(0, 400);
+  if (!prompt) throw new Error('اكتب وصف الملصق أولاً');
+
+  const ai = getGeminiClient();
+  if (!ai) throw new Error('مفتاح Gemini API غير مهيأ على الخادم');
+
+  const raster = await generateSemiFlatRasterWithGemini(ai, prompt);
+  if (raster) return raster;
+
+  const vector = await generateSemiFlatSvgWithGemini(ai, prompt);
+  if (vector) return vector;
+
+  throw new Error('تعذر توليد الملصق من Gemini حالياً، يرجى المحاولة بعد قليل');
+}
+
+async function generateAutoSemiFlatPairWithGemini(title, department, theme) {
+  const ai = getGeminiClient();
+  if (!ai) return [];
+
+  const cacheKey = `${title}|${department}|${theme}`;
+  const cached = stickerGeminiAutoCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.stickers;
+
+  const topic = [title, theme, department].filter(Boolean).join(' - ').slice(0, 220);
+  if (!topic) return [];
+
+  const systemInstruction =
+    'Generate exactly 2 distinct semi-flat graphic vector stickers (رسوم شبه سطحية) in JSON format for a school broadcast cover page. ' +
+    'Return ONLY a valid JSON array of 2 objects: [{"label":"short Arabic 2-word label","svg":"<svg viewBox=\\"0 0 240 240\\" xmlns=\\"http://www.w3.org/2000/svg\\">...</svg>"}, ...]. ' +
+    'Each SVG must have soft <linearGradient> shading, clean dark outlines (stroke="#1e293b" stroke-width="3.5"), a rounded white sticker card background (#ffffff) with subtle shadow, rich educational symbols/objects, NO text inside the SVG, and STRICTLY NO real humans or girls/women.';
+
+  for (const attempt of [
+    { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
+    { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
+  ]) {
+    try {
+      const response = await ai.models.generateContent({
+        model: attempt.model,
+        contents: `الموضوع: "${topic}"`,
+        config: {
+          thinkingConfig: { thinkingLevel: attempt.thinkingLevel },
+          systemInstruction,
+        },
+      });
+      const text = (response.text || '').trim();
+      const match = text.match(/\[[\s\S]*\]/);
+      if (!match) continue;
+      const parsed = JSON.parse(match[0]);
+      if (!Array.isArray(parsed)) continue;
+
+      const results = [];
+      for (let i = 0; i < parsed.length && results.length < 2; i++) {
+        const cleanSvg = sanitizeStickerSvg(parsed[i]?.svg || '');
+        if (cleanSvg) {
+          results.push({
+            id: `gemini:auto:${Date.now()}-${i}`,
+            label: String(parsed[i]?.label || 'ملصق شبه سطحي').trim().slice(0, 40) || 'ملصق شبه سطحي',
+            svg: cleanSvg,
+            source: 'gemini',
+          });
+        }
+      }
+      if (results.length > 0) {
+        pruneStickerCaches();
+        stickerGeminiAutoCache.set(cacheKey, {
+          expiresAt: Date.now() + 6 * 60 * 60000,
+          stickers: results,
+        });
+        return results;
+      }
+    } catch {
+      // Try next model
+    }
   }
-  if (combined.length < limit) {
-    pushUnique(await queryPixabayApi(query, 'illustration', true, perPage));
-  }
-  return combined.slice(0, limit);
+  return [];
 }
 
 async function searchIconifyStickers(query, limit = 16) {
@@ -828,20 +924,54 @@ async function fetchStickerSvgFromIconify(iconId) {
   }
 }
 
-async function translateArabicStickerTermsWithGroq(text) {
-  const apiKey = (process.env.GROQ_API_KEY || '').trim();
+async function translateArabicStickerTermsWithAI(text) {
   const cleanText = String(text || '').trim();
-  if (!apiKey || !cleanText) return [];
-  const cached = stickerGroqCache.get(cleanText);
+  if (!cleanText) return [];
+  const cached = stickerGeminiKeywordCache.get(cleanText);
   if (cached && cached.expiresAt > Date.now()) return cached.queries;
 
+  const ai = getGeminiClient();
+  if (ai) {
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.1-flash-lite',
+        contents: cleanText,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+          systemInstruction:
+            'Convert Arabic school broadcast topics or sticker search terms into 3 simple single-word or hyphenated English object/symbol nouns for flat vector stickers (e.g. "open-book", "trophy", "heart", "shield", "apple", "seedling", "mosque", "laptop"). STRICTLY FORBIDDEN: any human, boy, girl, woman, man, person, face, hand, or body part. Reply with JSON array of strings only.',
+        },
+      });
+      const content = response.text || '';
+      const match = content.match(/\[[\s\S]*\]/);
+      if (match) {
+        const parsed = JSON.parse(match[0]);
+        if (Array.isArray(parsed)) {
+          const queries = parsed
+            .map((item) => String(item || '').trim().toLowerCase())
+            .filter((q) => /^[a-z0-9-\s]{2,28}$/.test(q) && !HUMAN_ICON_TOKEN_RE.test(q) && !HUMAN_BLOCKLIST_WORD_RE.test(q))
+            .slice(0, 4);
+          if (queries.length > 0) {
+            pruneStickerCaches();
+            stickerGeminiKeywordCache.set(cleanText, { expiresAt: Date.now() + 60 * 60000, queries });
+            return queries;
+          }
+        }
+      }
+    } catch {
+      // Fallback to Groq or heuristics
+    }
+  }
+
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+  if (!groqKey) return [];
   try {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       signal: AbortSignal.timeout(3200),
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `Bearer ${groqKey}`,
       },
       body: JSON.stringify({
         model: process.env.GROQ_MODEL?.trim() || 'llama-3.1-8b-instant',
@@ -851,7 +981,7 @@ async function translateArabicStickerTermsWithGroq(text) {
           {
             role: 'system',
             content:
-              'Convert Arabic school broadcast topics or sticker search terms into 3 simple single-word or hyphenated English object/symbol nouns for Pixabay vector stickers (e.g. "open-book", "trophy", "heart", "shield", "apple", "seedling", "mosque", "laptop"). STRICTLY FORBIDDEN: any human, boy, girl, woman, man, person, face, hand, or body part. Reply with JSON array of strings only.',
+              'Convert Arabic school broadcast topics or sticker search terms into 3 simple single-word or hyphenated English object/symbol nouns for flat vector stickers (e.g. "open-book", "trophy", "heart", "shield", "apple", "seedling", "mosque", "laptop"). STRICTLY FORBIDDEN: any human, boy, girl, woman, man, person, face, hand, or body part. Reply with JSON array of strings only.',
           },
           { role: 'user', content: cleanText },
         ],
@@ -869,7 +999,7 @@ async function translateArabicStickerTermsWithGroq(text) {
       .filter((q) => /^[a-z0-9-\s]{2,28}$/.test(q) && !HUMAN_ICON_TOKEN_RE.test(q) && !HUMAN_BLOCKLIST_WORD_RE.test(q))
       .slice(0, 4);
     pruneStickerCaches();
-    stickerGroqCache.set(cleanText, { expiresAt: Date.now() + 60 * 60000, queries });
+    stickerGeminiKeywordCache.set(cleanText, { expiresAt: Date.now() + 60 * 60000, queries });
     return queries;
   } catch {
     return [];
@@ -905,41 +1035,15 @@ async function resolveAutoOnlineStickers(params) {
   const department = String(params.department || '').trim();
   const theme = String(params.theme || '').trim();
   const heuristicQueries = getHeuristicStickerQueries(title, department, theme);
-  const aiQueries = title ? await translateArabicStickerTermsWithGroq(`${title} ${theme} ${department}`.trim()) : [];
+
+  const aiStickers = await generateAutoSemiFlatPairWithGemini(title, department, theme);
+  if (aiStickers.length >= 2) {
+    return { stickers: aiStickers.slice(0, 2), queries: heuristicQueries };
+  }
+
+  const aiQueries = title ? await translateArabicStickerTermsWithAI(`${title} ${theme} ${department}`.trim()) : [];
   const allQueries = Array.from(new Set([...aiQueries, ...heuristicQueries])).slice(0, 6);
-
-  const stickers = [];
-  const usedIds = new Set();
-
-  if ((process.env.PIXABAY_API_KEY || '').trim()) {
-    const pixabayLists = await Promise.all(allQueries.slice(0, 3).map((q) => searchPixabayStickers(q, 5)));
-    for (const list of pixabayLists) {
-      for (const item of list) {
-        if (!usedIds.has(item.id)) {
-          usedIds.add(item.id);
-          stickers.push(item);
-          break;
-        }
-      }
-      if (stickers.length >= 2) break;
-    }
-    if (stickers.length < 2) {
-      for (const list of pixabayLists) {
-        for (const item of list) {
-          if (!usedIds.has(item.id)) {
-            usedIds.add(item.id);
-            stickers.push(item);
-            if (stickers.length >= 2) break;
-          }
-        }
-        if (stickers.length >= 2) break;
-      }
-    }
-  }
-
-  if (stickers.length >= 2) {
-    return { stickers: stickers.slice(0, 2), queries: allQueries };
-  }
+  const stickers = [...aiStickers];
 
   const searchResults = await Promise.all(allQueries.slice(0, 4).map((q) => searchIconifyStickers(q, 6)));
   const chosenIds = [];
@@ -1003,43 +1107,17 @@ async function searchOnlineStickerLibrary(rawQuery, limit = 12) {
     for (const [ar, en] of ARABIC_SINGLE_TERMS) {
       if (lower.includes(ar) || ar.includes(lower)) queries.push(en);
     }
-    const aiQueries = await translateArabicStickerTermsWithGroq(clean);
+    const aiQueries = await translateArabicStickerTermsWithAI(clean);
     queries.push(...aiQueries);
   }
 
   const uniqueQueries = Array.from(new Set(queries)).slice(0, 4);
   if (uniqueQueries.length === 0) uniqueQueries.push('star', 'sparkles');
 
-  const stickers = [];
-  const seenIds = new Set();
-
-  if ((process.env.PIXABAY_API_KEY || '').trim()) {
-    const pixabayLists = await Promise.all(
-      uniqueQueries.slice(0, 3).map((q) => searchPixabayStickers(q, Math.max(6, Math.ceil(limit / 2) + 2)))
-    );
-    const maxPerQuery = Math.max(4, Math.ceil(limit / Math.max(1, pixabayLists.length)) + 2);
-    for (const list of pixabayLists) {
-      let added = 0;
-      for (const item of list) {
-        if (!seenIds.has(item.id)) {
-          seenIds.add(item.id);
-          stickers.push(item);
-          added++;
-          if (added >= maxPerQuery || stickers.length >= limit) break;
-        }
-      }
-      if (stickers.length >= limit) break;
-    }
-  }
-
-  if (stickers.length >= limit) {
-    return { stickers: stickers.slice(0, limit), queries: uniqueQueries };
-  }
-
-  const remaining = limit - stickers.length;
-  const lists = await Promise.all(uniqueQueries.map((q) => searchIconifyStickers(q, remaining)));
+  const lists = await Promise.all(uniqueQueries.map((q) => searchIconifyStickers(q, limit)));
   const candidates = [];
-  const maxPerQuery = Math.max(4, Math.ceil(remaining / Math.max(1, lists.length)) + 2);
+  const seenIds = new Set();
+  const maxPerQuery = Math.max(4, Math.ceil(limit / Math.max(1, lists.length)) + 2);
   for (const list of lists) {
     let added = 0;
     for (const id of list) {
@@ -1047,13 +1125,14 @@ async function searchOnlineStickerLibrary(rawQuery, limit = 12) {
         seenIds.add(id);
         candidates.push(id);
         added++;
-        if (added >= maxPerQuery || candidates.length >= remaining) break;
+        if (added >= maxPerQuery || candidates.length >= limit) break;
       }
     }
-    if (candidates.length >= remaining) break;
+    if (candidates.length >= limit) break;
   }
 
   const svgs = await Promise.all(candidates.map((id) => fetchStickerSvgFromIconify(id)));
+  const stickers = [];
   for (let i = 0; i < candidates.length; i++) {
     if (svgs[i]) {
       stickers.push({
@@ -2854,6 +2933,27 @@ app.get('/api/broadcasts/stickers', requireAuth, async (req, res) => {
     return res.json(result);
   } catch {
     return res.status(502).json({ error: 'تعذر جلب الملصقات من المكتبة الإلكترونية حالياً' });
+  }
+});
+
+app.post('/api/broadcasts/stickers/generate', requireAuth, async (req, res) => {
+  try {
+    if (!hasPerm(req.user, 'manage_broadcasts')) {
+      return res.status(403).json({ error: 'توليد ملصقات الإذاعات مخصص لأصحاب صلاحية الإذاعة فقط' });
+    }
+    const { prompt } = req.body || {};
+    const cleanPrompt = String(prompt ?? '').trim();
+    if (!cleanPrompt) {
+      return res.status(400).json({ error: 'يرجى كتابة وصف الملصق أولاً' });
+    }
+    const sticker = await generateAiSemiFlatSticker(cleanPrompt);
+    return res.json({ sticker });
+  } catch (err) {
+    const msg =
+      err instanceof Error && err.message
+        ? err.message
+        : 'تعذر إنشاء الملصق بالذكاء الاصطناعي حالياً';
+    return res.status(502).json({ error: msg });
   }
 });
 
