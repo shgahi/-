@@ -549,6 +549,7 @@ function createInitialData() {
       submissions: 0,
       complaints: 0,
       suggestions: 0,
+      initiatives: 0,
       programReports: 0,
       certificates: 0,
       chatMessages: 0,
@@ -679,6 +680,7 @@ function createInitialData() {
     submissions: [],
     complaints: [],
     suggestions: [],
+    initiatives: [],
     programReports: [],
     certificates: [],
     chatMessages: [],
@@ -713,6 +715,7 @@ function readLocal() {
     submissions: 0,
     complaints: 0,
     suggestions: 0,
+    initiatives: 0,
     programReports: 0,
     certificates: 0,
     chatMessages: 0,
@@ -755,6 +758,7 @@ function readLocal() {
   parsed.submissions = parsed.submissions || [];
   parsed.complaints = parsed.complaints || [];
   parsed.suggestions = parsed.suggestions || [];
+  parsed.initiatives = Array.isArray(parsed.initiatives) ? parsed.initiatives : [];
   parsed.programReports = (parsed.programReports || []).map((r) => {
     const rawCount = String(r.beneficiariesCount || '').trim();
     const normalizedCount = (!rawCount || rawCount === 'اقل من 70 طالب' || rawCount === 'أقل من 70 طالب')
@@ -973,6 +977,24 @@ async function ensureReady() {
           details TEXT NOT NULL DEFAULT '',
           status TEXT NOT NULL DEFAULT 'new',
           admin_response TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS initiatives (
+          id SERIAL PRIMARY KEY,
+          student_id INTEGER NOT NULL,
+          student_name TEXT NOT NULL,
+          student_code TEXT NOT NULL DEFAULT '',
+          unit TEXT NOT NULL DEFAULT 'general',
+          title TEXT NOT NULL,
+          category TEXT NOT NULL DEFAULT 'تطوعية',
+          target_unit TEXT NOT NULL DEFAULT 'general',
+          resources TEXT NOT NULL DEFAULT '',
+          expected_impact TEXT NOT NULL DEFAULT '',
+          details TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'pending',
+          awarded_points INTEGER NOT NULL DEFAULT 0,
+          admin_note TEXT NOT NULL DEFAULT '',
+          reviewed_by_name TEXT,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         CREATE TABLE IF NOT EXISTS program_reports (
@@ -1500,6 +1522,25 @@ const mapSuggestion = (r) => ({
   createdAt: r.created_at ? new Date(r.created_at).toISOString() : undefined,
 });
 
+const mapInitiative = (r) => ({
+  id: Number(r.id),
+  studentId: Number(r.student_id),
+  studentName: String(r.student_name),
+  studentCode: String(r.student_code || ''),
+  unit: r.unit || 'general',
+  title: String(r.title),
+  category: String(r.category || 'تطوعية'),
+  targetUnit: r.target_unit || 'general',
+  resources: String(r.resources || ''),
+  expectedImpact: String(r.expected_impact || ''),
+  details: String(r.details || ''),
+  status: r.status || 'pending',
+  awardedPoints: Number(r.awarded_points || 0),
+  adminNote: String(r.admin_note || ''),
+  reviewedByName: r.reviewed_by_name ? String(r.reviewed_by_name) : null,
+  createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+});
+
 const mapProgramReport = (r) => ({
   id: r.id,
   schoolName: r.school_name,
@@ -1805,13 +1846,14 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
         submissions: canReviewSubs ? db.submissions : db.submissions.filter((s) => s.studentId === viewer.id),
         complaints: canReviewSubs ? db.complaints : db.complaints.filter((c) => c.reporterId === viewer.id),
         suggestions: canReviewSubs ? db.suggestions : db.suggestions.filter((s) => s.studentId === viewer.id),
+        initiatives: canReviewSubs ? (db.initiatives || []) : (db.initiatives || []).filter((i) => i.studentId === viewer.id),
         programReports: canSeeReports ? (db.programReports || []) : [],
         certificates: canManageCerts ? (db.certificates || []) : (db.certificates || []).filter((c) => c.studentId === viewer.id),
         leaderboard: { entries: leaderboard, myRank, totalRanked: leaderboard.length, updatedAt: new Date().toISOString() },
       });
     }
     const p = getPool();
-    const [uR, aR, bR, disR, dirR, subR, cmpR, sugR, repR, certR, lbUR, lbSubR] = await Promise.all([
+    const [uR, aR, bR, disR, dirR, subR, cmpR, sugR, iniR, repR, certR, lbUR, lbSubR] = await Promise.all([
       canSeeUsers ? p.query('SELECT * FROM users ORDER BY id ASC') : p.query('SELECT * FROM users WHERE id=$1', [viewer.id]),
       p.query('SELECT * FROM activities ORDER BY id DESC'),
       canSeeBroadcasts ? p.query('SELECT * FROM broadcasts ORDER BY air_date DESC, id DESC') : Promise.resolve({ rows: [] }),
@@ -1828,6 +1870,9 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       canReviewSubs
         ? p.query('SELECT * FROM suggestions ORDER BY id DESC')
         : p.query('SELECT * FROM suggestions WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
+      canReviewSubs
+        ? p.query('SELECT * FROM initiatives ORDER BY id DESC')
+        : p.query('SELECT * FROM initiatives WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
       canSeeReports ? p.query('SELECT * FROM program_reports ORDER BY id DESC') : Promise.resolve({ rows: [] }),
       canManageCerts
         ? p.query('SELECT * FROM certificates ORDER BY id DESC')
@@ -1846,6 +1891,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       submissions: subR.rows.map(mapSubmission),
       complaints: cmpR.rows.map(mapComplaint),
       suggestions: sugR.rows.map(mapSuggestion),
+      initiatives: iniR.rows.map(mapInitiative),
       programReports: repR.rows.map(mapProgramReport),
       certificates: certR.rows.map(mapCertificate),
       leaderboard: { entries: leaderboard, myRank, totalRanked: leaderboard.length, updatedAt: new Date().toISOString() },
@@ -1860,7 +1906,7 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
     await ensureReady();
     const viewer = req.user;
     const canSeeBroadcasts = hasPerm(viewer, 'manage_broadcasts');
-    let users, activities, tasks, broadcasts, disciplineLogs, directives, submissions, complaints, suggestions;
+    let users, activities, tasks, broadcasts, disciplineLogs, directives, submissions, complaints, suggestions, initiatives;
 
     if (!isNeon) {
       const db = readLocal();
@@ -1873,9 +1919,10 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
       submissions = db.submissions;
       complaints = db.complaints;
       suggestions = db.suggestions;
+      initiatives = db.initiatives || [];
     } else {
       const p = getPool();
-      const [uR, aR, tR, bR, disR, dirR, subR, cmpR, sugR] = await Promise.all([
+      const [uR, aR, tR, bR, disR, dirR, subR, cmpR, sugR, iniR] = await Promise.all([
         p.query('SELECT * FROM users ORDER BY id ASC'),
         p.query('SELECT * FROM activities ORDER BY event_date ASC, id DESC'),
         p.query('SELECT * FROM tasks ORDER BY id DESC'),
@@ -1885,6 +1932,7 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
         p.query('SELECT * FROM submissions ORDER BY id DESC'),
         p.query('SELECT * FROM complaints ORDER BY id DESC'),
         p.query('SELECT * FROM suggestions ORDER BY id DESC'),
+        p.query('SELECT * FROM initiatives ORDER BY id DESC'),
       ]);
       users = uR.rows.map(mapUser);
       activities = aR.rows.map(mapActivity);
@@ -1895,6 +1943,7 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
       submissions = subR.rows.map(mapSubmission);
       complaints = cmpR.rows.map(mapComplaint);
       suggestions = sugR.rows.map(mapSuggestion);
+      initiatives = iniR.rows.map(mapInitiative);
     }
 
     const activeMembersCount = users.filter((u) => u.isActive && !isMgmt(u.role)).length;
@@ -1917,6 +1966,7 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
         pendingSubmissionsCount: submissions.filter((s) => s.status === 'pending').length,
         openComplaintsCount: complaints.filter((c) => c.status !== 'resolved').length,
         newSuggestionsCount: suggestions.filter((s) => s.status === 'new').length,
+        pendingInitiativesCount: initiatives.filter((i) => i.status === 'pending').length,
       },
       pendingActivities,
       pendingBroadcasts,
@@ -2427,6 +2477,187 @@ app.patch('/api/suggestions/:id', requireAuth, async (req, res) => {
     res.json({ suggestion: mapSuggestion(r.rows[0]) });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث الاقتراح' });
+  }
+});
+
+// ==================== INITIATIVES (تقديم فكرة مبادرة) ====================
+
+app.get('/api/initiatives', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const u = req.user;
+    const canReview = hasPerm(u, 'review_submissions');
+    if (!isNeon) {
+      const db = readLocal();
+      const list = canReview ? (db.initiatives || []) : (db.initiatives || []).filter((i) => i.studentId === u.id);
+      return res.json({ initiatives: list });
+    }
+    const r = canReview
+      ? await getPool().query('SELECT * FROM initiatives ORDER BY id DESC')
+      : await getPool().query('SELECT * FROM initiatives WHERE student_id=$1 ORDER BY id DESC', [u.id]);
+    res.json({ initiatives: r.rows.map(mapInitiative) });
+  } catch {
+    res.status(500).json({ error: 'تعذر جلب أفكار المبادرات' });
+  }
+});
+
+app.post('/api/initiatives', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const u = req.user;
+    const { title, category, targetUnit, resources, expectedImpact, details } = req.body || {};
+    if (!String(title || '').trim()) {
+      return res.status(400).json({ error: 'يرجى كتابة عنوان فكرة المبادرة' });
+    }
+    const allowedUnits = ['activity_1', 'activity_2', 'broadcast', 'officers', 'general'];
+    const safeTargetUnit = allowedUnits.includes(targetUnit) ? targetUnit : 'general';
+    const cleanCategory = String(category || 'تطوعية').trim() || 'تطوعية';
+
+    if (!isNeon) {
+      const db = readLocal();
+      db.counters.initiatives = (db.counters.initiatives || 0) + 1;
+      const item = {
+        id: db.counters.initiatives,
+        studentId: u.id,
+        studentName: u.fullName,
+        studentCode: u.memberCode,
+        unit: u.unit,
+        title: String(title).trim(),
+        category: cleanCategory,
+        targetUnit: safeTargetUnit,
+        resources: String(resources || '').trim(),
+        expectedImpact: String(expectedImpact || '').trim(),
+        details: String(details || '').trim(),
+        status: 'pending',
+        awardedPoints: 0,
+        adminNote: '',
+        reviewedByName: null,
+        createdAt: new Date().toISOString(),
+      };
+      db.initiatives = Array.isArray(db.initiatives) ? db.initiatives : [];
+      db.initiatives.unshift(item);
+      writeLocal(db);
+      return res.status(201).json({ initiative: item });
+    }
+
+    const r = await getPool().query(
+      `INSERT INTO initiatives (student_id, student_name, student_code, unit, title, category, target_unit, resources, expected_impact, details, status, awarded_points, admin_note, reviewed_by_name)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',0,'',NULL) RETURNING *`,
+      [
+        u.id,
+        u.fullName,
+        u.memberCode,
+        u.unit,
+        String(title).trim(),
+        cleanCategory,
+        safeTargetUnit,
+        String(resources || '').trim(),
+        String(expectedImpact || '').trim(),
+        String(details || '').trim(),
+      ]
+    );
+    res.status(201).json({ initiative: mapInitiative(r.rows[0]) });
+  } catch {
+    res.status(500).json({ error: 'تعذر إرسال فكرة المبادرة' });
+  }
+});
+
+app.patch('/api/initiatives/:id', requireAuth, async (req, res) => {
+  try {
+    if (!hasPerm(req.user, 'review_submissions')) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية مراجعة أفكار المبادرات' });
+    }
+    await ensureReady();
+    const actor = req.user;
+    const id = Number(req.params.id);
+    const { status, awardedPoints, adminNote } = req.body || {};
+    const allowedStatuses = ['pending', 'approved', 'in_progress', 'completed', 'rejected'];
+    if (!status || !allowedStatuses.includes(status)) {
+      return res.status(400).json({ error: 'حالة المبادرة غير صالحة' });
+    }
+    const shouldAward = status === 'approved' || status === 'in_progress' || status === 'completed';
+    const requestedPoints =
+      awardedPoints !== undefined && Number.isFinite(Number(awardedPoints))
+        ? Math.max(0, Math.min(100, Math.round(Number(awardedPoints))))
+        : 0;
+    const cleanNote = String(adminNote || '').trim();
+
+    if (!isNeon) {
+      const db = readLocal();
+      db.initiatives = Array.isArray(db.initiatives) ? db.initiatives : [];
+      const item = db.initiatives.find((i) => i.id === id);
+      if (!item) return res.status(404).json({ error: 'فكرة المبادرة غير موجودة' });
+      let nextPoints = item.awardedPoints || 0;
+      if (item.status === 'pending' && shouldAward && nextPoints === 0 && requestedPoints > 0) {
+        nextPoints = requestedPoints;
+        const targetUser = db.users.find((usr) => usr.id === item.studentId);
+        if (targetUser) targetUser.points += requestedPoints;
+      } else if (status === 'rejected' && item.status === 'pending') {
+        nextPoints = 0;
+      }
+      item.status = status;
+      item.awardedPoints = nextPoints;
+      item.adminNote = cleanNote;
+      item.reviewedByName = actor.fullName;
+      writeLocal(db);
+      return res.json({ initiative: item });
+    }
+
+    const existing = await getPool().query('SELECT * FROM initiatives WHERE id=$1', [id]);
+    if (existing.rowCount === 0) return res.status(404).json({ error: 'فكرة المبادرة غير موجودة' });
+    const prev = mapInitiative(existing.rows[0]);
+    let nextPoints = prev.awardedPoints;
+    if (prev.status === 'pending' && shouldAward && prev.awardedPoints === 0 && requestedPoints > 0) {
+      nextPoints = requestedPoints;
+    } else if (status === 'rejected' && prev.status === 'pending') {
+      nextPoints = 0;
+    }
+
+    const r = await getPool().query(
+      'UPDATE initiatives SET status=$1, awarded_points=$2, admin_note=$3, reviewed_by_name=$4 WHERE id=$5 RETURNING *',
+      [status, nextPoints, cleanNote, actor.fullName, id]
+    );
+    if (prev.status === 'pending' && shouldAward && prev.awardedPoints === 0 && requestedPoints > 0) {
+      await getPool().query('UPDATE users SET points = points + $1 WHERE id = $2', [requestedPoints, prev.studentId]);
+    }
+    res.json({ initiative: mapInitiative(r.rows[0]) });
+  } catch {
+    res.status(500).json({ error: 'تعذر تحديث فكرة المبادرة' });
+  }
+});
+
+app.delete('/api/initiatives/:id', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const actor = req.user;
+    const id = Number(req.params.id);
+    const isAdmin = hasPerm(actor, 'review_submissions');
+
+    if (!isNeon) {
+      const db = readLocal();
+      db.initiatives = Array.isArray(db.initiatives) ? db.initiatives : [];
+      const target = db.initiatives.find((i) => i.id === id);
+      if (!target) return res.status(404).json({ error: 'فكرة المبادرة غير موجودة' });
+      const isPendingOwner = target.studentId === actor.id && target.status === 'pending';
+      if (!isAdmin && !isPendingOwner) {
+        return res.status(403).json({ error: 'ليس لديك صلاحية حذف فكرة المبادرة' });
+      }
+      db.initiatives = db.initiatives.filter((i) => i.id !== id);
+      writeLocal(db);
+      return res.json({ ok: true });
+    }
+
+    const existing = await getPool().query('SELECT * FROM initiatives WHERE id=$1 LIMIT 1', [id]);
+    if (existing.rowCount === 0) return res.status(404).json({ error: 'فكرة المبادرة غير موجودة' });
+    const target = mapInitiative(existing.rows[0]);
+    const isPendingOwner = target.studentId === actor.id && target.status === 'pending';
+    if (!isAdmin && !isPendingOwner) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية حذف فكرة المبادرة' });
+    }
+    await getPool().query('DELETE FROM initiatives WHERE id=$1', [id]);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'تعذر حذف فكرة المبادرة' });
   }
 });
 
