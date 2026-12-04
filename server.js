@@ -555,6 +555,7 @@ function createInitialData() {
       studentGroups: 0,
       groupMissions: 0,
       groupChatMessages: 0,
+      broadcastParticipations: 0,
     },
     users: [
       {
@@ -659,6 +660,7 @@ function createInitialData() {
         createdAt: now,
       },
     ],
+    broadcastParticipations: [],
     disciplineLogs: [],
     directives: [
       {
@@ -717,6 +719,7 @@ function readLocal() {
     studentGroups: 0,
     groupMissions: 0,
     groupChatMessages: 0,
+    broadcastParticipations: 0,
     ...(parsed.counters || {}),
   };
   parsed.users = (parsed.users || []).map((u) => ({
@@ -739,6 +742,7 @@ function readLocal() {
     ...b,
     department: b.department || 'النشاط الطلابي',
   }));
+  parsed.broadcastParticipations = Array.isArray(parsed.broadcastParticipations) ? parsed.broadcastParticipations : [];
   parsed.disciplineLogs = (parsed.disciplineLogs || []).map((d) => ({
     recordedById: 1,
     ...d,
@@ -887,6 +891,25 @@ async function ensureReady() {
         );
         ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS review_note TEXT NOT NULL DEFAULT '';
         ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'النشاط الطلابي';
+        CREATE TABLE IF NOT EXISTS broadcast_participations (
+          id SERIAL PRIMARY KEY,
+          broadcast_id INTEGER NOT NULL,
+          broadcast_title TEXT NOT NULL,
+          broadcast_air_date TEXT NOT NULL DEFAULT '',
+          student_id INTEGER NOT NULL,
+          student_name TEXT NOT NULL,
+          student_code TEXT NOT NULL DEFAULT '',
+          student_unit TEXT NOT NULL DEFAULT 'general',
+          segment_key TEXT NOT NULL,
+          segment_label TEXT NOT NULL,
+          attendance_status TEXT NOT NULL DEFAULT 'registered',
+          deducted_points INTEGER NOT NULL DEFAULT 0,
+          discipline_log_id INTEGER,
+          marked_by_name TEXT,
+          marked_at TEXT,
+          applied_date TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
         CREATE TABLE IF NOT EXISTS discipline_logs (
           id SERIAL PRIMARY KEY,
           user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1227,6 +1250,182 @@ const mapBroadcast = (r) => ({
   segments: r.segments || {},
   createdAt: r.created_at ? new Date(r.created_at).toISOString() : undefined,
 });
+
+const BROADCAST_ABSENCE_PENALTY = 3;
+const BROADCAST_SEGMENT_OPTIONS = [
+  { key: 'intro', label: 'المقدمة' },
+  { key: 'quran', label: 'القرآن الكريم' },
+  { key: 'hadith', label: 'الحديث الشريف' },
+  { key: 'morningWord', label: 'كلمة الصباح' },
+  { key: 'didYouKnow', label: 'هل تعلم' },
+  { key: 'closing', label: 'الخاتمة' },
+];
+
+const mapBroadcastParticipation = (r) => ({
+  id: r.id,
+  broadcastId: Number(r.broadcast_id),
+  broadcastTitle: r.broadcast_title,
+  broadcastAirDate: r.broadcast_air_date || '',
+  studentId: Number(r.student_id),
+  studentName: r.student_name,
+  studentCode: r.student_code || '',
+  studentUnit: r.student_unit || 'general',
+  segmentKey: r.segment_key,
+  segmentLabel: r.segment_label,
+  attendanceStatus: r.attendance_status || 'registered',
+  deductedPoints: Number(r.deducted_points || 0),
+  disciplineLogId: r.discipline_log_id !== null && r.discipline_log_id !== undefined ? Number(r.discipline_log_id) : null,
+  markedByName: r.marked_by_name || null,
+  markedAt: r.marked_at || null,
+  appliedDate: r.applied_date || '',
+  createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+});
+
+const getRiyadhTodayDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+
+const evaluateBroadcastParticipationState = (user, allBroadcasts, allParticipations) => {
+  const todayDate = getRiyadhTodayDate();
+  const isBroadcastUnit = user.unit === 'broadcast';
+  const orderedBroadcasts = [...allBroadcasts].sort((a, b) => a.id - b.id);
+  const indexById = new Map();
+  orderedBroadcasts.forEach((b, idx) => indexById.set(b.id, idx));
+
+  const userParticipations = [...allParticipations]
+    .filter((p) => p.studentId === user.id)
+    .sort((a, b) => b.id - a.id);
+  const lastParticipation = userParticipations[0] || null;
+
+  let daysRemaining = 0;
+  let broadcastsRemaining = 0;
+  let globalBlockedReason = null;
+
+  if (lastParticipation) {
+    if (isBroadcastUnit) {
+      const lastDay = String(lastParticipation.appliedDate || String(lastParticipation.createdAt || '').slice(0, 10)).slice(0, 10);
+      const msDiff = Date.parse(`${todayDate}T00:00:00Z`) - Date.parse(`${lastDay}T00:00:00Z`);
+      const daysElapsed = Number.isFinite(msDiff) ? Math.floor(msDiff / 86_400_000) : 0;
+      if (daysElapsed < 2) {
+        daysRemaining = Math.max(1, 2 - Math.max(0, daysElapsed));
+        globalBlockedReason =
+          daysRemaining === 1
+            ? 'يحق لأعضاء قسم الإذاعة المدرسية التقديم مرة كل يومين — متبقٍّ يوم واحد على إتاحة التقديم التالي.'
+            : 'يحق لأعضاء قسم الإذاعة المدرسية التقديم مرة كل يومين — متبقٍّ يومان على إتاحة التقديم التالي.';
+      }
+    } else {
+      const lastIdx = indexById.get(lastParticipation.broadcastId);
+      if (lastIdx !== undefined) {
+        const latestIdx = Math.max(0, orderedBroadcasts.length - 1);
+        const passed = Math.max(0, latestIdx - lastIdx);
+        if (passed < 3) {
+          broadcastsRemaining = 3 - passed;
+        }
+      } else {
+        const countAfter = orderedBroadcasts.filter((b) => b.id > lastParticipation.broadcastId).length;
+        if (countAfter < 3) {
+          broadcastsRemaining = 3 - countAfter;
+        }
+      }
+    }
+  }
+
+  const unairedBroadcasts = [...allBroadcasts]
+    .filter((b) => b.status !== 'aired')
+    .sort((a, b) => b.id - a.id);
+
+  const upcomingBroadcasts = unairedBroadcasts.map((b) => {
+    const booked = allParticipations
+      .filter((p) => p.broadcastId === b.id)
+      .map((p) => ({
+        segmentKey: p.segmentKey,
+        segmentLabel: p.segmentLabel,
+        studentId: p.studentId,
+        studentName: p.studentName,
+        attendanceStatus: p.attendanceStatus,
+      }));
+
+    let eligibleForUser = true;
+    let blockReason = null;
+
+    const alreadyInBroadcast = booked.some((item) => item.studentId === user.id);
+    if (alreadyInBroadcast) {
+      eligibleForUser = false;
+      blockReason = 'لقد قمت بالتقديم مسبقاً في هذه الإذاعة';
+    } else if (isBroadcastUnit) {
+      if (globalBlockedReason) {
+        eligibleForUser = false;
+        blockReason = globalBlockedReason;
+      }
+    } else if (lastParticipation) {
+      const targetIdx = indexById.get(b.id);
+      const lastIdx = indexById.get(lastParticipation.broadcastId);
+      if (targetIdx !== undefined && lastIdx !== undefined) {
+        const diff = Math.abs(targetIdx - lastIdx);
+        if (diff < 3) {
+          const rem = 3 - diff;
+          eligibleForUser = false;
+          blockReason = `يحق للفرد التقديم مرة واحدة كل 3 إذاعات — متبقٍّ ${rem} ${rem === 1 ? 'إذاعة' : 'إذاعات'} بعد آخر مشاركة لك`;
+        }
+      } else {
+        const countAfter = orderedBroadcasts.filter((item) => item.id > lastParticipation.broadcastId).length;
+        if (countAfter < 3) {
+          const rem = 3 - countAfter;
+          eligibleForUser = false;
+          blockReason = `يحق للفرد التقديم مرة واحدة كل 3 إذاعات — متبقٍّ ${rem} ${rem === 1 ? 'إذاعة' : 'إذاعات'}`;
+        }
+      }
+    }
+
+    return {
+      id: b.id,
+      title: b.title,
+      department: b.department || 'النشاط الطلابي',
+      airDate: b.airDate,
+      airTime: b.airTime,
+      theme: b.theme,
+      status: b.status,
+      bookedSegments: booked,
+      eligibleForUser,
+      blockReason,
+    };
+  });
+
+  const canApplyAny =
+    upcomingBroadcasts.some((b) => b.eligibleForUser) ||
+    (upcomingBroadcasts.length === 0 && !globalBlockedReason && broadcastsRemaining === 0);
+
+  const ruleTitle = isBroadcastUnit
+    ? 'نظام قسم الإذاعة المدرسية: تقديم فقرة واحدة كل يومين'
+    : 'نظام الأفراد: تقديم فقرة واحدة كل 3 إذاعات';
+
+  let cooldownDetail = '';
+  if (isBroadcastUnit) {
+    cooldownDetail = globalBlockedReason
+      ? globalBlockedReason
+      : 'التقديم متاح لك الآن لاختيار إحدى الفقرات المتاحة في الإذاعات غير المنفذة.';
+  } else {
+    const anyEligible = upcomingBroadcasts.some((b) => b.eligibleForUser);
+    if (anyEligible || broadcastsRemaining === 0) {
+      cooldownDetail = 'التقديم متاح لك الآن لاختيار فقرة واحدة في الإذاعات التي لم تُنفذ بعد.';
+    } else {
+      cooldownDetail = `لقد شاركت مؤخراً في «${lastParticipation?.broadcastTitle ?? ''}» — يتبقى ${broadcastsRemaining} ${
+        broadcastsRemaining === 1 ? 'إذاعة' : 'إذاعات'
+      } حتى يُفتح لك التقديم من جديد.`;
+    }
+  }
+
+  return {
+    upcomingBroadcasts,
+    eligibility: {
+      canApply: canApplyAny,
+      isBroadcastUnit,
+      ruleTitle,
+      cooldownDetail,
+      daysRemaining,
+      broadcastsRemaining,
+      lastParticipation,
+    },
+  };
+};
 
 const mapDiscipline = (r) => ({
   id: r.id,
@@ -2428,13 +2627,322 @@ app.delete('/api/broadcasts/:id', requireAuth, async (req, res) => {
     if (!isNeon) {
       const db = readLocal();
       db.broadcasts = db.broadcasts.filter((b) => b.id !== id);
+      db.broadcastParticipations = (db.broadcastParticipations || []).filter((p) => p.broadcastId !== id);
       writeLocal(db);
       return res.json({ ok: true });
     }
     await getPool().query('DELETE FROM broadcasts WHERE id=$1', [id]);
+    await getPool().query('DELETE FROM broadcast_participations WHERE broadcast_id=$1', [id]);
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف الإذاعة' });
+  }
+});
+
+app.get('/api/broadcast-participations', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const user = req.user;
+    let allBroadcasts = [];
+    let allParticipations = [];
+    if (!isNeon) {
+      const db = readLocal();
+      allBroadcasts = db.broadcasts || [];
+      allParticipations = db.broadcastParticipations || [];
+    } else {
+      const p = getPool();
+      const [bRes, pRes] = await Promise.all([
+        p.query('SELECT * FROM broadcasts ORDER BY id DESC'),
+        p.query('SELECT * FROM broadcast_participations ORDER BY id DESC'),
+      ]);
+      allBroadcasts = bRes.rows.map(mapBroadcast);
+      allParticipations = pRes.rows.map(mapBroadcastParticipation);
+    }
+
+    const { upcomingBroadcasts, eligibility } = evaluateBroadcastParticipationState(
+      user,
+      allBroadcasts,
+      allParticipations
+    );
+    const canManage = hasPerm(user, 'manage_broadcasts') || hasPerm(user, 'manage_discipline');
+    const participations = canManage
+      ? allParticipations
+      : allParticipations.filter((item) => item.studentId === user.id);
+
+    res.json({ upcomingBroadcasts, participations, eligibility });
+  } catch {
+    res.status(500).json({ error: 'تعذر جلب بيانات المشاركة في الإذاعة' });
+  }
+});
+
+app.post('/api/broadcast-participations', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const user = req.user;
+    const { broadcastId, segmentKey } = req.body || {};
+    const segMeta = BROADCAST_SEGMENT_OPTIONS.find((s) => s.key === segmentKey);
+    if (!broadcastId || !segMeta) {
+      return res.status(400).json({ error: 'يرجى اختيار الإذاعة والفقرة المطلوبة' });
+    }
+
+    let allBroadcasts = [];
+    let allParticipations = [];
+    if (!isNeon) {
+      const db = readLocal();
+      allBroadcasts = db.broadcasts || [];
+      allParticipations = db.broadcastParticipations || [];
+    } else {
+      const p = getPool();
+      const [bRes, pRes] = await Promise.all([
+        p.query('SELECT * FROM broadcasts ORDER BY id DESC'),
+        p.query('SELECT * FROM broadcast_participations ORDER BY id DESC'),
+      ]);
+      allBroadcasts = bRes.rows.map(mapBroadcast);
+      allParticipations = pRes.rows.map(mapBroadcastParticipation);
+    }
+
+    const targetBroadcast = allBroadcasts.find((b) => b.id === Number(broadcastId));
+    if (!targetBroadcast) {
+      return res.status(404).json({ error: 'الإذاعة المحددة غير موجودة' });
+    }
+    if (targetBroadcast.status === 'aired') {
+      return res.status(400).json({ error: 'هذه الإذاعة تم تنفيذها وبثها بالفعل ولا يمكن التقديم لها' });
+    }
+
+    const { upcomingBroadcasts } = evaluateBroadcastParticipationState(user, allBroadcasts, allParticipations);
+    const summary = upcomingBroadcasts.find((b) => b.id === targetBroadcast.id);
+    if (!summary || !summary.eligibleForUser) {
+      return res.status(400).json({ error: summary?.blockReason || 'غير مسموح بالتقديم لهذه الإذاعة حالياً' });
+    }
+
+    const alreadyTaken = allParticipations.find(
+      (item) => item.broadcastId === targetBroadcast.id && item.segmentKey === segMeta.key
+    );
+    if (alreadyTaken) {
+      return res.status(409).json({ error: `تم حجز فقرة «${segMeta.label}» مسبقاً بواسطة ${alreadyTaken.studentName}` });
+    }
+
+    const appliedDate = getRiyadhTodayDate();
+    if (!isNeon) {
+      const db = readLocal();
+      db.counters.broadcastParticipations = (db.counters.broadcastParticipations || 0) + 1;
+      const item = {
+        id: db.counters.broadcastParticipations,
+        broadcastId: targetBroadcast.id,
+        broadcastTitle: targetBroadcast.title,
+        broadcastAirDate: targetBroadcast.airDate,
+        studentId: user.id,
+        studentName: user.fullName,
+        studentCode: user.memberCode,
+        studentUnit: user.unit,
+        segmentKey: segMeta.key,
+        segmentLabel: segMeta.label,
+        attendanceStatus: 'registered',
+        deductedPoints: 0,
+        disciplineLogId: null,
+        markedByName: null,
+        markedAt: null,
+        appliedDate,
+        createdAt: new Date().toISOString(),
+      };
+      db.broadcastParticipations.unshift(item);
+      writeLocal(db);
+      return res.status(201).json({ participation: item });
+    }
+
+    const r = await getPool().query(
+      `INSERT INTO broadcast_participations
+       (broadcast_id, broadcast_title, broadcast_air_date, student_id, student_name, student_code, student_unit, segment_key, segment_label, attendance_status, deducted_points, discipline_log_id, marked_by_name, marked_at, applied_date)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'registered',0,NULL,NULL,NULL,$10) RETURNING *`,
+      [
+        targetBroadcast.id,
+        targetBroadcast.title,
+        targetBroadcast.airDate,
+        user.id,
+        user.fullName,
+        user.memberCode,
+        user.unit,
+        segMeta.key,
+        segMeta.label,
+        appliedDate,
+      ]
+    );
+    res.status(201).json({ participation: mapBroadcastParticipation(r.rows[0]) });
+  } catch {
+    res.status(500).json({ error: 'تعذر تسجيل التقديم للفقرة الإذاعية' });
+  }
+});
+
+app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!hasPerm(actor, 'manage_broadcasts') && !hasPerm(actor, 'manage_discipline')) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية تسجيل حضور وغياب الإذاعة' });
+    }
+    await ensureReady();
+    const id = Number(req.params.id);
+    const { attendanceStatus } = req.body || {};
+    if (attendanceStatus !== 'attended' && attendanceStatus !== 'absent' && attendanceStatus !== 'registered') {
+      return res.status(400).json({ error: 'حالة الحضور غير صالحة' });
+    }
+
+    const todayDate = getRiyadhTodayDate();
+    const nowIso = new Date().toISOString();
+
+    if (!isNeon) {
+      const db = readLocal();
+      const idx = (db.broadcastParticipations || []).findIndex((item) => item.id === id);
+      if (idx === -1) return res.status(404).json({ error: 'سجل المشاركة غير موجود' });
+      const prev = db.broadcastParticipations[idx];
+      let deductedPoints = Number(prev.deductedPoints || 0);
+      let disciplineLogId = prev.disciplineLogId || null;
+
+      if (attendanceStatus === 'absent' && deductedPoints === 0) {
+        deductedPoints = BROADCAST_ABSENCE_PENALTY;
+        db.counters.discipline = (db.counters.discipline || 0) + 1;
+        const logItem = {
+          id: db.counters.discipline,
+          userId: prev.studentId,
+          userName: prev.studentName,
+          userCode: prev.studentCode,
+          unit: prev.studentUnit,
+          category: 'violation',
+          pointsDelta: -BROADCAST_ABSENCE_PENALTY,
+          note: `عدم الحضور لتقديم فقرة (${prev.segmentLabel}) في إذاعة «${prev.broadcastTitle}»`,
+          recordedById: actor.id,
+          recordedByName: actor.fullName,
+          logDate: todayDate,
+          createdAt: nowIso,
+        };
+        db.disciplineLogs.unshift(logItem);
+        disciplineLogId = logItem.id;
+        const u = db.users.find((x) => x.id === prev.studentId);
+        if (u) u.points = Math.max(0, Number(u.points || 0) - BROADCAST_ABSENCE_PENALTY);
+      } else if (attendanceStatus !== 'absent' && deductedPoints > 0) {
+        const refund = deductedPoints;
+        if (disciplineLogId) {
+          db.disciplineLogs = db.disciplineLogs.filter((l) => l.id !== disciplineLogId);
+        }
+        const u = db.users.find((x) => x.id === prev.studentId);
+        if (u) u.points = Math.max(0, Number(u.points || 0) + refund);
+        deductedPoints = 0;
+        disciplineLogId = null;
+      }
+
+      db.broadcastParticipations[idx] = {
+        ...prev,
+        attendanceStatus,
+        deductedPoints,
+        disciplineLogId,
+        markedByName: attendanceStatus === 'registered' ? null : actor.fullName,
+        markedAt: attendanceStatus === 'registered' ? null : nowIso,
+      };
+      writeLocal(db);
+      return res.json({ participation: db.broadcastParticipations[idx] });
+    }
+
+    const p = getPool();
+    const existingRes = await p.query('SELECT * FROM broadcast_participations WHERE id=$1', [id]);
+    if (existingRes.rowCount === 0) return res.status(404).json({ error: 'سجل المشاركة غير موجود' });
+    const prev = mapBroadcastParticipation(existingRes.rows[0]);
+    let deductedPoints = prev.deductedPoints;
+    let disciplineLogId = prev.disciplineLogId;
+
+    if (attendanceStatus === 'absent' && deductedPoints === 0) {
+      deductedPoints = BROADCAST_ABSENCE_PENALTY;
+      const logRes = await p.query(
+        `INSERT INTO discipline_logs (user_id, user_name, user_code, unit, category, points_delta, note, recorded_by_id, recorded_by_name, log_date)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+        [
+          prev.studentId,
+          prev.studentName,
+          prev.studentCode,
+          prev.studentUnit,
+          'violation',
+          -BROADCAST_ABSENCE_PENALTY,
+          `عدم الحضور لتقديم فقرة (${prev.segmentLabel}) في إذاعة «${prev.broadcastTitle}»`,
+          actor.id,
+          actor.fullName,
+          todayDate,
+        ]
+      );
+      disciplineLogId = Number(logRes.rows[0].id);
+      await p.query('UPDATE users SET points = GREATEST(0, points - $1) WHERE id=$2', [
+        BROADCAST_ABSENCE_PENALTY,
+        prev.studentId,
+      ]);
+    } else if (attendanceStatus !== 'absent' && deductedPoints > 0) {
+      const refund = deductedPoints;
+      if (disciplineLogId) {
+        await p.query('DELETE FROM discipline_logs WHERE id=$1', [disciplineLogId]);
+      }
+      await p.query('UPDATE users SET points = GREATEST(0, points + $1) WHERE id=$2', [
+        refund,
+        prev.studentId,
+      ]);
+      deductedPoints = 0;
+      disciplineLogId = null;
+    }
+
+    const updRes = await p.query(
+      `UPDATE broadcast_participations
+       SET attendance_status=$1, deducted_points=$2, discipline_log_id=$3, marked_by_name=$4, marked_at=$5
+       WHERE id=$6 RETURNING *`,
+      [
+        attendanceStatus,
+        deductedPoints,
+        disciplineLogId,
+        attendanceStatus === 'registered' ? null : actor.fullName,
+        attendanceStatus === 'registered' ? null : nowIso,
+        id,
+      ]
+    );
+    res.json({ participation: mapBroadcastParticipation(updRes.rows[0]) });
+  } catch {
+    res.status(500).json({ error: 'تعذر حفظ حالة حضور الإذاعة' });
+  }
+});
+
+app.delete('/api/broadcast-participations/:id', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!hasPerm(actor, 'manage_broadcasts')) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية حذف مشاركة الإذاعة' });
+    }
+    await ensureReady();
+    const id = Number(req.params.id);
+    if (!isNeon) {
+      const db = readLocal();
+      const target = (db.broadcastParticipations || []).find((p) => p.id === id);
+      if (!target) return res.status(404).json({ error: 'سجل المشاركة غير موجود' });
+      if (Number(target.deductedPoints || 0) > 0) {
+        if (target.disciplineLogId) {
+          db.disciplineLogs = db.disciplineLogs.filter((l) => l.id !== target.disciplineLogId);
+        }
+        const u = db.users.find((x) => x.id === target.studentId);
+        if (u) u.points = Math.max(0, Number(u.points || 0) + Number(target.deductedPoints || 0));
+      }
+      db.broadcastParticipations = (db.broadcastParticipations || []).filter((p) => p.id !== id);
+      writeLocal(db);
+      return res.json({ ok: true });
+    }
+    const p = getPool();
+    const existingRes = await p.query('SELECT * FROM broadcast_participations WHERE id=$1', [id]);
+    if (existingRes.rowCount === 0) return res.status(404).json({ error: 'سجل المشاركة غير موجود' });
+    const target = mapBroadcastParticipation(existingRes.rows[0]);
+    if (target.deductedPoints > 0) {
+      if (target.disciplineLogId) {
+        await p.query('DELETE FROM discipline_logs WHERE id=$1', [target.disciplineLogId]);
+      }
+      await p.query('UPDATE users SET points = GREATEST(0, points + $1) WHERE id=$2', [
+        target.deductedPoints,
+        target.studentId,
+      ]);
+    }
+    await p.query('DELETE FROM broadcast_participations WHERE id=$1', [id]);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'تعذر حذف سجل المشاركة' });
   }
 });
 
