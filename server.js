@@ -52,6 +52,9 @@ const DEFAULT_ROLE_PERMISSIONS = {
 
 const isMgmt = (role) => MANAGEMENT_ROLES.includes(role);
 const isSupremePresident = (user) => Boolean(user && user.username === 'president');
+const canViewAuditLogs = (user) => Boolean(user && (user.role === 'president' || user.role === 'teacher'));
+const canManageWarnings = (user) =>
+  Boolean(user && (hasPerm(user, 'manage_discipline') || hasPerm(user, 'issue_directives')));
 const canModerateChat = (user) => hasPerm(user, 'moderate_chat');
 const ALLOWED_GROUP_COLORS = ['teal', 'amber', 'navy', 'emerald', 'rose', 'indigo'];
 const canManageGroups = (user) => hasPerm(user, 'manage_groups');
@@ -557,6 +560,8 @@ function createInitialData() {
       groupMissions: 0,
       groupChatMessages: 0,
       broadcastParticipations: 0,
+      auditLogs: 0,
+      studentWarnings: 0,
     },
     users: [
       {
@@ -694,6 +699,8 @@ function createInitialData() {
     studentGroups: [],
     groupMissions: [],
     groupChatMessages: [],
+    auditLogs: [],
+    studentWarnings: [],
     permissionsV2Upgraded: true,
   };
 }
@@ -723,6 +730,8 @@ function readLocal() {
     groupMissions: 0,
     groupChatMessages: 0,
     broadcastParticipations: 0,
+    auditLogs: 0,
+    studentWarnings: 0,
     ...(parsed.counters || {}),
   };
   parsed.users = (parsed.users || []).map((u) => ({
@@ -782,6 +791,8 @@ function readLocal() {
   parsed.studentGroups = Array.isArray(parsed.studentGroups) ? parsed.studentGroups : [];
   parsed.groupMissions = Array.isArray(parsed.groupMissions) ? parsed.groupMissions : [];
   parsed.groupChatMessages = Array.isArray(parsed.groupChatMessages) ? parsed.groupChatMessages : [];
+  parsed.auditLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [];
+  parsed.studentWarnings = Array.isArray(parsed.studentWarnings) ? parsed.studentWarnings : [];
   if (!parsed.permissionsV2Upgraded) {
     const legacySix = [
       'manage_directory',
@@ -1114,6 +1125,44 @@ async function ensureReady() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         CREATE INDEX IF NOT EXISTS idx_group_chat_group_id ON group_chat_messages (group_id);
+        CREATE TABLE IF NOT EXISTS audit_logs (
+          id SERIAL PRIMARY KEY,
+          actor_id INTEGER NOT NULL,
+          actor_name TEXT NOT NULL,
+          actor_role TEXT NOT NULL,
+          category TEXT NOT NULL,
+          action TEXT NOT NULL,
+          action_label TEXT NOT NULL,
+          target_type TEXT NOT NULL DEFAULT '',
+          target_id INTEGER,
+          target_name TEXT NOT NULL DEFAULT '',
+          details TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_audit_logs_category ON audit_logs (category);
+        CREATE TABLE IF NOT EXISTS student_warnings (
+          id SERIAL PRIMARY KEY,
+          student_id INTEGER NOT NULL,
+          student_name TEXT NOT NULL,
+          student_code TEXT NOT NULL DEFAULT '',
+          unit TEXT NOT NULL DEFAULT 'general',
+          severity TEXT NOT NULL DEFAULT 'warning',
+          reason TEXT NOT NULL,
+          required_action TEXT NOT NULL DEFAULT '',
+          has_modification_period BOOLEAN NOT NULL DEFAULT FALSE,
+          modification_deadline TEXT,
+          status TEXT NOT NULL DEFAULT 'active',
+          student_acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
+          acknowledged_at TEXT,
+          student_response TEXT NOT NULL DEFAULT '',
+          issued_by_id INTEGER NOT NULL,
+          issued_by_name TEXT NOT NULL,
+          issued_by_role TEXT NOT NULL,
+          resolved_by_name TEXT,
+          resolved_at TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_student_warnings_student_id ON student_warnings (student_id);
       `);
       const countRes = await p.query('SELECT COUNT(*)::int AS cnt FROM users');
       if (countRes.rows[0].cnt === 0) {
@@ -1826,11 +1875,12 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       hasPerm(viewer, 'manage_certificates') ||
       hasPerm(viewer, 'manage_wheel') ||
       hasPerm(viewer, 'award_badges');
-    const canSeeBroadcasts = hasPerm(viewer, 'manage_broadcasts');
-    const canSeeDiscipline = hasPerm(viewer, 'manage_discipline');
-    const canReviewSubs = hasPerm(viewer, 'review_submissions');
+    const canSeeBroadcasts = hasPerm(viewer, 'manage_broadcasts') || hasPerm(viewer, 'manage_reports');
+    const canSeeDiscipline = hasPerm(viewer, 'manage_discipline') || hasPerm(viewer, 'manage_reports');
+    const canReviewSubs = hasPerm(viewer, 'review_submissions') || hasPerm(viewer, 'manage_reports');
     const canSeeReports = hasPerm(viewer, 'manage_reports');
-    const canManageCerts = hasPerm(viewer, 'manage_certificates');
+    const canManageCerts = hasPerm(viewer, 'manage_certificates') || hasPerm(viewer, 'manage_reports');
+    const canSeeWarnings = canManageWarnings(viewer) || hasPerm(viewer, 'manage_reports');
 
     if (!isNeon) {
       const db = readLocal();
@@ -1849,11 +1899,12 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
         initiatives: canReviewSubs ? (db.initiatives || []) : (db.initiatives || []).filter((i) => i.studentId === viewer.id),
         programReports: canSeeReports ? (db.programReports || []) : [],
         certificates: canManageCerts ? (db.certificates || []) : (db.certificates || []).filter((c) => c.studentId === viewer.id),
+        warnings: canSeeWarnings ? (db.studentWarnings || []) : (db.studentWarnings || []).filter((w) => w.studentId === viewer.id),
         leaderboard: { entries: leaderboard, myRank, totalRanked: leaderboard.length, updatedAt: new Date().toISOString() },
       });
     }
     const p = getPool();
-    const [uR, aR, bR, disR, dirR, subR, cmpR, sugR, iniR, repR, certR, lbUR, lbSubR] = await Promise.all([
+    const [uR, aR, bR, disR, dirR, subR, cmpR, sugR, iniR, repR, certR, warnR, lbUR, lbSubR] = await Promise.all([
       canSeeUsers ? p.query('SELECT * FROM users ORDER BY id ASC') : p.query('SELECT * FROM users WHERE id=$1', [viewer.id]),
       p.query('SELECT * FROM activities ORDER BY id DESC'),
       canSeeBroadcasts ? p.query('SELECT * FROM broadcasts ORDER BY air_date DESC, id DESC') : Promise.resolve({ rows: [] }),
@@ -1877,6 +1928,9 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       canManageCerts
         ? p.query('SELECT * FROM certificates ORDER BY id DESC')
         : p.query('SELECT * FROM certificates WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
+      canSeeWarnings
+        ? p.query('SELECT * FROM student_warnings ORDER BY id DESC')
+        : p.query('SELECT * FROM student_warnings WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
       p.query('SELECT id, member_code, full_name, role, unit, grade_or_dept, points, is_active, badges_json FROM users ORDER BY id ASC'),
       p.query("SELECT student_id, status FROM submissions WHERE status = 'approved'"),
     ]);
@@ -1894,6 +1948,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       initiatives: iniR.rows.map(mapInitiative),
       programReports: repR.rows.map(mapProgramReport),
       certificates: certR.rows.map(mapCertificate),
+      warnings: warnR.rows.map(mapStudentWarning),
       leaderboard: { entries: leaderboard, myRank, totalRanked: leaderboard.length, updatedAt: new Date().toISOString() },
     });
   } catch {
@@ -2065,6 +2120,15 @@ app.post('/api/users', requireAuth, async (req, res) => {
       };
       db.users.push(created);
       writeLocal(db);
+      await recordAuditLog(actor, {
+        category: 'users',
+        action: 'user.create',
+        actionLabel: 'إضافة حساب جديد',
+        targetType: 'user',
+        targetId: created.id,
+        targetName: created.fullName,
+        details: `الرتبة: ${created.role} · القسم: ${created.unit}`,
+      });
       return res.status(201).json({ user: sanitizeUser(created) });
     }
 
@@ -2080,7 +2144,17 @@ app.post('/api/users', requireAuth, async (req, res) => {
         isMgmt(targetRole) ? 90 : 0, JSON.stringify(parsedPerms),
       ]
     );
-    res.status(201).json({ user: sanitizeUser(mapUser(r.rows[0])) });
+    const createdUser = sanitizeUser(mapUser(r.rows[0]));
+    await recordAuditLog(actor, {
+      category: 'users',
+      action: 'user.create',
+      actionLabel: 'إضافة حساب جديد',
+      targetType: 'user',
+      targetId: createdUser.id,
+      targetName: createdUser.fullName,
+      details: `الرتبة: ${createdUser.role} · القسم: ${createdUser.unit}`,
+    });
+    res.status(201).json({ user: createdUser });
   } catch (e) {
     res.status(400).json({ error: e.message || 'تعذر إضافة الحساب' });
   }
@@ -2160,6 +2234,21 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
         u.permissions = [...ALL_PERMISSIONS];
       }
       writeLocal(db);
+      const changed = [];
+      if (safePoints !== undefined && safePoints !== target.points) changed.push(`النقاط: ${target.points} -> ${safePoints}`);
+      if (role !== undefined && role !== target.role) changed.push(`الرتبة: ${target.role} -> ${role}`);
+      if (parsedPerms !== undefined) changed.push('تحديث الصلاحيات');
+      if (isActive !== undefined && Boolean(isActive) !== target.isActive) changed.push(isActive ? 'تفعيل الحساب' : 'تعطيل الحساب');
+      if (cleanCode !== undefined && cleanCode !== target.loginCode) changed.push('تغيير رمز الدخول');
+      await recordAuditLog(actor, {
+        category: 'users',
+        action: 'user.update',
+        actionLabel: 'تعديل بيانات أو صلاحيات حساب',
+        targetType: 'user',
+        targetId: u.id,
+        targetName: u.fullName,
+        details: changed.length > 0 ? changed.join(' · ') : 'تحديث البيانات الأساسية',
+      });
       return res.json({ user: sanitizeUser(u) });
     }
 
@@ -2190,7 +2279,23 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
         id,
       ]
     );
-    res.json({ user: sanitizeUser(mapUser(r.rows[0])) });
+    const updatedUser = sanitizeUser(mapUser(r.rows[0]));
+    const changed = [];
+    if (safePoints !== undefined && safePoints !== target.points) changed.push(`النقاط: ${target.points} -> ${safePoints}`);
+    if (role !== undefined && role !== target.role) changed.push(`الرتبة: ${target.role} -> ${role}`);
+    if (parsedPerms !== undefined) changed.push('تحديث الصلاحيات');
+    if (isActive !== undefined && Boolean(isActive) !== target.isActive) changed.push(isActive ? 'تفعيل الحساب' : 'تعطيل الحساب');
+    if (cleanCode !== undefined && cleanCode !== target.loginCode) changed.push('تغيير رمز الدخول');
+    await recordAuditLog(actor, {
+      category: 'users',
+      action: 'user.update',
+      actionLabel: 'تعديل بيانات أو صلاحيات حساب',
+      targetType: 'user',
+      targetId: updatedUser.id,
+      targetName: updatedUser.fullName,
+      details: changed.length > 0 ? changed.join(' · ') : 'تحديث البيانات الأساسية',
+    });
+    res.json({ user: updatedUser });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث الحساب' });
   }
@@ -2217,9 +2322,18 @@ app.delete('/api/users/:id', requireAuth, async (req, res) => {
       const db = readLocal();
       db.users = db.users.filter((u) => u.id !== id);
       writeLocal(db);
-      return res.json({ ok: true });
+    } else {
+      await getPool().query('DELETE FROM users WHERE id=$1', [id]);
     }
-    await getPool().query('DELETE FROM users WHERE id=$1', [id]);
+    await recordAuditLog(actor, {
+      category: 'users',
+      action: 'user.delete',
+      actionLabel: 'حذف حساب مستخدم',
+      targetType: 'user',
+      targetId: target.id,
+      targetName: target.fullName,
+      details: `الرمز: ${target.memberCode} · الرتبة: ${target.role} · النقاط: ${target.points}`,
+    });
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف الحساب' });
@@ -2230,7 +2344,7 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    const canReviewSubs = hasPerm(u, 'review_submissions');
+    const canReviewSubs = hasPerm(u, 'review_submissions') || hasPerm(u, 'manage_reports');
     if (!isNeon) {
       const db = readLocal();
       const list = canReviewSubs ? db.submissions : db.submissions.filter((s) => s.studentId === u.id);
@@ -2305,6 +2419,15 @@ app.patch('/api/submissions/:id', requireAuth, async (req, res) => {
       const st = db.users.find((u) => u.id === sub.studentId);
       if (st) st.points = Math.max(0, Number(st.points || 0) + diff);
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'submissions',
+        action: 'submission.review',
+        actionLabel: decision === 'approved' ? 'اعتماد إنجاز طالب' : 'رفض إنجاز طالب',
+        targetType: 'submission',
+        targetId: sub.id,
+        targetName: `${sub.studentName} — ${sub.title}`,
+        details: `${decision === 'approved' ? `النقاط الممنوحة: +${pts}` : 'مرفوض'}${note ? ` · ${note}` : ''}`,
+      });
       return res.json({ submission: sub });
     }
 
@@ -2320,7 +2443,17 @@ app.patch('/api/submissions/:id', requireAuth, async (req, res) => {
     if (diff !== 0) {
       await p.query('UPDATE users SET points = GREATEST(0, points + $1) WHERE id=$2', [diff, prev.student_id]);
     }
-    res.json({ submission: mapSubmission(r.rows[0]) });
+    const reviewed = mapSubmission(r.rows[0]);
+    await recordAuditLog(req.user, {
+      category: 'submissions',
+      action: 'submission.review',
+      actionLabel: decision === 'approved' ? 'اعتماد إنجاز طالب' : 'رفض إنجاز طالب',
+      targetType: 'submission',
+      targetId: reviewed.id,
+      targetName: `${reviewed.studentName} — ${reviewed.title}`,
+      details: `${decision === 'approved' ? `النقاط الممنوحة: +${pts}` : 'مرفوض'}${note ? ` · ${note}` : ''}`,
+    });
+    res.json({ submission: reviewed });
   } catch {
     res.status(500).json({ error: 'تعذر مراجعة الإنجاز' });
   }
@@ -2424,6 +2557,51 @@ app.get('/api/suggestions', requireAuth, async (req, res) => {
   }
 });
 
+const WEEKLY_SUBMISSION_DAYS = 7;
+
+const toRiyadhDateYmd = (input = new Date()) => {
+  const d = typeof input === 'string' ? new Date(input) : input;
+  if (Number.isNaN(d.getTime())) return getRiyadhTodayDate();
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(d);
+};
+
+const addDaysToYmd = (ymd, days) => {
+  const ms = Date.parse(`${ymd}T00:00:00Z`);
+  if (!Number.isFinite(ms)) return ymd;
+  return new Date(ms + days * 86_400_000).toISOString().slice(0, 10);
+};
+
+const formatArabicDays = (days) => {
+  if (days <= 1) return 'يوم واحد';
+  if (days === 2) return 'يومين';
+  if (days <= 10) return `${days} أيام`;
+  return `${days} يوماً`;
+};
+
+const evaluateWeeklySubmissionLimit = (items) => {
+  const valid = (items || [])
+    .filter((item) => Boolean(item && item.createdAt))
+    .sort((a, b) => Date.parse(String(b.createdAt)) - Date.parse(String(a.createdAt)));
+  const latest = valid[0];
+  if (!latest || !latest.createdAt) {
+    return { canSubmit: true, daysRemaining: 0, lastDate: null, nextAvailableDate: null };
+  }
+  const today = getRiyadhTodayDate();
+  const lastDate = toRiyadhDateYmd(latest.createdAt);
+  const msDiff = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${lastDate}T00:00:00Z`);
+  const daysElapsed = Number.isFinite(msDiff) ? Math.floor(msDiff / 86_400_000) : WEEKLY_SUBMISSION_DAYS;
+  if (daysElapsed < WEEKLY_SUBMISSION_DAYS) {
+    const daysRemaining = Math.max(1, WEEKLY_SUBMISSION_DAYS - Math.max(0, daysElapsed));
+    return {
+      canSubmit: false,
+      daysRemaining,
+      lastDate,
+      nextAvailableDate: addDaysToYmd(lastDate, WEEKLY_SUBMISSION_DAYS),
+    };
+  }
+  return { canSubmit: true, daysRemaining: 0, lastDate, nextAvailableDate: null };
+};
+
 app.post('/api/suggestions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
@@ -2432,6 +2610,12 @@ app.post('/api/suggestions', requireAuth, async (req, res) => {
     if (!String(title || '').trim()) return res.status(400).json({ error: 'يرجى كتابة الاقتراح' });
     if (!isNeon) {
       const db = readLocal();
+      const weekly = evaluateWeeklySubmissionLimit(db.suggestions.filter((s) => s.studentId === u.id));
+      if (!weekly.canSubmit) {
+        return res.status(429).json({
+          error: `يحق لك تقديم اقتراح واحد فقط كل أسبوع — متبقٍّ ${formatArabicDays(weekly.daysRemaining)} على إتاحة التقديم التالي (${weekly.nextAvailableDate}).`,
+        });
+      }
       db.counters.suggestions += 1;
       const item = {
         id: db.counters.suggestions, studentId: u.id, studentName: u.fullName,
@@ -2441,6 +2625,13 @@ app.post('/api/suggestions', requireAuth, async (req, res) => {
       db.suggestions.unshift(item);
       writeLocal(db);
       return res.status(201).json({ suggestion: item });
+    }
+    const existing = await getPool().query('SELECT created_at FROM suggestions WHERE student_id=$1 ORDER BY id DESC LIMIT 5', [u.id]);
+    const weekly = evaluateWeeklySubmissionLimit(existing.rows.map((row) => ({ createdAt: new Date(row.created_at).toISOString() })));
+    if (!weekly.canSubmit) {
+      return res.status(429).json({
+        error: `يحق لك تقديم اقتراح واحد فقط كل أسبوع — متبقٍّ ${formatArabicDays(weekly.daysRemaining)} على إتاحة التقديم التالي (${weekly.nextAvailableDate}).`,
+      });
     }
     const r = await getPool().query(
       'INSERT INTO suggestions (student_id, student_name, title, details) VALUES ($1,$2,$3,$4) RETURNING *',
@@ -2486,7 +2677,7 @@ app.get('/api/initiatives', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    const canReview = hasPerm(u, 'review_submissions');
+    const canReview = hasPerm(u, 'review_submissions') || hasPerm(u, 'manage_reports');
     if (!isNeon) {
       const db = readLocal();
       const list = canReview ? (db.initiatives || []) : (db.initiatives || []).filter((i) => i.studentId === u.id);
@@ -2515,6 +2706,13 @@ app.post('/api/initiatives', requireAuth, async (req, res) => {
 
     if (!isNeon) {
       const db = readLocal();
+      db.initiatives = Array.isArray(db.initiatives) ? db.initiatives : [];
+      const weekly = evaluateWeeklySubmissionLimit(db.initiatives.filter((i) => i.studentId === u.id));
+      if (!weekly.canSubmit) {
+        return res.status(429).json({
+          error: `يحق لك تقديم فكرة مبادرة واحدة فقط كل أسبوع — متبقٍّ ${formatArabicDays(weekly.daysRemaining)} على إتاحة التقديم التالي (${weekly.nextAvailableDate}).`,
+        });
+      }
       db.counters.initiatives = (db.counters.initiatives || 0) + 1;
       const item = {
         id: db.counters.initiatives,
@@ -2534,10 +2732,17 @@ app.post('/api/initiatives', requireAuth, async (req, res) => {
         reviewedByName: null,
         createdAt: new Date().toISOString(),
       };
-      db.initiatives = Array.isArray(db.initiatives) ? db.initiatives : [];
       db.initiatives.unshift(item);
       writeLocal(db);
       return res.status(201).json({ initiative: item });
+    }
+
+    const existingIni = await getPool().query('SELECT created_at FROM initiatives WHERE student_id=$1 ORDER BY id DESC LIMIT 5', [u.id]);
+    const weekly = evaluateWeeklySubmissionLimit(existingIni.rows.map((row) => ({ createdAt: new Date(row.created_at).toISOString() })));
+    if (!weekly.canSubmit) {
+      return res.status(429).json({
+        error: `يحق لك تقديم فكرة مبادرة واحدة فقط كل أسبوع — متبقٍّ ${formatArabicDays(weekly.daysRemaining)} على إتاحة التقديم التالي (${weekly.nextAvailableDate}).`,
+      });
     }
 
     const r = await getPool().query(
@@ -2600,6 +2805,15 @@ app.patch('/api/initiatives/:id', requireAuth, async (req, res) => {
       item.adminNote = cleanNote;
       item.reviewedByName = actor.fullName;
       writeLocal(db);
+      await recordAuditLog(actor, {
+        category: 'submissions',
+        action: 'initiative.review',
+        actionLabel: 'مراجعة فكرة مبادرة',
+        targetType: 'initiative',
+        targetId: item.id,
+        targetName: `${item.studentName} — ${item.title}`,
+        details: `الحالة: ${item.status}${item.awardedPoints > 0 ? ` · النقاط: +${item.awardedPoints}` : ''}${cleanNote ? ` · ${cleanNote}` : ''}`,
+      });
       return res.json({ initiative: item });
     }
 
@@ -2620,7 +2834,17 @@ app.patch('/api/initiatives/:id', requireAuth, async (req, res) => {
     if (prev.status === 'pending' && shouldAward && prev.awardedPoints === 0 && requestedPoints > 0) {
       await getPool().query('UPDATE users SET points = points + $1 WHERE id = $2', [requestedPoints, prev.studentId]);
     }
-    res.json({ initiative: mapInitiative(r.rows[0]) });
+    const updatedInit = mapInitiative(r.rows[0]);
+    await recordAuditLog(actor, {
+      category: 'submissions',
+      action: 'initiative.review',
+      actionLabel: 'مراجعة فكرة مبادرة',
+      targetType: 'initiative',
+      targetId: updatedInit.id,
+      targetName: `${updatedInit.studentName} — ${updatedInit.title}`,
+      details: `الحالة: ${updatedInit.status}${updatedInit.awardedPoints > 0 ? ` · النقاط: +${updatedInit.awardedPoints}` : ''}${cleanNote ? ` · ${cleanNote}` : ''}`,
+    });
+    res.json({ initiative: updatedInit });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث فكرة المبادرة' });
   }
@@ -2644,6 +2868,17 @@ app.delete('/api/initiatives/:id', requireAuth, async (req, res) => {
       }
       db.initiatives = db.initiatives.filter((i) => i.id !== id);
       writeLocal(db);
+      if (isAdmin && target.studentId !== actor.id) {
+        await recordAuditLog(actor, {
+          category: 'submissions',
+          action: 'initiative.delete',
+          actionLabel: 'حذف فكرة مبادرة',
+          targetType: 'initiative',
+          targetId: target.id,
+          targetName: `${target.studentName} — ${target.title}`,
+          details: `الحالة وقت الحذف: ${target.status}`,
+        });
+      }
       return res.json({ ok: true });
     }
 
@@ -2655,9 +2890,129 @@ app.delete('/api/initiatives/:id', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'ليس لديك صلاحية حذف فكرة المبادرة' });
     }
     await getPool().query('DELETE FROM initiatives WHERE id=$1', [id]);
+    if (isAdmin && target.studentId !== actor.id) {
+      await recordAuditLog(actor, {
+        category: 'submissions',
+        action: 'initiative.delete',
+        actionLabel: 'حذف فكرة مبادرة',
+        targetType: 'initiative',
+        targetId: target.id,
+        targetName: `${target.studentName} — ${target.title}`,
+        details: `الحالة وقت الحذف: ${target.status}`,
+      });
+    }
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف فكرة المبادرة' });
+  }
+});
+
+// ==================== سجل التدقيق الإداري (Audit Log) ====================
+
+function mapAuditLogRow(r) {
+  return {
+    id: Number(r.id),
+    actorId: Number(r.actor_id),
+    actorName: String(r.actor_name || ''),
+    actorRole: r.actor_role || 'president',
+    category: r.category || 'users',
+    action: String(r.action || ''),
+    actionLabel: String(r.action_label || ''),
+    targetType: String(r.target_type || ''),
+    targetId: r.target_id !== null && r.target_id !== undefined ? Number(r.target_id) : null,
+    targetName: String(r.target_name || ''),
+    details: String(r.details || ''),
+    createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+  };
+}
+
+async function recordAuditLog(actor, entry) {
+  if (!actor) return;
+  try {
+    await ensureReady();
+    if (!isNeon) {
+      const db = readLocal();
+      db.counters = db.counters || {};
+      db.counters.auditLogs = (db.counters.auditLogs || 0) + 1;
+      db.auditLogs = Array.isArray(db.auditLogs) ? db.auditLogs : [];
+      const item = {
+        id: db.counters.auditLogs,
+        actorId: actor.id,
+        actorName: actor.fullName,
+        actorRole: actor.role,
+        category: entry.category,
+        action: entry.action,
+        actionLabel: entry.actionLabel,
+        targetType: entry.targetType || '',
+        targetId: entry.targetId ?? null,
+        targetName: entry.targetName || '',
+        details: entry.details || '',
+        createdAt: new Date().toISOString(),
+      };
+      db.auditLogs.unshift(item);
+      if (db.auditLogs.length > 2000) {
+        db.auditLogs = db.auditLogs.slice(0, 2000);
+      }
+      writeLocal(db);
+      return;
+    }
+    await getPool().query(
+      `INSERT INTO audit_logs (actor_id, actor_name, actor_role, category, action, action_label, target_type, target_id, target_name, details)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [
+        actor.id,
+        actor.fullName,
+        actor.role,
+        entry.category,
+        entry.action,
+        entry.actionLabel,
+        entry.targetType || '',
+        entry.targetId ?? null,
+        entry.targetName || '',
+        entry.details || '',
+      ]
+    );
+  } catch (err) {
+    console.error('Audit log insert failed:', err);
+  }
+}
+
+app.get('/api/audit-logs', requireAuth, async (req, res) => {
+  try {
+    if (!canViewAuditLogs(req.user)) {
+      return res.status(403).json({ error: 'الاطلاع على سجل التدقيق الإداري مخصص للرئيس والمعلم فقط' });
+    }
+    await ensureReady();
+    const limitParam = Number(req.query.limit || 300);
+    const safeLimit = Math.max(1, Math.min(1000, Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 300));
+    const categoryFilter = String(req.query.category || '').trim();
+    const actorFilter = Number(req.query.actorId || 0);
+    const searchFilter = String(req.query.search || '').trim().toLowerCase();
+
+    let logs = [];
+    if (!isNeon) {
+      logs = (readLocal().auditLogs || []).slice(0, safeLimit);
+    } else {
+      const r = await getPool().query('SELECT * FROM audit_logs ORDER BY id DESC LIMIT $1', [safeLimit]);
+      logs = r.rows.map(mapAuditLogRow);
+    }
+
+    if (categoryFilter && categoryFilter !== 'all') {
+      logs = logs.filter((item) => item.category === categoryFilter);
+    }
+    if (Number.isInteger(actorFilter) && actorFilter > 0) {
+      logs = logs.filter((item) => item.actorId === actorFilter);
+    }
+    if (searchFilter) {
+      logs = logs.filter((item) =>
+        `${item.actorName} ${item.actionLabel} ${item.targetName} ${item.details}`.toLowerCase().includes(searchFilter)
+      );
+    }
+
+    res.json({ logs });
+  } catch (err) {
+    console.error('List audit logs error:', err);
+    res.status(500).json({ error: 'تعذر جلب سجل التدقيق الإداري' });
   }
 });
 
@@ -2718,7 +3073,7 @@ app.post('/api/broadcasts/generate', requireAuth, async (req, res) => {
 
 app.get('/api/broadcasts', requireAuth, async (req, res) => {
   try {
-    if (!hasPerm(req.user, 'manage_broadcasts')) {
+    if (!hasPerm(req.user, 'manage_broadcasts') && !hasPerm(req.user, 'manage_reports')) {
       return res.status(403).json({ error: 'الاطلاع على الإذاعات مخصص لأصحاب صلاحية الإذاعة فقط' });
     }
     await ensureReady();
@@ -2807,6 +3162,15 @@ app.patch('/api/broadcasts/:id', requireAuth, async (req, res) => {
         item.segments = { ...(item.segments || {}), ...segments };
       }
       writeLocal(db);
+      await recordAuditLog(user, {
+        category: 'broadcasts',
+        action: 'broadcast.update',
+        actionLabel: 'تعديل أو تغيير حالة إذاعة',
+        targetType: 'broadcast',
+        targetId: item.id,
+        targetName: item.title,
+        details: status !== undefined ? `الحالة الجديدة: ${item.status}` : 'تحديث فقرات أو بيانات الإذاعة',
+      });
       return res.json({ broadcast: item });
     }
     const prevR = await getPool().query('SELECT segments FROM broadcasts WHERE id=$1', [id]);
@@ -2842,7 +3206,17 @@ app.patch('/api/broadcasts/:id', requireAuth, async (req, res) => {
         id,
       ]
     );
-    res.json({ broadcast: mapBroadcast(r.rows[0]) });
+    const updatedBroadcast = mapBroadcast(r.rows[0]);
+    await recordAuditLog(user, {
+      category: 'broadcasts',
+      action: 'broadcast.update',
+      actionLabel: 'تعديل أو تغيير حالة إذاعة',
+      targetType: 'broadcast',
+      targetId: updatedBroadcast.id,
+      targetName: updatedBroadcast.title,
+      details: status !== undefined ? `الحالة الجديدة: ${updatedBroadcast.status}` : 'تحديث فقرات أو بيانات الإذاعة',
+    });
+    res.json({ broadcast: updatedBroadcast });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث الإذاعة' });
   }
@@ -2857,13 +3231,33 @@ app.delete('/api/broadcasts/:id', requireAuth, async (req, res) => {
     const id = Number(req.params.id);
     if (!isNeon) {
       const db = readLocal();
+      const target = (db.broadcasts || []).find((b) => b.id === id);
       db.broadcasts = db.broadcasts.filter((b) => b.id !== id);
       db.broadcastParticipations = (db.broadcastParticipations || []).filter((p) => p.broadcastId !== id);
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'broadcasts',
+        action: 'broadcast.delete',
+        actionLabel: 'حذف إذاعة مدرسية',
+        targetType: 'broadcast',
+        targetId: id,
+        targetName: target ? target.title : `إذاعة #${id}`,
+        details: target ? `تاريخها: ${target.airDate}` : 'تم حذف الإذاعة',
+      });
       return res.json({ ok: true });
     }
+    const existing = await getPool().query('SELECT title, air_date FROM broadcasts WHERE id=$1 LIMIT 1', [id]);
     await getPool().query('DELETE FROM broadcasts WHERE id=$1', [id]);
     await getPool().query('DELETE FROM broadcast_participations WHERE broadcast_id=$1', [id]);
+    await recordAuditLog(req.user, {
+      category: 'broadcasts',
+      action: 'broadcast.delete',
+      actionLabel: 'حذف إذاعة مدرسية',
+      targetType: 'broadcast',
+      targetId: id,
+      targetName: existing.rows[0] ? existing.rows[0].title : `إذاعة #${id}`,
+      details: existing.rows[0] ? `تاريخها: ${existing.rows[0].air_date}` : 'تم حذف الإذاعة',
+    });
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف الإذاعة' });
@@ -2895,7 +3289,10 @@ app.get('/api/broadcast-participations', requireAuth, async (req, res) => {
       allBroadcasts,
       allParticipations
     );
-    const canManage = hasPerm(user, 'manage_broadcasts') || hasPerm(user, 'manage_discipline');
+    const canManage =
+      hasPerm(user, 'manage_broadcasts') ||
+      hasPerm(user, 'manage_discipline') ||
+      hasPerm(user, 'manage_reports');
     const participations = canManage
       ? allParticipations
       : allParticipations.filter((item) => item.studentId === user.id);
@@ -3069,6 +3466,17 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
         markedAt: attendanceStatus === 'registered' ? null : nowIso,
       };
       writeLocal(db);
+      if (attendanceStatus === 'absent' || Number(prev.deductedPoints || 0) > 0) {
+        await recordAuditLog(actor, {
+          category: 'points',
+          action: 'broadcast.attendance',
+          actionLabel: attendanceStatus === 'absent' ? 'خصم غياب عن الإذاعة' : 'إلغاء خصم غياب الإذاعة',
+          targetType: 'user',
+          targetId: prev.studentId,
+          targetName: prev.studentName,
+          details: `فقرة ${prev.segmentLabel} — ${prev.broadcastTitle} (${attendanceStatus === 'absent' ? `-${BROADCAST_ABSENCE_PENALTY}` : `+${Number(prev.deductedPoints || 0)} استرجاع`})`,
+        });
+      }
       return res.json({ participation: db.broadcastParticipations[idx] });
     }
 
@@ -3128,7 +3536,19 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
         id,
       ]
     );
-    res.json({ participation: mapBroadcastParticipation(updRes.rows[0]) });
+    const updatedPart = mapBroadcastParticipation(updRes.rows[0]);
+    if (attendanceStatus === 'absent' || prev.deductedPoints > 0) {
+      await recordAuditLog(actor, {
+        category: 'points',
+        action: 'broadcast.attendance',
+        actionLabel: attendanceStatus === 'absent' ? 'خصم غياب عن الإذاعة' : 'إلغاء خصم غياب الإذاعة',
+        targetType: 'user',
+        targetId: prev.studentId,
+        targetName: prev.studentName,
+        details: `فقرة ${prev.segmentLabel} — ${prev.broadcastTitle} (${attendanceStatus === 'absent' ? `-${BROADCAST_ABSENCE_PENALTY}` : `+${prev.deductedPoints} استرجاع`})`,
+      });
+    }
+    res.json({ participation: updatedPart });
   } catch {
     res.status(500).json({ error: 'تعذر حفظ حالة حضور الإذاعة' });
   }
@@ -3267,6 +3687,15 @@ app.patch('/api/activities/:id', requireAuth, async (req, res) => {
       if (body.participantsCount !== undefined) item.participantsCount = Number(body.participantsCount || 0);
       db.activities[idx] = item;
       writeLocal(db);
+      await recordAuditLog(user, {
+        category: 'broadcasts',
+        action: 'activity.update',
+        actionLabel: 'تعديل أو اعتماد برنامج نشاط',
+        targetType: 'activity',
+        targetId: item.id,
+        targetName: item.title,
+        details: body.status !== undefined ? `الحالة الجديدة: ${item.status}` : 'تحديث بيانات البرنامج',
+      });
       return res.json({ activity: item });
     }
 
@@ -3302,7 +3731,17 @@ app.patch('/api/activities/:id', requireAuth, async (req, res) => {
       ]
     );
     if (r.rowCount === 0) return res.status(404).json({ error: 'البرنامج غير موجود' });
-    res.json({ activity: mapActivity(r.rows[0]) });
+    const updatedActivity = mapActivity(r.rows[0]);
+    await recordAuditLog(user, {
+      category: 'broadcasts',
+      action: 'activity.update',
+      actionLabel: 'تعديل أو اعتماد برنامج نشاط',
+      targetType: 'activity',
+      targetId: updatedActivity.id,
+      targetName: updatedActivity.title,
+      details: body.status !== undefined ? `الحالة الجديدة: ${updatedActivity.status}` : 'تحديث بيانات البرنامج',
+    });
+    res.json({ activity: updatedActivity });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث البرنامج' });
   }
@@ -3317,11 +3756,31 @@ app.delete('/api/activities/:id', requireAuth, async (req, res) => {
     const id = Number(req.params.id);
     if (!isNeon) {
       const db = readLocal();
+      const target = db.activities.find((a) => a.id === id);
       db.activities = db.activities.filter((a) => a.id !== id);
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'broadcasts',
+        action: 'activity.delete',
+        actionLabel: 'حذف برنامج نشاط',
+        targetType: 'activity',
+        targetId: id,
+        targetName: target ? target.title : `برنامج #${id}`,
+        details: target ? `القسم: ${target.unit}` : '',
+      });
       return res.json({ ok: true });
     }
+    const existing = await getPool().query('SELECT title, unit FROM activities WHERE id=$1 LIMIT 1', [id]);
     await getPool().query('DELETE FROM activities WHERE id=$1', [id]);
+    await recordAuditLog(req.user, {
+      category: 'broadcasts',
+      action: 'activity.delete',
+      actionLabel: 'حذف برنامج نشاط',
+      targetType: 'activity',
+      targetId: id,
+      targetName: existing.rows[0] ? existing.rows[0].title : `برنامج #${id}`,
+      details: existing.rows[0] ? `القسم: ${existing.rows[0].unit}` : '',
+    });
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف البرنامج' });
@@ -3473,7 +3932,7 @@ app.get('/api/discipline', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    const canSeeAll = hasPerm(u, 'manage_discipline');
+    const canSeeAll = hasPerm(u, 'manage_discipline') || hasPerm(u, 'manage_reports');
     if (!isNeon) {
       const logs = readLocal().disciplineLogs;
       return res.json({ logs: canSeeAll ? logs : logs.filter((d) => d.userId === u.id) });
@@ -3511,6 +3970,15 @@ app.post('/api/discipline', requireAuth, async (req, res) => {
       const u = db.users.find((x) => x.id === target.id);
       if (u) u.points = Math.max(0, Number(u.points || 0) + delta);
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'points',
+        action: 'points.adjust',
+        actionLabel: delta >= 0 ? 'منح نقاط لطالب' : 'خصم نقاط من طالب',
+        targetType: 'user',
+        targetId: target.id,
+        targetName: target.fullName,
+        details: `${delta >= 0 ? `+${delta}` : String(delta)} نقطة · ${note.trim()}`,
+      });
       return res.status(201).json({ log: item });
     }
     const p = getPool();
@@ -3520,7 +3988,17 @@ app.post('/api/discipline', requireAuth, async (req, res) => {
       [target.id, target.fullName, target.memberCode, target.unit, category || 'commendation', delta, note.trim(), req.user.id, req.user.fullName, logDate]
     );
     await p.query('UPDATE users SET points = GREATEST(0, points + $1) WHERE id=$2', [delta, target.id]);
-    res.status(201).json({ log: mapDiscipline(r.rows[0]) });
+    const createdLog = mapDiscipline(r.rows[0]);
+    await recordAuditLog(req.user, {
+      category: 'points',
+      action: 'points.adjust',
+      actionLabel: delta >= 0 ? 'منح نقاط لطالب' : 'خصم نقاط من طالب',
+      targetType: 'user',
+      targetId: target.id,
+      targetName: target.fullName,
+      details: `${delta >= 0 ? `+${delta}` : String(delta)} نقطة · ${note.trim()}`,
+    });
+    res.status(201).json({ log: createdLog });
   } catch {
     res.status(500).json({ error: 'تعذر تسجيل الملاحظة' });
   }
@@ -3541,13 +4019,31 @@ app.delete('/api/discipline/:id', requireAuth, async (req, res) => {
       if (u) u.points = Math.max(0, Number(u.points || 0) - Number(target.pointsDelta || 0));
       db.disciplineLogs = db.disciplineLogs.filter((l) => l.id !== id);
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'points',
+        action: 'points.delete',
+        actionLabel: 'حذف سجل نقاط وانضباط',
+        targetType: 'user',
+        targetId: target.userId,
+        targetName: target.userName,
+        details: `عكس ${target.pointsDelta >= 0 ? `+${target.pointsDelta}` : String(target.pointsDelta)} نقطة · ${target.note}`,
+      });
       return res.json({ ok: true });
     }
     const p = getPool();
-    const prev = await p.query('SELECT user_id, points_delta FROM discipline_logs WHERE id=$1', [id]);
+    const prev = await p.query('SELECT user_id, user_name, points_delta, note FROM discipline_logs WHERE id=$1', [id]);
     if (prev.rowCount === 0) return res.status(404).json({ error: 'السجل غير موجود' });
     await p.query('DELETE FROM discipline_logs WHERE id=$1', [id]);
     await p.query('UPDATE users SET points = GREATEST(0, points - $1) WHERE id=$2', [prev.rows[0].points_delta, prev.rows[0].user_id]);
+    await recordAuditLog(req.user, {
+      category: 'points',
+      action: 'points.delete',
+      actionLabel: 'حذف سجل نقاط وانضباط',
+      targetType: 'user',
+      targetId: Number(prev.rows[0].user_id),
+      targetName: String(prev.rows[0].user_name || `طالب #${prev.rows[0].user_id}`),
+      details: `عكس ${prev.rows[0].points_delta >= 0 ? `+${prev.rows[0].points_delta}` : String(prev.rows[0].points_delta)} نقطة · ${prev.rows[0].note || ''}`,
+    });
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف السجل' });
@@ -3587,6 +4083,15 @@ app.post('/api/directives', requireAuth, async (req, res) => {
       };
       db.directives.unshift(item);
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'directives',
+        action: 'directive.create',
+        actionLabel: 'إصدار توجيه رسمي',
+        targetType: 'directive',
+        targetId: item.id,
+        targetName: item.title,
+        details: `الفئة: ${item.targetUnit} · الأولوية: ${item.priority}`,
+      });
       return res.status(201).json({ directive: item });
     }
     const r = await getPool().query(
@@ -3594,7 +4099,17 @@ app.post('/api/directives', requireAuth, async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING *`,
       [title.trim(), content.trim(), safeUnit, priority || 'normal', req.user.id, req.user.fullName, req.user.role, JSON.stringify(ack)]
     );
-    res.status(201).json({ directive: mapDirective(r.rows[0]) });
+    const createdDir = mapDirective(r.rows[0]);
+    await recordAuditLog(req.user, {
+      category: 'directives',
+      action: 'directive.create',
+      actionLabel: 'إصدار توجيه رسمي',
+      targetType: 'directive',
+      targetId: createdDir.id,
+      targetName: createdDir.title,
+      details: `الفئة: ${createdDir.targetUnit} · الأولوية: ${createdDir.priority}`,
+    });
+    res.status(201).json({ directive: createdDir });
   } catch {
     res.status(500).json({ error: 'تعذر نشر التوجيه' });
   }
@@ -3635,11 +4150,31 @@ app.delete('/api/directives/:id', requireAuth, async (req, res) => {
     const id = Number(req.params.id);
     if (!isNeon) {
       const db = readLocal();
+      const existing = db.directives.find((d) => d.id === id);
       db.directives = db.directives.filter((d) => d.id !== id);
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'directives',
+        action: 'directive.delete',
+        actionLabel: 'حذف توجيه رسمي',
+        targetType: 'directive',
+        targetId: id,
+        targetName: existing ? existing.title : `توجيه #${id}`,
+        details: 'تم حذف التوجيه من السجل',
+      });
       return res.json({ ok: true });
     }
+    const existing = await getPool().query('SELECT title FROM directives WHERE id=$1 LIMIT 1', [id]);
     await getPool().query('DELETE FROM directives WHERE id=$1', [id]);
+    await recordAuditLog(req.user, {
+      category: 'directives',
+      action: 'directive.delete',
+      actionLabel: 'حذف توجيه رسمي',
+      targetType: 'directive',
+      targetId: id,
+      targetName: existing.rows[0] ? existing.rows[0].title : `توجيه #${id}`,
+      details: 'تم حذف التوجيه من السجل',
+    });
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف التوجيه' });
@@ -3825,11 +4360,31 @@ app.delete('/api/reports/:id', requireAuth, async (req, res) => {
     const id = Number(req.params.id);
     if (!isNeon) {
       const db = readLocal();
+      const existing = (db.programReports || []).find((r) => r.id === id);
       db.programReports = (db.programReports || []).filter((r) => r.id !== id);
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'reports',
+        action: 'report.delete',
+        actionLabel: 'حذف تقرير برنامج',
+        targetType: 'report',
+        targetId: id,
+        targetName: existing ? existing.title : `تقرير #${id}`,
+        details: existing ? `تاريخ التنفيذ: ${existing.executionDate}` : '',
+      });
       return res.json({ ok: true });
     }
+    const existing = await getPool().query('SELECT title, execution_date FROM program_reports WHERE id=$1 LIMIT 1', [id]);
     await getPool().query('DELETE FROM program_reports WHERE id=$1', [id]);
+    await recordAuditLog(req.user, {
+      category: 'reports',
+      action: 'report.delete',
+      actionLabel: 'حذف تقرير برنامج',
+      targetType: 'report',
+      targetId: id,
+      targetName: existing.rows[0] ? existing.rows[0].title : `تقرير #${id}`,
+      details: existing.rows[0] ? `تاريخ التنفيذ: ${existing.rows[0].execution_date}` : '',
+    });
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف التقرير' });
@@ -3840,7 +4395,8 @@ app.get('/api/certificates', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const viewer = req.user;
-    const canManageCerts = hasPerm(viewer, 'manage_certificates');
+    const canManageCerts =
+      hasPerm(viewer, 'manage_certificates') || hasPerm(viewer, 'manage_reports');
     if (!isNeon) {
       const list = readLocal().certificates || [];
       return res.json({
@@ -3895,6 +4451,15 @@ app.post('/api/certificates', requireAuth, async (req, res) => {
       const created = { id: db.counters.certificates, ...itemInput, createdAt: new Date().toISOString() };
       db.certificates.unshift(created);
       writeLocal(db);
+      await recordAuditLog(u, {
+        category: 'certificates',
+        action: 'certificate.create',
+        actionLabel: 'إصدار شهادة شكر وتكريم',
+        targetType: 'certificate',
+        targetId: created.id,
+        targetName: created.recipientName,
+        details: `${created.certificateType} · تاريخ الإصدار: ${created.issueDate}`,
+      });
       return res.status(201).json({ certificate: created });
     }
     const r = await getPool().query(
@@ -3906,7 +4471,17 @@ app.post('/api/certificates', requireAuth, async (req, res) => {
         itemInput.principalName, itemInput.issueDate, itemInput.templateStyle, itemInput.createdById, itemInput.createdByName,
       ]
     );
-    res.status(201).json({ certificate: mapCertificate(r.rows[0]) });
+    const createdCert = mapCertificate(r.rows[0]);
+    await recordAuditLog(u, {
+      category: 'certificates',
+      action: 'certificate.create',
+      actionLabel: 'إصدار شهادة شكر وتكريم',
+      targetType: 'certificate',
+      targetId: createdCert.id,
+      targetName: createdCert.recipientName,
+      details: `${createdCert.certificateType} · تاريخ الإصدار: ${createdCert.issueDate}`,
+    });
+    res.status(201).json({ certificate: createdCert });
   } catch (e) {
     res.status(500).json({ error: e.message || 'تعذر إصدار الشهادة' });
   }
@@ -3940,7 +4515,17 @@ app.patch('/api/certificates/:id', requireAuth, async (req, res) => {
         ...(ALLOWED_CERT_TEMPLATES.includes(b.templateStyle) ? { templateStyle: b.templateStyle } : {}),
       };
       writeLocal(db);
-      return res.json({ certificate: db.certificates[idx] });
+      const updated = db.certificates[idx];
+      await recordAuditLog(req.user, {
+        category: 'certificates',
+        action: 'certificate.update',
+        actionLabel: 'تعديل بيانات شهادة',
+        targetType: 'certificate',
+        targetId: updated.id,
+        targetName: updated.recipientName,
+        details: `${updated.certificateType} · ${updated.issueDate}`,
+      });
+      return res.json({ certificate: updated });
     }
     const p = getPool();
     const curRes = await p.query('SELECT * FROM certificates WHERE id=$1', [id]);
@@ -3968,7 +4553,17 @@ app.patch('/api/certificates/:id', requireAuth, async (req, res) => {
         next.principalName, next.issueDate, next.templateStyle, id,
       ]
     );
-    res.json({ certificate: mapCertificate(r.rows[0]) });
+    const updatedCert = mapCertificate(r.rows[0]);
+    await recordAuditLog(req.user, {
+      category: 'certificates',
+      action: 'certificate.update',
+      actionLabel: 'تعديل بيانات شهادة',
+      targetType: 'certificate',
+      targetId: updatedCert.id,
+      targetName: updatedCert.recipientName,
+      details: `${updatedCert.certificateType} · ${updatedCert.issueDate}`,
+    });
+    res.json({ certificate: updatedCert });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث الشهادة' });
   }
@@ -3983,14 +4578,32 @@ app.delete('/api/certificates/:id', requireAuth, async (req, res) => {
     const id = Number(req.params.id);
     if (!isNeon) {
       const db = readLocal();
-      const before = (db.certificates || []).length;
+      const existing = (db.certificates || []).find((c) => c.id === id);
+      if (!existing) return res.status(404).json({ error: 'الشهادة غير موجودة' });
       db.certificates = (db.certificates || []).filter((c) => c.id !== id);
-      if (db.certificates.length === before) return res.status(404).json({ error: 'الشهادة غير موجودة' });
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'certificates',
+        action: 'certificate.delete',
+        actionLabel: 'حذف شهادة شكر وتكريم',
+        targetType: 'certificate',
+        targetId: id,
+        targetName: existing.recipientName,
+        details: `${existing.certificateType} · تاريخها: ${existing.issueDate}`,
+      });
       return res.json({ ok: true });
     }
-    const r = await getPool().query('DELETE FROM certificates WHERE id=$1 RETURNING id', [id]);
+    const r = await getPool().query('DELETE FROM certificates WHERE id=$1 RETURNING recipient_name, certificate_type, issue_date', [id]);
     if (r.rowCount === 0) return res.status(404).json({ error: 'الشهادة غير موجودة' });
+    await recordAuditLog(req.user, {
+      category: 'certificates',
+      action: 'certificate.delete',
+      actionLabel: 'حذف شهادة شكر وتكريم',
+      targetType: 'certificate',
+      targetId: id,
+      targetName: r.rows[0].recipient_name || `شهادة #${id}`,
+      details: `${r.rows[0].certificate_type || ''} · تاريخها: ${r.rows[0].issue_date || ''}`,
+    });
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف الشهادة' });
@@ -4058,10 +4671,28 @@ app.post('/api/users/:id/badges', requireAuth, async (req, res) => {
       if (idx === -1) return res.status(404).json({ error: 'الطالب غير موجود' });
       db.users[idx].badges = nextBadges;
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'badges',
+        action: 'badge.award',
+        actionLabel: 'منح وسام أو شارة تميز',
+        targetType: 'user',
+        targetId: target.id,
+        targetName: target.fullName,
+        details: `الشارة: ${badge.label}`,
+      });
       return res.status(201).json({ user: sanitizeUser(db.users[idx], req.user), badge });
     }
 
     const r = await getPool().query('UPDATE users SET badges_json=$1 WHERE id=$2 RETURNING *', [JSON.stringify(nextBadges), id]);
+    await recordAuditLog(req.user, {
+      category: 'badges',
+      action: 'badge.award',
+      actionLabel: 'منح وسام أو شارة تميز',
+      targetType: 'user',
+      targetId: target.id,
+      targetName: target.fullName,
+      details: `الشارة: ${badge.label}`,
+    });
     res.status(201).json({ user: sanitizeUser(mapUser(r.rows[0]), req.user), badge });
   } catch {
     res.status(500).json({ error: 'تعذر منح الشارة' });
@@ -4078,7 +4709,9 @@ app.delete('/api/users/:id/badges/:badgeId', requireAuth, async (req, res) => {
     const badgeId = String(req.params.badgeId || '').trim();
     const target = await findUserById(id);
     if (!target) return res.status(404).json({ error: 'الطالب غير موجود' });
-    const nextBadges = parseBadgesJson(target.badges).filter((b) => b.id !== badgeId);
+    const currentBadges = parseBadgesJson(target.badges);
+    const removedBadge = currentBadges.find((b) => b.id === badgeId);
+    const nextBadges = currentBadges.filter((b) => b.id !== badgeId);
 
     if (!isNeon) {
       const db = readLocal();
@@ -4086,10 +4719,28 @@ app.delete('/api/users/:id/badges/:badgeId', requireAuth, async (req, res) => {
       if (idx === -1) return res.status(404).json({ error: 'الطالب غير موجود' });
       db.users[idx].badges = nextBadges;
       writeLocal(db);
+      await recordAuditLog(req.user, {
+        category: 'badges',
+        action: 'badge.revoke',
+        actionLabel: 'سحب شارة تميز',
+        targetType: 'user',
+        targetId: target.id,
+        targetName: target.fullName,
+        details: removedBadge ? `الشارة المسحوبة: ${removedBadge.label}` : `معرف الشارة: ${badgeId}`,
+      });
       return res.json({ user: sanitizeUser(db.users[idx], req.user) });
     }
 
     const r = await getPool().query('UPDATE users SET badges_json=$1 WHERE id=$2 RETURNING *', [JSON.stringify(nextBadges), id]);
+    await recordAuditLog(req.user, {
+      category: 'badges',
+      action: 'badge.revoke',
+      actionLabel: 'سحب شارة تميز',
+      targetType: 'user',
+      targetId: target.id,
+      targetName: target.fullName,
+      details: removedBadge ? `الشارة المسحوبة: ${removedBadge.label}` : `معرف الشارة: ${badgeId}`,
+    });
     res.json({ user: sanitizeUser(mapUser(r.rows[0]), req.user) });
   } catch {
     res.status(500).json({ error: 'تعذر إزالة الشارة' });
@@ -4620,6 +5271,17 @@ app.delete('/api/chat/messages/:id', requireAuth, async (req, res) => {
     } else {
       await getPool().query('DELETE FROM chat_messages WHERE id = $1', [id]);
     }
+    if (existing.senderId !== req.user.id) {
+      await recordAuditLog(req.user, {
+        category: 'chat',
+        action: 'chat.delete',
+        actionLabel: 'حذف رسالة في الدردشة العامة',
+        targetType: 'user',
+        targetId: existing.senderId,
+        targetName: existing.senderName,
+        details: existing.text ? `نص الرسالة: ${existing.text.slice(0, 80)}` : 'رسالة تحتوي على صورة',
+      });
+    }
     broadcastChatEvent({ type: 'chat:message:deleted', id });
     res.json({ ok: true });
   } catch {
@@ -4640,6 +5302,15 @@ app.post('/api/chat/clear', requireAuth, async (req, res) => {
     } else {
       await getPool().query('DELETE FROM chat_messages');
     }
+    await recordAuditLog(req.user, {
+      category: 'chat',
+      action: 'chat.clear',
+      actionLabel: 'مسح الدردشة العامة بالكامل',
+      targetType: 'chat',
+      targetId: null,
+      targetName: 'الدردشة العامة',
+      details: 'تم تنظيف جميع رسائل الدردشة العامة',
+    });
     broadcastChatEvent({ type: 'chat:cleared', clearedByName: req.user.fullName });
     res.json({ ok: true });
   } catch {
@@ -4654,6 +5325,15 @@ app.patch('/api/chat/mute', requireAuth, async (req, res) => {
     }
     const mutedAll = Boolean(req.body?.mutedAll);
     const settings = await setChatMute(mutedAll, req.user.fullName);
+    await recordAuditLog(req.user, {
+      category: 'chat',
+      action: 'chat.mute',
+      actionLabel: mutedAll ? 'كتم الدردشة العامة' : 'إلغاء كتم الدردشة العامة',
+      targetType: 'chat',
+      targetId: null,
+      targetName: 'الدردشة العامة',
+      details: mutedAll ? 'تم تفعيل وضع الكتم للطلاب' : 'تمت إعادة فتح الدردشة للجميع',
+    });
     broadcastChatEvent({ type: 'chat:mute:updated', settings });
     res.json({ settings });
   } catch {
@@ -4789,6 +5469,15 @@ app.post('/api/groups', requireAuth, async (req, res) => {
       };
       db.studentGroups.push(group);
       writeLocal(db);
+      await recordAuditLog(actor, {
+        category: 'groups',
+        action: 'group.create',
+        actionLabel: 'إنشاء مجموعة طلابية',
+        targetType: 'group',
+        targetId: group.id,
+        targetName: name,
+        details: `عدد الأعضاء: ${norm.memberIds.length}`,
+      });
       return res.status(201).json({ group, groups: db.studentGroups });
     }
 
@@ -4815,6 +5504,15 @@ app.post('/api/groups', requireAuth, async (req, res) => {
     );
     const group = mapPgStudentGroup(inserted.rows[0]);
     const groups = await listStudentGroupsDb();
+    await recordAuditLog(actor, {
+      category: 'groups',
+      action: 'group.create',
+      actionLabel: 'إنشاء مجموعة طلابية',
+      targetType: 'group',
+      targetId: group.id,
+      targetName: name,
+      details: `عدد الأعضاء: ${norm.memberIds.length}`,
+    });
     res.status(201).json({ group, groups });
   } catch (err) {
     console.error('Create group error:', err);
@@ -4897,6 +5595,15 @@ app.post('/api/groups/auto-divide', requireAuth, async (req, res) => {
         });
       }
       writeLocal(db);
+      await recordAuditLog(actor, {
+        category: 'groups',
+        action: 'group.auto_divide',
+        actionLabel: 'تقسيم تلقائي للمجموعات',
+        targetType: 'group',
+        targetId: null,
+        targetName: `${cleanBatch.length} مجموعات`,
+        details: replaceExisting ? 'استبدال المجموعات السابقة' : 'إضافة مجموعات جديدة',
+      });
       return res.status(201).json({ groups: db.studentGroups });
     }
 
@@ -4926,6 +5633,15 @@ app.post('/api/groups/auto-divide', requireAuth, async (req, res) => {
       );
     }
     const groups = await listStudentGroupsDb();
+    await recordAuditLog(actor, {
+      category: 'groups',
+      action: 'group.auto_divide',
+      actionLabel: 'تقسيم تلقائي للمجموعات',
+      targetType: 'group',
+      targetId: null,
+      targetName: `${cleanBatch.length} مجموعات`,
+      details: replaceExisting ? 'استبدال المجموعات السابقة' : 'إضافة مجموعات جديدة',
+    });
     res.status(201).json({ groups });
   } catch (err) {
     console.error('Auto-divide groups error:', err);
@@ -5177,18 +5893,38 @@ app.delete('/api/groups/:id', requireAuth, async (req, res) => {
     await ensureReady();
     if (!isNeon) {
       const db = readLocal();
+      const target = db.studentGroups.find((g) => g.id === id);
       const prev = db.studentGroups.length;
       db.studentGroups = db.studentGroups.filter((g) => g.id !== id);
       if (db.studentGroups.length === prev) return res.status(404).json({ error: 'المجموعة غير موجودة' });
       db.groupMissions = (db.groupMissions || []).filter((m) => m.groupId !== id);
       db.groupChatMessages = (db.groupChatMessages || []).filter((c) => c.groupId !== id);
       writeLocal(db);
+      await recordAuditLog(actor, {
+        category: 'groups',
+        action: 'group.delete',
+        actionLabel: 'حذف مجموعة طلابية',
+        targetType: 'group',
+        targetId: id,
+        targetName: target ? target.name : `مجموعة #${id}`,
+        details: target ? `عدد الأعضاء قبل الحذف: ${target.memberIds.length}` : 'تم حذف المجموعة',
+      });
       return res.json({ ok: true, groups: db.studentGroups });
     }
 
+    const existing = await getPool().query('SELECT name, member_ids FROM student_groups WHERE id = $1 LIMIT 1', [id]);
     const r = await getPool().query('DELETE FROM student_groups WHERE id = $1', [id]);
     if ((r.rowCount ?? 0) === 0) return res.status(404).json({ error: 'المجموعة غير موجودة' });
     const groups = await listStudentGroupsDb();
+    await recordAuditLog(actor, {
+      category: 'groups',
+      action: 'group.delete',
+      actionLabel: 'حذف مجموعة طلابية',
+      targetType: 'group',
+      targetId: id,
+      targetName: existing.rows[0] ? existing.rows[0].name : `مجموعة #${id}`,
+      details: 'تم حذف المجموعة',
+    });
     res.json({ ok: true, groups });
   } catch (err) {
     console.error('Delete group error:', err);
@@ -5545,6 +6281,342 @@ app.delete('/api/groups/:id/chat/:msgId', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Delete group chat error:', err);
     res.status(500).json({ error: 'تعذر حذف الرسالة' });
+  }
+});
+
+// ==================== STUDENT WARNINGS (تحذيرات الإدارة للطلاب) ====================
+
+const mapStudentWarning = (row) => {
+  const sev = String(row.severity || 'warning');
+  const st = String(row.status || 'active');
+  return {
+    id: Number(row.id),
+    studentId: Number(row.student_id),
+    studentName: String(row.student_name || ''),
+    studentCode: String(row.student_code || ''),
+    unit: String(row.unit || 'general'),
+    severity: sev === 'notice' || sev === 'final' ? sev : 'warning',
+    reason: String(row.reason || ''),
+    requiredAction: String(row.required_action || ''),
+    hasModificationPeriod: Boolean(row.has_modification_period),
+    modificationDeadline: row.modification_deadline ? String(row.modification_deadline) : null,
+    status: st === 'resolved' ? 'resolved' : 'active',
+    studentAcknowledged: Boolean(row.student_acknowledged),
+    acknowledgedAt: row.acknowledged_at ? String(row.acknowledged_at) : null,
+    studentResponse: String(row.student_response || ''),
+    issuedById: Number(row.issued_by_id || 0),
+    issuedByName: String(row.issued_by_name || ''),
+    issuedByRole: String(row.issued_by_role || 'president'),
+    resolvedByName: row.resolved_by_name ? String(row.resolved_by_name) : null,
+    resolvedAt: row.resolved_at ? String(row.resolved_at) : null,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+  };
+};
+
+app.get('/api/warnings', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const user = req.user;
+    const canViewAll = canManageWarnings(user) || hasPerm(user, 'manage_reports');
+    if (!isNeon) {
+      const list = readLocal().studentWarnings || [];
+      const warnings = canViewAll ? list : list.filter((w) => w.studentId === user.id);
+      return res.json({ warnings: [...warnings].sort((a, b) => b.id - a.id) });
+    }
+    const r = canViewAll
+      ? await getPool().query('SELECT * FROM student_warnings ORDER BY id DESC')
+      : await getPool().query('SELECT * FROM student_warnings WHERE student_id = $1 ORDER BY id DESC', [user.id]);
+    res.json({ warnings: r.rows.map(mapStudentWarning) });
+  } catch (err) {
+    console.error('List warnings error:', err);
+    res.status(500).json({ error: 'تعذر جلب التحذيرات الإدارية' });
+  }
+});
+
+app.post('/api/warnings', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const actor = req.user;
+    if (!canManageWarnings(actor)) {
+      return res.status(403).json({ error: 'إصدار التحذيرات للطلاب يتطلب صلاحية الانضباط أو التوجيهات' });
+    }
+    const body = req.body || {};
+    const studentId = Number(body.studentId);
+    const reason = String(body.reason || '').trim().slice(0, 600);
+    const requiredAction = String(body.requiredAction || '').trim().slice(0, 500);
+    const severity = body.severity === 'notice' || body.severity === 'final' ? body.severity : 'warning';
+    const hasModPeriod = Boolean(body.hasModificationPeriod);
+    const rawDeadline = String(body.modificationDeadline || '').trim();
+
+    if (!Number.isInteger(studentId) || studentId <= 0) {
+      return res.status(400).json({ error: 'يرجى اختيار الطالب المراد توجيه التحذير إليه' });
+    }
+    if (!reason) {
+      return res.status(400).json({ error: 'يرجى كتابة سبب التحذير بوضوح' });
+    }
+    let finalDeadline = null;
+    if (hasModPeriod) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDeadline)) {
+        return res.status(400).json({ error: 'يرجى تحديد تاريخ انتهاء مدة التعديل بصيغة صحيحة' });
+      }
+      finalDeadline = rawDeadline;
+    }
+
+    const target = await findUserById(studentId);
+    if (!target) return res.status(404).json({ error: 'الطالب المحدد غير موجود' });
+    if (isSupremePresident(target)) {
+      return res.status(403).json({ error: 'لا يمكن توجيه تحذير لحساب القيادة العليا' });
+    }
+
+    let warning;
+    if (!isNeon) {
+      const db = readLocal();
+      db.counters.studentWarnings = (db.counters.studentWarnings || 0) + 1;
+      db.studentWarnings = Array.isArray(db.studentWarnings) ? db.studentWarnings : [];
+      warning = {
+        id: db.counters.studentWarnings,
+        studentId: target.id,
+        studentName: target.fullName,
+        studentCode: target.memberCode,
+        unit: target.unit,
+        severity,
+        reason,
+        requiredAction,
+        hasModificationPeriod: hasModPeriod,
+        modificationDeadline: finalDeadline,
+        status: 'active',
+        studentAcknowledged: false,
+        acknowledgedAt: null,
+        studentResponse: '',
+        issuedById: actor.id,
+        issuedByName: actor.fullName,
+        issuedByRole: actor.role,
+        resolvedByName: null,
+        resolvedAt: null,
+        createdAt: new Date().toISOString(),
+      };
+      db.studentWarnings.unshift(warning);
+      writeLocal(db);
+    } else {
+      const r = await getPool().query(
+        `INSERT INTO student_warnings (
+           student_id, student_name, student_code, unit, severity, reason, required_action,
+           has_modification_period, modification_deadline, status, student_acknowledged,
+           acknowledged_at, student_response, issued_by_id, issued_by_name, issued_by_role,
+           resolved_by_name, resolved_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'active',FALSE,NULL,'',$10,$11,$12,NULL,NULL)
+         RETURNING *`,
+        [
+          target.id,
+          target.fullName,
+          target.memberCode,
+          target.unit,
+          severity,
+          reason,
+          requiredAction,
+          hasModPeriod,
+          finalDeadline,
+          actor.id,
+          actor.fullName,
+          actor.role,
+        ]
+      );
+      warning = mapStudentWarning(r.rows[0]);
+    }
+
+    await recordAuditLog(actor, {
+      category: 'points',
+      action: 'warning.create',
+      actionLabel: 'إصدار تحذير إداري لطالب',
+      targetType: 'user',
+      targetId: target.id,
+      targetName: target.fullName,
+      details: `الدرجة: ${severity} · السبب: ${reason}${finalDeadline ? ` · مهلة التعديل حتى: ${finalDeadline}` : ' · بدون مهلة تعديل'}`,
+    });
+
+    res.status(201).json({ warning });
+  } catch (err) {
+    console.error('Create warning error:', err);
+    res.status(500).json({ error: 'تعذر إصدار التحذير للطالب' });
+  }
+});
+
+app.patch('/api/warnings/:id', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const actor = req.user;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'معرف التحذير غير صالح' });
+    }
+    const body = req.body || {};
+
+    let existing = null;
+    if (!isNeon) {
+      existing = (readLocal().studentWarnings || []).find((w) => w.id === id) || null;
+    } else {
+      const r = await getPool().query('SELECT * FROM student_warnings WHERE id = $1 LIMIT 1', [id]);
+      existing = r.rows[0] ? mapStudentWarning(r.rows[0]) : null;
+    }
+    if (!existing) return res.status(404).json({ error: 'التحذير غير موجود' });
+
+    if (body.acknowledge === true) {
+      if (existing.studentId !== actor.id && !canManageWarnings(actor)) {
+        return res.status(403).json({ error: 'لا يمكنك تأكيد الاطلاع على تحذير يخص طالباً آخر' });
+      }
+      const now = new Date().toISOString();
+      const cleanResp = String(body.studentResponse || '').trim().slice(0, 500);
+      if (!isNeon) {
+        const db = readLocal();
+        const idx = (db.studentWarnings || []).findIndex((w) => w.id === id);
+        if (idx === -1) return res.status(404).json({ error: 'التحذير غير موجود' });
+        db.studentWarnings[idx] = {
+          ...db.studentWarnings[idx],
+          studentAcknowledged: true,
+          acknowledgedAt: db.studentWarnings[idx].acknowledgedAt || now,
+          studentResponse: cleanResp || db.studentWarnings[idx].studentResponse,
+        };
+        writeLocal(db);
+        return res.json({ warning: db.studentWarnings[idx] });
+      }
+      const r = await getPool().query(
+        `UPDATE student_warnings
+         SET student_acknowledged = TRUE,
+             acknowledged_at = COALESCE(acknowledged_at, $1),
+             student_response = CASE WHEN $2 <> '' THEN $2 ELSE student_response END
+         WHERE id = $3
+         RETURNING *`,
+        [now, cleanResp, id]
+      );
+      return res.json({ warning: mapStudentWarning(r.rows[0]) });
+    }
+
+    if (!canManageWarnings(actor)) {
+      return res.status(403).json({ error: 'تعديل أو إغلاق التحذيرات مخصص للإدارة فقط' });
+    }
+
+    const next = { ...existing };
+    if (body.severity === 'notice' || body.severity === 'warning' || body.severity === 'final') {
+      next.severity = body.severity;
+    }
+    if (body.reason !== undefined && String(body.reason).trim()) {
+      next.reason = String(body.reason).trim().slice(0, 600);
+    }
+    if (body.requiredAction !== undefined) {
+      next.requiredAction = String(body.requiredAction).trim().slice(0, 500);
+    }
+    if (body.hasModificationPeriod !== undefined) {
+      next.hasModificationPeriod = Boolean(body.hasModificationPeriod);
+      if (!next.hasModificationPeriod) {
+        next.modificationDeadline = null;
+      } else if (body.modificationDeadline && /^\d{4}-\d{2}-\d{2}$/.test(String(body.modificationDeadline).trim())) {
+        next.modificationDeadline = String(body.modificationDeadline).trim();
+      }
+    } else if (body.modificationDeadline !== undefined) {
+      if (body.modificationDeadline && /^\d{4}-\d{2}-\d{2}$/.test(String(body.modificationDeadline).trim())) {
+        next.hasModificationPeriod = true;
+        next.modificationDeadline = String(body.modificationDeadline).trim();
+      } else if (body.modificationDeadline === null) {
+        next.hasModificationPeriod = false;
+        next.modificationDeadline = null;
+      }
+    }
+    if (body.status === 'resolved' || body.status === 'active') {
+      next.status = body.status;
+      if (body.status === 'resolved') {
+        next.resolvedByName = actor.fullName;
+        next.resolvedAt = new Date().toISOString();
+      } else {
+        next.resolvedByName = null;
+        next.resolvedAt = null;
+      }
+    }
+
+    if (!isNeon) {
+      const db = readLocal();
+      const idx = (db.studentWarnings || []).findIndex((w) => w.id === id);
+      if (idx === -1) return res.status(404).json({ error: 'التحذير غير موجود' });
+      db.studentWarnings[idx] = next;
+      writeLocal(db);
+    } else {
+      const r = await getPool().query(
+        `UPDATE student_warnings
+         SET severity = $1,
+             reason = $2,
+             required_action = $3,
+             has_modification_period = $4,
+             modification_deadline = $5,
+             status = $6,
+             resolved_by_name = $7,
+             resolved_at = $8
+         WHERE id = $9
+         RETURNING *`,
+        [
+          next.severity,
+          next.reason,
+          next.requiredAction,
+          next.hasModificationPeriod,
+          next.modificationDeadline,
+          next.status,
+          next.resolvedByName,
+          next.resolvedAt,
+          id,
+        ]
+      );
+      Object.assign(next, mapStudentWarning(r.rows[0]));
+    }
+
+    await recordAuditLog(actor, {
+      category: 'points',
+      action: next.status === 'resolved' ? 'warning.resolve' : 'warning.update',
+      actionLabel: next.status === 'resolved' ? 'إغلاق تحذير إداري بعد التعديل' : 'تحديث تحذير إداري',
+      targetType: 'user',
+      targetId: next.studentId,
+      targetName: next.studentName,
+      details: `السبب: ${next.reason} · الحالة: ${next.status}`,
+    });
+
+    res.json({ warning: next });
+  } catch (err) {
+    console.error('Update warning error:', err);
+    res.status(500).json({ error: 'تعذر تحديث التحذير الإداري' });
+  }
+});
+
+app.delete('/api/warnings/:id', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const actor = req.user;
+    if (!canManageWarnings(actor)) {
+      return res.status(403).json({ error: 'حذف التحذيرات مخصص للإدارة فقط' });
+    }
+    const id = Number(req.params.id);
+    let existing = null;
+    if (!isNeon) {
+      const db = readLocal();
+      existing = (db.studentWarnings || []).find((w) => w.id === id) || null;
+      if (!existing) return res.status(404).json({ error: 'التحذير غير موجود' });
+      db.studentWarnings = (db.studentWarnings || []).filter((w) => w.id !== id);
+      writeLocal(db);
+    } else {
+      const r = await getPool().query('SELECT * FROM student_warnings WHERE id = $1 LIMIT 1', [id]);
+      existing = r.rows[0] ? mapStudentWarning(r.rows[0]) : null;
+      if (!existing) return res.status(404).json({ error: 'التحذير غير موجود' });
+      await getPool().query('DELETE FROM student_warnings WHERE id = $1', [id]);
+    }
+    await recordAuditLog(actor, {
+      category: 'points',
+      action: 'warning.delete',
+      actionLabel: 'حذف تحذير إداري',
+      targetType: 'user',
+      targetId: existing.studentId,
+      targetName: existing.studentName,
+      details: `السبب المحذوف: ${existing.reason}`,
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete warning error:', err);
+    res.status(500).json({ error: 'تعذر حذف التحذير' });
   }
 });
 
