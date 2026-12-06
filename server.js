@@ -56,6 +56,105 @@ const canViewAuditLogs = (user) => Boolean(user && (user.role === 'president' ||
 const canManageWarnings = (user) =>
   Boolean(user && (hasPerm(user, 'manage_discipline') || hasPerm(user, 'issue_directives')));
 const canModerateChat = (user) => hasPerm(user, 'moderate_chat');
+const canManageSystemSettings = (user) => {
+  if (!user) return false;
+  if (isSupremePresident(user) || isMgmt(user.role)) return true;
+  const perms = Array.isArray(user.permissions)
+    ? user.permissions
+    : DEFAULT_ROLE_PERMISSIONS[user.role] || [];
+  return (
+    ALL_PERMISSIONS.every((p) => perms.includes(p)) ||
+    perms.includes('manage_broadcasts') ||
+    perms.includes('manage_reports') ||
+    perms.includes('manage_directory') ||
+    perms.includes('manage_certificates')
+  );
+};
+const DEFAULT_SYSTEM_SETTINGS = {
+  schoolName: 'مدرسة الحديبية المتوسطة',
+  defaultDepartmentName: 'النشاط الطلابي',
+  defaultPrincipalName: '',
+  defaultBroadcastTime: '07:15',
+  broadcastDepartments: ['النشاط الطلابي', 'التوجيه الصحي', 'التوجيه الطلابي', 'الأمن والسلامة'],
+  reportDepartments: ['النشاط الطلابي', 'التوجيه الصحي', 'التوجيه الطلابي', 'شؤون الطلاب'],
+  reportExecutors: [
+    'الأستاذ \\ إبراهيم الغامدي',
+    'الأستاذ \\ إبراهيم الغامدي والتوجيه الصحي',
+    'الأستاذ \\ إبراهيم الغامدي والنشاط الطلابي',
+    'الأستاذ \\ إبراهيم الغامدي والنظام',
+    'التوجيه الطلابي (المعلمون / يحي اليحياوي , زيد الزبيدي , ماجد الاحمدي )',
+    'وكيل شؤون الطلاب \\ معروف الزهراني',
+  ],
+  certificateTypes: [
+    'شهادة شكر وتقدير',
+    'شهادة تفوق وتميز',
+    'شهادة مشاركة وإبداع',
+    'شهادة مبادرة وانضباط',
+  ],
+  initiativeCategories: [
+    'تطوعية',
+    'بيئية',
+    'ثقافية وعلمية',
+    'اجتماعية ووطنية',
+    'صحية ورياضية',
+    'إذاعية وتوعوية',
+  ],
+  activityCategories: [
+    'ثقافي وأدبي',
+    'علمي وابتكار',
+    'رياضي',
+    'تطوعي واجتماعي',
+    'إذاعي وإعلامي',
+  ],
+  broadcastAchievementPoints: 5,
+  organizationAchievementPoints: 3,
+  customAchievementPoints: 5,
+  initiativeDefaultPoints: 5,
+  broadcastAbsencePenalty: 3,
+  updatedAt: new Date(0).toISOString(),
+  updatedByName: '',
+};
+const sanitizeSettingsList = (input, fallback) => {
+  if (!Array.isArray(input)) return [...fallback];
+  const seen = new Set();
+  const clean = [];
+  for (const item of input) {
+    const val = String(item || '').trim().slice(0, 140);
+    if (val && !seen.has(val)) {
+      seen.add(val);
+      clean.push(val);
+    }
+  }
+  return clean.length > 0 ? clean.slice(0, 50) : [...fallback];
+};
+const sanitizePointsValue = (val, fallback) => {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(num)));
+};
+const normalizeSystemSettings = (raw) => {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const rawTime = String(src.defaultBroadcastTime || '').trim();
+  return {
+    schoolName: String(src.schoolName || '').trim().slice(0, 120) || DEFAULT_SYSTEM_SETTINGS.schoolName,
+    defaultDepartmentName: String(src.defaultDepartmentName || '').trim().slice(0, 120) || DEFAULT_SYSTEM_SETTINGS.defaultDepartmentName,
+    defaultPrincipalName: String(src.defaultPrincipalName || '').trim().slice(0, 120),
+    defaultBroadcastTime: /^\d{2}:\d{2}$/.test(rawTime) ? rawTime : DEFAULT_SYSTEM_SETTINGS.defaultBroadcastTime,
+    broadcastDepartments: sanitizeSettingsList(src.broadcastDepartments, DEFAULT_SYSTEM_SETTINGS.broadcastDepartments),
+    reportDepartments: sanitizeSettingsList(src.reportDepartments, DEFAULT_SYSTEM_SETTINGS.reportDepartments),
+    reportExecutors: sanitizeSettingsList(src.reportExecutors, DEFAULT_SYSTEM_SETTINGS.reportExecutors),
+    certificateTypes: sanitizeSettingsList(src.certificateTypes, DEFAULT_SYSTEM_SETTINGS.certificateTypes),
+    initiativeCategories: sanitizeSettingsList(src.initiativeCategories, DEFAULT_SYSTEM_SETTINGS.initiativeCategories),
+    activityCategories: sanitizeSettingsList(src.activityCategories, DEFAULT_SYSTEM_SETTINGS.activityCategories),
+    broadcastAchievementPoints: sanitizePointsValue(src.broadcastAchievementPoints, DEFAULT_SYSTEM_SETTINGS.broadcastAchievementPoints),
+    organizationAchievementPoints: sanitizePointsValue(src.organizationAchievementPoints, DEFAULT_SYSTEM_SETTINGS.organizationAchievementPoints),
+    customAchievementPoints: sanitizePointsValue(src.customAchievementPoints, DEFAULT_SYSTEM_SETTINGS.customAchievementPoints),
+    initiativeDefaultPoints: sanitizePointsValue(src.initiativeDefaultPoints, DEFAULT_SYSTEM_SETTINGS.initiativeDefaultPoints),
+    broadcastAbsencePenalty: sanitizePointsValue(src.broadcastAbsencePenalty, DEFAULT_SYSTEM_SETTINGS.broadcastAbsencePenalty),
+    updatedAt: String(src.updatedAt || '') || new Date().toISOString(),
+    updatedByName: String(src.updatedByName || '').trim(),
+  };
+};
 const ALLOWED_GROUP_COLORS = ['teal', 'amber', 'navy', 'emerald', 'rose', 'indigo'];
 const canManageGroups = (user) => hasPerm(user, 'manage_groups');
 const canAccessGroup = (user, group) => {
@@ -701,6 +800,7 @@ function createInitialData() {
     groupChatMessages: [],
     auditLogs: [],
     studentWarnings: [],
+    systemSettings: { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: now },
     permissionsV2Upgraded: true,
   };
 }
@@ -793,6 +893,7 @@ function readLocal() {
   parsed.groupChatMessages = Array.isArray(parsed.groupChatMessages) ? parsed.groupChatMessages : [];
   parsed.auditLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [];
   parsed.studentWarnings = Array.isArray(parsed.studentWarnings) ? parsed.studentWarnings : [];
+  parsed.systemSettings = normalizeSystemSettings(parsed.systemSettings);
   if (!parsed.permissionsV2Upgraded) {
     const legacySix = [
       'manage_directory',
@@ -1163,6 +1264,12 @@ async function ensureReady() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         CREATE INDEX IF NOT EXISTS idx_student_warnings_student_id ON student_warnings (student_id);
+        CREATE TABLE IF NOT EXISTS system_settings (
+          id INTEGER PRIMARY KEY DEFAULT 1,
+          data JSONB NOT NULL DEFAULT '{}'::jsonb,
+          updated_by_name TEXT NOT NULL DEFAULT '',
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
       `);
       const countRes = await p.query('SELECT COUNT(*)::int AS cnt FROM users');
       if (countRes.rows[0].cnt === 0) {
@@ -3016,6 +3123,158 @@ app.get('/api/audit-logs', requireAuth, async (req, res) => {
   }
 });
 
+async function getSystemSettingsSafe() {
+  await ensureReady();
+  if (!isNeon) {
+    return normalizeSystemSettings(readLocal().systemSettings);
+  }
+  const r = await getPool().query('SELECT data, updated_by_name, updated_at FROM system_settings WHERE id = 1 LIMIT 1');
+  if (!r.rows[0]) return { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: new Date().toISOString() };
+  const row = r.rows[0];
+  return normalizeSystemSettings({
+    ...(row.data || {}),
+    updatedByName: row.updated_by_name || row.data?.updatedByName || '',
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : row.data?.updatedAt,
+  });
+}
+
+app.get('/api/settings', requireAuth, async (_req, res) => {
+  try {
+    const settings = await getSystemSettingsSafe();
+    res.json({ settings });
+  } catch (err) {
+    console.error('Get settings error:', err);
+    res.status(500).json({ error: 'تعذر جلب إعدادات المنظومة' });
+  }
+});
+
+app.put('/api/settings', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user;
+    if (!canManageSystemSettings(actor)) {
+      return res.status(403).json({ error: 'تعديل إعدادات المنظومة مخصص للإدارة وأصحاب الصلاحيات المعنية' });
+    }
+    const body = req.body || {};
+    const hasFullSettingsAccess =
+      isSupremePresident(actor) || isMgmt(actor.role) || ALL_PERMISSIONS.every((p) => hasPerm(actor, p));
+    const current = await getSystemSettingsSafe();
+    const patch = {};
+    const changedSections = [];
+
+    if (hasFullSettingsAccess || hasPerm(actor, 'manage_broadcasts')) {
+      if (Array.isArray(body.broadcastDepartments)) {
+        patch.broadcastDepartments = body.broadcastDepartments;
+        changedSections.push('أقسام الإذاعة');
+      }
+      if (body.defaultBroadcastTime !== undefined) {
+        patch.defaultBroadcastTime = body.defaultBroadcastTime;
+        changedSections.push('وقت الإذاعة الافتراضي');
+      }
+    }
+    if (hasFullSettingsAccess || hasPerm(actor, 'manage_reports')) {
+      if (Array.isArray(body.reportDepartments)) {
+        patch.reportDepartments = body.reportDepartments;
+        changedSections.push('أقسام التقارير');
+      }
+      if (Array.isArray(body.reportExecutors)) {
+        patch.reportExecutors = body.reportExecutors;
+        changedSections.push('منفذو التقارير');
+      }
+    }
+    if (hasFullSettingsAccess || hasPerm(actor, 'manage_certificates')) {
+      if (Array.isArray(body.certificateTypes)) {
+        patch.certificateTypes = body.certificateTypes;
+        changedSections.push('أنواع الشهادات');
+      }
+    }
+    if (hasFullSettingsAccess || hasPerm(actor, 'manage_directory')) {
+      if (body.schoolName !== undefined) {
+        patch.schoolName = body.schoolName;
+        changedSections.push('اسم المدرسة');
+      }
+      if (body.defaultDepartmentName !== undefined) {
+        patch.defaultDepartmentName = body.defaultDepartmentName;
+        changedSections.push('اسم القسم الافتراضي');
+      }
+      if (body.defaultPrincipalName !== undefined) {
+        patch.defaultPrincipalName = body.defaultPrincipalName;
+        changedSections.push('اسم مدير المدرسة');
+      }
+    }
+    if (hasFullSettingsAccess || hasPerm(actor, 'manage_activities') || hasPerm(actor, 'review_submissions')) {
+      if (Array.isArray(body.initiativeCategories)) {
+        patch.initiativeCategories = body.initiativeCategories;
+        changedSections.push('مجالات المبادرات');
+      }
+      if (Array.isArray(body.activityCategories)) {
+        patch.activityCategories = body.activityCategories;
+        changedSections.push('تصنيفات الأنشطة');
+      }
+    }
+    if (hasFullSettingsAccess) {
+      if (body.broadcastAchievementPoints !== undefined) {
+        patch.broadcastAchievementPoints = body.broadcastAchievementPoints;
+        changedSections.push('نقاط إنجاز الإذاعة');
+      }
+      if (body.organizationAchievementPoints !== undefined) {
+        patch.organizationAchievementPoints = body.organizationAchievementPoints;
+        changedSections.push('نقاط إنجاز التنظيم');
+      }
+      if (body.customAchievementPoints !== undefined) {
+        patch.customAchievementPoints = body.customAchievementPoints;
+        changedSections.push('نقاط الإنجاز المخصص');
+      }
+      if (body.initiativeDefaultPoints !== undefined) {
+        patch.initiativeDefaultPoints = body.initiativeDefaultPoints;
+        changedSections.push('نقاط المبادرة');
+      }
+      if (body.broadcastAbsencePenalty !== undefined) {
+        patch.broadcastAbsencePenalty = body.broadcastAbsencePenalty;
+        changedSections.push('خصم غياب الإذاعة');
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const merged = normalizeSystemSettings({
+      ...current,
+      ...patch,
+      updatedByName: actor.fullName,
+      updatedAt: nowIso,
+    });
+
+    if (!isNeon) {
+      const db = readLocal();
+      db.systemSettings = merged;
+      writeLocal(db);
+    } else {
+      await getPool().query(
+        `INSERT INTO system_settings (id, data, updated_by_name, updated_at)
+         VALUES (1, $1::jsonb, $2, NOW())
+         ON CONFLICT (id) DO UPDATE
+         SET data = EXCLUDED.data,
+             updated_by_name = EXCLUDED.updated_by_name,
+             updated_at = NOW()`,
+        [JSON.stringify(merged), actor.fullName]
+      );
+    }
+
+    await recordAuditLog(actor, {
+      category: 'settings',
+      action: 'settings.update',
+      actionLabel: 'تحديث إعدادات المنظومة',
+      targetType: 'settings',
+      targetId: 1,
+      targetName: 'إعدادات المنظومة',
+      details: changedSections.length > 0 ? Array.from(new Set(changedSections)).join(' · ') : 'حفظ الإعدادات العامة',
+    });
+
+    res.json({ settings: merged });
+  } catch (err) {
+    console.error('Update settings error:', err);
+    res.status(500).json({ error: 'تعذر حفظ إعدادات المنظومة' });
+  }
+});
+
 app.post('/api/broadcasts/generate', requireAuth, async (req, res) => {
   try {
     if (!hasPerm(req.user, 'manage_broadcasts')) {
@@ -3094,9 +3353,11 @@ app.post('/api/broadcasts', requireAuth, async (req, res) => {
     }
     await ensureReady();
     const { title, department, airDate, airTime, theme, presenters, segments } = req.body || {};
+    const sysSettings = await getSystemSettingsSafe();
     const resolvedAirDate = String(airDate || '').trim() || getTomorrowHijriDate();
-    if (!title || !airTime) return res.status(400).json({ error: 'يرجى إدخال عنوان الإذاعة ووقت البث' });
-    const safeDepartment = String(department || '').trim() || 'النشاط الطلابي';
+    const resolvedAirTime = String(airTime || '').trim() || sysSettings.defaultBroadcastTime || '07:15';
+    if (!title || !resolvedAirTime) return res.status(400).json({ error: 'يرجى إدخال عنوان الإذاعة ووقت البث' });
+    const safeDepartment = String(department || '').trim() || sysSettings.defaultDepartmentName || 'النشاط الطلابي';
     const autoApprove = req.user.role === 'president' || req.user.role === 'vice_president';
     const status = autoApprove ? 'approved' : 'pending_approval';
     const reviewNote = autoApprove ? 'معتمدة مباشرة' : 'بانتظار مراجعة واعتماد القيادة';
@@ -3114,7 +3375,7 @@ app.post('/api/broadcasts', requireAuth, async (req, res) => {
       const db = readLocal();
       db.counters.broadcasts += 1;
       const item = {
-        id: db.counters.broadcasts, title: title.trim(), department: safeDepartment, airDate: resolvedAirDate, airTime,
+        id: db.counters.broadcasts, title: title.trim(), department: safeDepartment, airDate: resolvedAirDate, airTime: resolvedAirTime,
         theme: theme || 'عام', presenters: String(presenters ?? '').trim(),
         supervisorName: isMgmt(req.user.role) ? req.user.fullName : 'الإدارة',
         status, officerChecked: false, reviewNote, segments: segs,
@@ -3127,7 +3388,7 @@ app.post('/api/broadcasts', requireAuth, async (req, res) => {
     const r = await getPool().query(
       `INSERT INTO broadcasts (title, department, air_date, air_time, theme, presenters, supervisor_name, status, review_note, segments)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) RETURNING *`,
-      [title.trim(), safeDepartment, resolvedAirDate, airTime, theme || 'عام', String(presenters ?? '').trim(), isMgmt(req.user.role) ? req.user.fullName : 'الإدارة', status, reviewNote, JSON.stringify(segs)]
+      [title.trim(), safeDepartment, resolvedAirDate, resolvedAirTime, theme || 'عام', String(presenters ?? '').trim(), isMgmt(req.user.role) ? req.user.fullName : 'الإدارة', status, reviewNote, JSON.stringify(segs)]
     );
     res.status(201).json({ broadcast: mapBroadcast(r.rows[0]) });
   } catch {
@@ -3416,6 +3677,8 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
 
     const todayDate = getRiyadhTodayDate();
     const nowIso = new Date().toISOString();
+    const sysSettings = await getSystemSettingsSafe();
+    const absencePenalty = sysSettings.broadcastAbsencePenalty;
 
     if (!isNeon) {
       const db = readLocal();
@@ -3426,7 +3689,7 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
       let disciplineLogId = prev.disciplineLogId || null;
 
       if (attendanceStatus === 'absent' && deductedPoints === 0) {
-        deductedPoints = BROADCAST_ABSENCE_PENALTY;
+        deductedPoints = absencePenalty;
         db.counters.discipline = (db.counters.discipline || 0) + 1;
         const logItem = {
           id: db.counters.discipline,
@@ -3435,7 +3698,7 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
           userCode: prev.studentCode,
           unit: prev.studentUnit,
           category: 'violation',
-          pointsDelta: -BROADCAST_ABSENCE_PENALTY,
+          pointsDelta: -absencePenalty,
           note: `عدم الحضور لتقديم فقرة (${prev.segmentLabel}) في إذاعة «${prev.broadcastTitle}»`,
           recordedById: actor.id,
           recordedByName: actor.fullName,
@@ -3445,7 +3708,7 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
         db.disciplineLogs.unshift(logItem);
         disciplineLogId = logItem.id;
         const u = db.users.find((x) => x.id === prev.studentId);
-        if (u) u.points = Math.max(0, Number(u.points || 0) - BROADCAST_ABSENCE_PENALTY);
+        if (u) u.points = Math.max(0, Number(u.points || 0) - absencePenalty);
       } else if (attendanceStatus !== 'absent' && deductedPoints > 0) {
         const refund = deductedPoints;
         if (disciplineLogId) {
@@ -3474,7 +3737,7 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
           targetType: 'user',
           targetId: prev.studentId,
           targetName: prev.studentName,
-          details: `فقرة ${prev.segmentLabel} — ${prev.broadcastTitle} (${attendanceStatus === 'absent' ? `-${BROADCAST_ABSENCE_PENALTY}` : `+${Number(prev.deductedPoints || 0)} استرجاع`})`,
+          details: `فقرة ${prev.segmentLabel} — ${prev.broadcastTitle} (${attendanceStatus === 'absent' ? `-${absencePenalty}` : `+${Number(prev.deductedPoints || 0)} استرجاع`})`,
         });
       }
       return res.json({ participation: db.broadcastParticipations[idx] });
@@ -3488,7 +3751,7 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
     let disciplineLogId = prev.disciplineLogId;
 
     if (attendanceStatus === 'absent' && deductedPoints === 0) {
-      deductedPoints = BROADCAST_ABSENCE_PENALTY;
+      deductedPoints = absencePenalty;
       const logRes = await p.query(
         `INSERT INTO discipline_logs (user_id, user_name, user_code, unit, category, points_delta, note, recorded_by_id, recorded_by_name, log_date)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
@@ -3498,7 +3761,7 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
           prev.studentCode,
           prev.studentUnit,
           'violation',
-          -BROADCAST_ABSENCE_PENALTY,
+          -absencePenalty,
           `عدم الحضور لتقديم فقرة (${prev.segmentLabel}) في إذاعة «${prev.broadcastTitle}»`,
           actor.id,
           actor.fullName,
@@ -3507,7 +3770,7 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
       );
       disciplineLogId = Number(logRes.rows[0].id);
       await p.query('UPDATE users SET points = GREATEST(0, points - $1) WHERE id=$2', [
-        BROADCAST_ABSENCE_PENALTY,
+        absencePenalty,
         prev.studentId,
       ]);
     } else if (attendanceStatus !== 'absent' && deductedPoints > 0) {
@@ -3545,7 +3808,7 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
         targetType: 'user',
         targetId: prev.studentId,
         targetName: prev.studentName,
-        details: `فقرة ${prev.segmentLabel} — ${prev.broadcastTitle} (${attendanceStatus === 'absent' ? `-${BROADCAST_ABSENCE_PENALTY}` : `+${prev.deductedPoints} استرجاع`})`,
+        details: `فقرة ${prev.segmentLabel} — ${prev.broadcastTitle} (${attendanceStatus === 'absent' ? `-${absencePenalty}` : `+${prev.deductedPoints} استرجاع`})`,
       });
     }
     res.json({ participation: updatedPart });
@@ -4234,9 +4497,10 @@ app.post('/api/reports', requireAuth, async (req, res) => {
 
     const safeSteps = safeStepsInput.length ? safeStepsInput : aiData.steps;
     const safeObjs = safeObjsInput.length ? safeObjsInput : aiData.objectives;
+    const sysSettings = await getSystemSettingsSafe();
     const safeImgs = Array.isArray(images) ? images.map(String).filter((x) => x.startsWith('data:image/')).slice(0, 4) : [];
-    const safeSchool = String(schoolName || '').trim() || 'مدرسة الحديبية المتوسطة';
-    const safeDept = String(departmentName || '').trim() || 'النشاط الطلابي';
+    const safeSchool = String(schoolName || '').trim() || sysSettings.schoolName || 'مدرسة الحديبية المتوسطة';
+    const safeDept = String(departmentName || '').trim() || sysSettings.defaultDepartmentName || 'النشاط الطلابي';
     const safeField = String(field || '').trim() || aiData.field;
     const safeBen = String(beneficiaries || '').trim() || aiData.beneficiaries;
     const safeCnt = String(beneficiariesCount || '').trim() || aiData.beneficiariesCount;
@@ -4427,17 +4691,18 @@ app.post('/api/certificates', requireAuth, async (req, res) => {
     if (!recipientName || !reason || !issueDate) {
       return res.status(400).json({ error: 'يرجى إدخال اسم المكرّم ونص الشهادة وتاريخ الإصدار' });
     }
+    const sysSettings = await getSystemSettingsSafe();
     const tpl = ALLOWED_CERT_TEMPLATES.includes(b.templateStyle) ? b.templateStyle : 'emerald_gold';
     const itemInput = {
       studentId: b.studentId ? Number(b.studentId) : null,
       recipientName,
       gradeOrTitle: String(b.gradeOrTitle || '').trim(),
-      certificateType: String(b.certificateType || '').trim() || 'شهادة شكر وتقدير',
+      certificateType: String(b.certificateType || '').trim() || sysSettings.certificateTypes[0] || 'شهادة شكر وتقدير',
       reason,
-      schoolName: String(b.schoolName || '').trim() || 'مدرسة الحديبية المتوسطة',
+      schoolName: String(b.schoolName || '').trim() || sysSettings.schoolName || 'مدرسة الحديبية المتوسطة',
       issuerTitle: String(b.issuerTitle || '').trim() || 'رئيس النشاط الطلابي',
       issuerName: String(b.issuerName || '').trim() || u.fullName,
-      principalName: String(b.principalName || '').trim(),
+      principalName: String(b.principalName || '').trim() || sysSettings.defaultPrincipalName,
       issueDate,
       templateStyle: tpl,
       createdById: u.id,
