@@ -49,8 +49,11 @@ const DEFAULT_ROLE_PERMISSIONS = {
   student: [],
   member: [],
 };
+const EXEMPT_ALLOWED_ROLES = ['student', 'teacher'];
+const EXEMPT_PERMISSIONS = ['manage_reports', 'manage_broadcasts'];
 
 const isMgmt = (role) => MANAGEMENT_ROLES.includes(role);
+const isExemptUnit = (user) => Boolean(user && user.unit === 'exempt');
 const isSupremePresident = (user) => Boolean(user && user.username === 'president');
 const canViewAuditLogs = (user) => Boolean(user && (user.role === 'president' || user.role === 'teacher'));
 const canManageWarnings = (user) =>
@@ -239,6 +242,7 @@ const sortBroadcastsNewestFirst = (items) =>
 const hasPerm = (user, perm) => {
   if (!user) return false;
   if (isSupremePresident(user)) return true;
+  if (isExemptUnit(user)) return EXEMPT_PERMISSIONS.includes(perm);
   const perms = Array.isArray(user.permissions)
     ? user.permissions
     : DEFAULT_ROLE_PERMISSIONS[user.role] || [];
@@ -1723,9 +1727,11 @@ const sanitizeUser = (u, viewer = null) => {
     permissions:
       isSupremePresident(u)
         ? [...ALL_PERMISSIONS]
-        : Array.isArray(u.permissions)
-          ? u.permissions
-          : DEFAULT_ROLE_PERMISSIONS[u.role] || [],
+        : isExemptUnit(u)
+          ? [...EXEMPT_PERMISSIONS]
+          : Array.isArray(u.permissions)
+            ? u.permissions
+            : DEFAULT_ROLE_PERMISSIONS[u.role] || [],
   };
   if (!viewer) return pub;
   const viewerAll = hasAllSixPerms(viewer);
@@ -1992,8 +1998,8 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
     if (!isNeon) {
       const db = readLocal();
       const visibleUsers = canSeeUsers ? db.users : db.users.filter((u) => u.id === viewer.id);
-      const leaderboard = computeLeaderboard(db.users, db.submissions || []);
-      const myRank = leaderboard.find((e) => e.id === viewer.id)?.rank ?? null;
+      const leaderboard = isMgmt(viewer.role) ? computeLeaderboard(db.users, db.submissions || []) : [];
+      const myRank = isMgmt(viewer.role) ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null) : null;
       return res.json({
         users: visibleUsers.map((u) => sanitizeUser(u, viewer)),
         activities: db.activities,
@@ -2041,8 +2047,8 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       p.query('SELECT id, member_code, full_name, role, unit, grade_or_dept, points, is_active, badges_json FROM users ORDER BY id ASC'),
       p.query("SELECT student_id, status FROM submissions WHERE status = 'approved'"),
     ]);
-    const leaderboard = computeLeaderboard(lbUR.rows, lbSubR.rows);
-    const myRank = leaderboard.find((e) => e.id === viewer.id)?.rank ?? null;
+    const leaderboard = isMgmt(viewer.role) ? computeLeaderboard(lbUR.rows, lbSubR.rows) : [];
+    const myRank = isMgmt(viewer.role) ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null) : null;
     res.json({
       users: uR.rows.map((r) => sanitizeUser(mapUser(r), viewer)),
       activities: aR.rows.map(mapActivity),
@@ -2199,7 +2205,13 @@ app.post('/api/users', requireAuth, async (req, res) => {
     const username = (reqUser && reqUser !== 'president') ? reqUser : `user_${cleanCode}`.toLowerCase();
     const hash = bcrypt.hashSync(cleanCode, 10);
     const targetUnit = unit || (targetRole === 'teacher' ? 'exempt' : 'activity_1');
-    const parsedPerms = sanitizePermissions(permissions) || DEFAULT_ROLE_PERMISSIONS[targetRole];
+    if (targetUnit === 'exempt' && !EXEMPT_ALLOWED_ROLES.includes(targetRole)) {
+      return res.status(400).json({ error: 'قسم مستثنى يقبل صفتي طالب أو أستاذ فقط' });
+    }
+    const parsedPerms =
+      targetUnit === 'exempt'
+        ? [...EXEMPT_PERMISSIONS]
+        : sanitizePermissions(permissions) || DEFAULT_ROLE_PERMISSIONS[targetRole];
 
     if (!isNeon) {
       const db = readLocal();
@@ -2316,7 +2328,17 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'رقم الجوال مطلوب' });
     }
 
-    const parsedPerms = targetIsSupreme ? [...ALL_PERMISSIONS] : sanitizePermissions(permissions);
+    const effectiveRole = !targetIsSupreme && role !== undefined ? role : target.role;
+    const effectiveUnit = !targetIsSupreme && unit !== undefined ? unit : target.unit;
+    if (!targetIsSupreme && effectiveUnit === 'exempt' && !EXEMPT_ALLOWED_ROLES.includes(effectiveRole)) {
+      return res.status(400).json({ error: 'قسم مستثنى يقبل صفتي طالب أو أستاذ فقط' });
+    }
+
+    const parsedPerms = targetIsSupreme
+      ? [...ALL_PERMISSIONS]
+      : effectiveUnit === 'exempt'
+        ? [...EXEMPT_PERMISSIONS]
+        : sanitizePermissions(permissions);
     const safePoints = points !== undefined && Number.isFinite(Number(points))
       ? Math.max(0, Math.round(Number(points)))
       : undefined;
@@ -2470,6 +2492,9 @@ app.post('/api/submissions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
+    if (isExemptUnit(u)) {
+      return res.status(403).json({ error: 'حسابات قسم المستثنى غير مصرح لها بتقديم الإنجازات' });
+    }
     const { title, details, unit, activityDate: rawActivityDate } = req.body || {};
     if (!String(title || '').trim()) return res.status(400).json({ error: 'يرجى كتابة عنوان الإنجاز' });
     const activityDate = String(rawActivityDate || '').trim() || new Date().toISOString().slice(0, 10);
@@ -2589,6 +2614,9 @@ app.post('/api/complaints', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
+    if (isExemptUnit(u)) {
+      return res.status(403).json({ error: 'حسابات قسم المستثنى غير مصرح لها بتقديم الشكاوى' });
+    }
     const { targetStudentName, reason, details } = req.body || {};
     if (!String(targetStudentName || '').trim() || !String(reason || '').trim()) {
       return res.status(400).json({ error: 'يرجى كتابة اسم الطالب والسبب' });
@@ -2713,6 +2741,9 @@ app.post('/api/suggestions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
+    if (isExemptUnit(u)) {
+      return res.status(403).json({ error: 'حسابات قسم المستثنى غير مصرح لها بتقديم الاقتراحات' });
+      }
     const { title, details } = req.body || {};
     if (!String(title || '').trim()) return res.status(400).json({ error: 'يرجى كتابة الاقتراح' });
     if (!isNeon) {
@@ -2803,6 +2834,9 @@ app.post('/api/initiatives', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
+    if (isExemptUnit(u)) {
+      return res.status(403).json({ error: 'حسابات قسم المستثنى غير مصرح لها بتقديم أفكار المبادرات' });
+    }
     const { title, category, targetUnit, resources, expectedImpact, details } = req.body || {};
     if (!String(title || '').trim()) {
       return res.status(400).json({ error: 'يرجى كتابة عنوان فكرة المبادرة' });
@@ -4877,6 +4911,9 @@ app.delete('/api/certificates/:id', requireAuth, async (req, res) => {
 
 app.get('/api/leaderboard', requireAuth, async (req, res) => {
   try {
+    if (!isMgmt(req.user.role)) {
+      return res.status(403).json({ error: 'لوحة الترتيب متاحة للإدارة فقط' });
+    }
     await ensureReady();
     let entries;
     if (!isNeon) {
