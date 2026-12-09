@@ -61,6 +61,7 @@ const canManageWarnings = (user) =>
 const canModerateChat = (user) => hasPerm(user, 'moderate_chat');
 const canManageSystemSettings = (user) => {
   if (!user) return false;
+  if (isExemptUnit(user)) return false;
   if (isSupremePresident(user) || isMgmt(user.role)) return true;
   const perms = Array.isArray(user.permissions)
     ? user.permissions
@@ -162,6 +163,7 @@ const ALLOWED_GROUP_COLORS = ['teal', 'amber', 'navy', 'emerald', 'rose', 'indig
 const canManageGroups = (user) => hasPerm(user, 'manage_groups');
 const canAccessGroup = (user, group) => {
   if (!user || !group) return false;
+  if (isExemptUnit(user)) return false;
   if (canManageGroups(user)) return true;
   const uid = Number(user.id);
   if (!Number.isInteger(uid) || uid <= 0) return false;
@@ -281,7 +283,7 @@ function computeLeaderboard(users, submissions) {
     }
   }
   const ranked = (users || [])
-    .filter((u) => !isMgmt(u.role) && Boolean(u.isActive ?? u.is_active ?? true))
+    .filter((u) => !isMgmt(u.role) && u.unit !== 'exempt' && Boolean(u.isActive ?? u.is_active ?? true))
     .sort((a, b) => {
       const ptsDiff = Number(b.points || 0) - Number(a.points || 0);
       if (ptsDiff !== 0) return ptsDiff;
@@ -1993,13 +1995,17 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
     const canReviewSubs = hasPerm(viewer, 'review_submissions') || hasPerm(viewer, 'manage_reports');
     const canSeeReports = hasPerm(viewer, 'manage_reports');
     const canManageCerts = hasPerm(viewer, 'manage_certificates') || hasPerm(viewer, 'manage_reports');
-    const canSeeWarnings = canManageWarnings(viewer) || hasPerm(viewer, 'manage_reports');
+    const canSeeWarnings = !isExemptUnit(viewer) && (canManageWarnings(viewer) || hasPerm(viewer, 'manage_reports'));
 
     if (!isNeon) {
       const db = readLocal();
       const visibleUsers = canSeeUsers ? db.users : db.users.filter((u) => u.id === viewer.id);
-      const leaderboard = isMgmt(viewer.role) ? computeLeaderboard(db.users, db.submissions || []) : [];
-      const myRank = isMgmt(viewer.role) ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null) : null;
+      const leaderboard =
+        isMgmt(viewer.role) && !isExemptUnit(viewer) ? computeLeaderboard(db.users, db.submissions || []) : [];
+      const myRank =
+        isMgmt(viewer.role) && !isExemptUnit(viewer)
+          ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null)
+          : null;
       return res.json({
         users: visibleUsers.map((u) => sanitizeUser(u, viewer)),
         activities: db.activities,
@@ -2012,7 +2018,11 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
         initiatives: canReviewSubs ? (db.initiatives || []) : (db.initiatives || []).filter((i) => i.studentId === viewer.id),
         programReports: canSeeReports ? (db.programReports || []) : [],
         certificates: canManageCerts ? (db.certificates || []) : (db.certificates || []).filter((c) => c.studentId === viewer.id),
-        warnings: canSeeWarnings ? (db.studentWarnings || []) : (db.studentWarnings || []).filter((w) => w.studentId === viewer.id),
+        warnings: isExemptUnit(viewer)
+          ? []
+          : canSeeWarnings
+            ? (db.studentWarnings || [])
+            : (db.studentWarnings || []).filter((w) => w.studentId === viewer.id),
         leaderboard: { entries: leaderboard, myRank, totalRanked: leaderboard.length, updatedAt: new Date().toISOString() },
       });
     }
@@ -2041,14 +2051,20 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       canManageCerts
         ? p.query('SELECT * FROM certificates ORDER BY id DESC')
         : p.query('SELECT * FROM certificates WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
-      canSeeWarnings
-        ? p.query('SELECT * FROM student_warnings ORDER BY id DESC')
-        : p.query('SELECT * FROM student_warnings WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
+      isExemptUnit(viewer)
+        ? Promise.resolve({ rows: [] })
+        : canSeeWarnings
+          ? p.query('SELECT * FROM student_warnings ORDER BY id DESC')
+          : p.query('SELECT * FROM student_warnings WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
       p.query('SELECT id, member_code, full_name, role, unit, grade_or_dept, points, is_active, badges_json FROM users ORDER BY id ASC'),
       p.query("SELECT student_id, status FROM submissions WHERE status = 'approved'"),
     ]);
-    const leaderboard = isMgmt(viewer.role) ? computeLeaderboard(lbUR.rows, lbSubR.rows) : [];
-    const myRank = isMgmt(viewer.role) ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null) : null;
+    const leaderboard =
+      isMgmt(viewer.role) && !isExemptUnit(viewer) ? computeLeaderboard(lbUR.rows, lbSubR.rows) : [];
+    const myRank =
+      isMgmt(viewer.role) && !isExemptUnit(viewer)
+        ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null)
+        : null;
     res.json({
       users: uR.rows.map((r) => sanitizeUser(mapUser(r), viewer)),
       activities: aR.rows.map(mapActivity),
@@ -3602,6 +3618,9 @@ app.post('/api/broadcast-participations', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const user = req.user;
+    if (isExemptUnit(user)) {
+      return res.status(403).json({ error: 'حسابات قسم مستثنى غير مخوّلة بالتقديم لفقرات الإذاعة' });
+    }
     const { broadcastId, segmentKey } = req.body || {};
     const segMeta = BROADCAST_SEGMENT_OPTIONS.find((s) => s.key === segmentKey);
     if (!broadcastId || !segMeta) {
@@ -4911,7 +4930,7 @@ app.delete('/api/certificates/:id', requireAuth, async (req, res) => {
 
 app.get('/api/leaderboard', requireAuth, async (req, res) => {
   try {
-    if (!isMgmt(req.user.role)) {
+    if (!isMgmt(req.user.role) || isExemptUnit(req.user)) {
       return res.status(403).json({ error: 'لوحة الترتيب متاحة للإدارة فقط' });
     }
     await ensureReady();
@@ -5188,8 +5207,11 @@ function broadcastGroupChatEvent(group, payload) {
   }
 }
 
-app.get('/api/chat/state', requireAuth, async (_req, res) => {
+app.get('/api/chat/state', requireAuth, async (req, res) => {
   try {
+    if (isExemptUnit(req.user)) {
+      return res.status(403).json({ error: 'الدردشة العامة غير متاحة لحسابات قسم مستثنى' });
+    }
     const [messages, settings] = await Promise.all([listChatMessages(150), getChatSettings()]);
     res.json({
       messages,
@@ -5205,6 +5227,9 @@ app.get('/api/chat/state', requireAuth, async (_req, res) => {
 app.post('/api/chat/messages', requireAuth, async (req, res) => {
   try {
     const user = req.user;
+    if (isExemptUnit(user)) {
+      return res.status(403).json({ error: 'الدردشة العامة غير متاحة لحسابات قسم مستثنى' });
+    }
     const settings = await getChatSettings();
     if (settings.mutedAll && !canModerateChat(user)) {
       return res.status(403).json({
@@ -5704,8 +5729,11 @@ async function listStudentGroupsDb() {
   return r.rows.map(mapPgStudentGroup);
 }
 
-app.get('/api/groups', requireAuth, async (_req, res) => {
+app.get('/api/groups', requireAuth, async (req, res) => {
   try {
+    if (isExemptUnit(req.user)) {
+      return res.json({ groups: [], studentsRoster: [] });
+    }
     const [groups, allUsers] = await Promise.all([listStudentGroupsDb(), listAllUsersForGroups()]);
     const studentsRoster = allUsers.map((u) => ({
       id: u.id,
@@ -6619,6 +6647,9 @@ app.get('/api/warnings', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const user = req.user;
+    if (isExemptUnit(user)) {
+      return res.json({ warnings: [] });
+    }
     const canViewAll = canManageWarnings(user) || hasPerm(user, 'manage_reports');
     if (!isNeon) {
       const list = readLocal().studentWarnings || [];
