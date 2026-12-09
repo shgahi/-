@@ -1991,7 +1991,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       hasPerm(viewer, 'manage_wheel') ||
       hasPerm(viewer, 'award_badges');
     const canSeeBroadcasts = hasPerm(viewer, 'manage_broadcasts') || hasPerm(viewer, 'manage_reports');
-    const canSeeDiscipline = hasPerm(viewer, 'manage_discipline') || hasPerm(viewer, 'manage_reports');
+    const canSeeDiscipline = !isExemptUnit(viewer) && (hasPerm(viewer, 'manage_discipline') || hasPerm(viewer, 'manage_reports'));
     const canReviewSubs = hasPerm(viewer, 'review_submissions') || hasPerm(viewer, 'manage_reports');
     const canSeeReports = hasPerm(viewer, 'manage_reports');
     const canManageCerts = hasPerm(viewer, 'manage_certificates') || hasPerm(viewer, 'manage_reports');
@@ -2010,11 +2010,11 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
         users: visibleUsers.map((u) => sanitizeUser(u, viewer)),
         activities: db.activities,
         broadcasts: canSeeBroadcasts ? sortBroadcastsNewestFirst(db.broadcasts) : [],
-        disciplineLogs: canSeeDiscipline ? db.disciplineLogs : db.disciplineLogs.filter((d) => d.userId === viewer.id),
+        disciplineLogs: isExemptUnit(viewer) ? [] : canSeeDiscipline ? db.disciplineLogs : db.disciplineLogs.filter((d) => d.userId === viewer.id),
         directives: db.directives,
         submissions: canReviewSubs ? db.submissions : db.submissions.filter((s) => s.studentId === viewer.id),
-        complaints: canReviewSubs ? db.complaints : db.complaints.filter((c) => c.reporterId === viewer.id),
-        suggestions: canReviewSubs ? db.suggestions : db.suggestions.filter((s) => s.studentId === viewer.id),
+        complaints: isExemptUnit(viewer) ? [] : canReviewSubs ? db.complaints : db.complaints.filter((c) => c.reporterId === viewer.id),
+        suggestions: isExemptUnit(viewer) ? [] : canReviewSubs ? db.suggestions : db.suggestions.filter((s) => s.studentId === viewer.id),
         initiatives: canReviewSubs ? (db.initiatives || []) : (db.initiatives || []).filter((i) => i.studentId === viewer.id),
         programReports: canSeeReports ? (db.programReports || []) : [],
         certificates: canManageCerts ? (db.certificates || []) : (db.certificates || []).filter((c) => c.studentId === viewer.id),
@@ -2031,19 +2031,25 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       canSeeUsers ? p.query('SELECT * FROM users ORDER BY id ASC') : p.query('SELECT * FROM users WHERE id=$1', [viewer.id]),
       p.query('SELECT * FROM activities ORDER BY id DESC'),
       canSeeBroadcasts ? p.query('SELECT * FROM broadcasts ORDER BY air_date DESC, id DESC') : Promise.resolve({ rows: [] }),
-      canSeeDiscipline
-        ? p.query('SELECT * FROM discipline_logs ORDER BY id DESC')
-        : p.query('SELECT * FROM discipline_logs WHERE user_id=$1 ORDER BY id DESC', [viewer.id]),
+      isExemptUnit(viewer)
+        ? Promise.resolve({ rows: [] })
+        : canSeeDiscipline
+          ? p.query('SELECT * FROM discipline_logs ORDER BY id DESC')
+          : p.query('SELECT * FROM discipline_logs WHERE user_id=$1 ORDER BY id DESC', [viewer.id]),
       p.query('SELECT * FROM directives ORDER BY id DESC'),
       canReviewSubs
         ? p.query('SELECT * FROM submissions ORDER BY id DESC')
         : p.query('SELECT * FROM submissions WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
-      canReviewSubs
-        ? p.query('SELECT * FROM complaints ORDER BY id DESC')
-        : p.query('SELECT * FROM complaints WHERE reporter_id=$1 ORDER BY id DESC', [viewer.id]),
-      canReviewSubs
-        ? p.query('SELECT * FROM suggestions ORDER BY id DESC')
-        : p.query('SELECT * FROM suggestions WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
+      isExemptUnit(viewer)
+        ? Promise.resolve({ rows: [] })
+        : canReviewSubs
+          ? p.query('SELECT * FROM complaints ORDER BY id DESC')
+          : p.query('SELECT * FROM complaints WHERE reporter_id=$1 ORDER BY id DESC', [viewer.id]),
+      isExemptUnit(viewer)
+        ? Promise.resolve({ rows: [] })
+        : canReviewSubs
+          ? p.query('SELECT * FROM suggestions ORDER BY id DESC')
+          : p.query('SELECT * FROM suggestions WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
       canReviewSubs
         ? p.query('SELECT * FROM initiatives ORDER BY id DESC')
         : p.query('SELECT * FROM initiatives WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
@@ -2611,6 +2617,9 @@ app.get('/api/complaints', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
+    if (isExemptUnit(u)) {
+      return res.json({ complaints: [] });
+    }
     const canReview = hasPerm(u, 'review_submissions');
     if (!isNeon) {
       const db = readLocal();
@@ -2693,6 +2702,9 @@ app.get('/api/suggestions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
+    if (isExemptUnit(u)) {
+      return res.json({ suggestions: [] });
+    }
     const canReview = hasPerm(u, 'review_submissions');
     if (!isNeon) {
       const db = readLocal();
@@ -4248,6 +4260,9 @@ app.get('/api/discipline', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
+    if (isExemptUnit(u)) {
+      return res.json({ logs: [] });
+    }
     const canSeeAll = hasPerm(u, 'manage_discipline') || hasPerm(u, 'manage_reports');
     if (!isNeon) {
       const logs = readLocal().disciplineLogs;
