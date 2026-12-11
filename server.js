@@ -27,6 +27,23 @@ const DB_FILE = path.join(__dirname, 'activity-db.json');
 
 const MANAGEMENT_ROLES = ['president', 'vice_president', 'teacher'];
 const ALLOWED_ROLES = ['president', 'vice_president', 'teacher', 'officer', 'student', 'member'];
+const DEFAULT_UNIT_DEFINITIONS = [
+  { key: 'command', label: 'القيادة العليا' },
+  { key: 'officers', label: 'الضباط' },
+  { key: 'activity_1', label: 'نشاط 1' },
+  { key: 'activity_2', label: 'نشاط 2' },
+  { key: 'broadcast', label: 'الإذاعة' },
+  { key: 'general', label: 'النشاط العام' },
+  { key: 'exempt', label: 'مستثنى' },
+];
+const DEFAULT_ROLE_DEFINITIONS = [
+  { key: 'president', label: 'رئيس النشاط', isManagement: true },
+  { key: 'vice_president', label: 'نائب رئيس النشاط', isManagement: true },
+  { key: 'teacher', label: 'المعلم / المشرف', isManagement: true },
+  { key: 'officer', label: 'ضابط', isManagement: false },
+  { key: 'student', label: 'طالب', isManagement: false },
+  { key: 'member', label: 'فرد', isManagement: false },
+];
 const ALL_PERMISSIONS = [
   'manage_directory',
   'manage_broadcasts',
@@ -52,17 +69,23 @@ const DEFAULT_ROLE_PERMISSIONS = {
 const EXEMPT_ALLOWED_ROLES = ['student', 'teacher'];
 const EXEMPT_PERMISSIONS = ['manage_reports', 'manage_broadcasts'];
 
-const isMgmt = (role) => MANAGEMENT_ROLES.includes(role);
+const isMgmt = (role, settings) => {
+  if (settings && Array.isArray(settings.roleDefinitions) && settings.roleDefinitions.length > 0) {
+    const found = settings.roleDefinitions.find((r) => r.key === role);
+    if (found) return Boolean(found.isManagement);
+  }
+  return MANAGEMENT_ROLES.includes(role);
+};
 const isExemptUnit = (user) => Boolean(user && user.unit === 'exempt');
 const isSupremePresident = (user) => Boolean(user && user.username === 'president');
 const canViewAuditLogs = (user) => Boolean(user && (user.role === 'president' || user.role === 'teacher'));
 const canManageWarnings = (user) =>
   Boolean(user && (hasPerm(user, 'manage_discipline') || hasPerm(user, 'issue_directives')));
 const canModerateChat = (user) => hasPerm(user, 'moderate_chat');
-const canManageSystemSettings = (user) => {
+const canManageSystemSettings = (user, settings) => {
   if (!user) return false;
   if (isExemptUnit(user)) return false;
-  if (isSupremePresident(user) || isMgmt(user.role)) return true;
+  if (isSupremePresident(user) || isMgmt(user.role, settings)) return true;
   const perms = Array.isArray(user.permissions)
     ? user.permissions
     : DEFAULT_ROLE_PERMISSIONS[user.role] || [];
@@ -110,6 +133,8 @@ const DEFAULT_SYSTEM_SETTINGS = {
     'تطوعي واجتماعي',
     'إذاعي وإعلامي',
   ],
+  unitDefinitions: DEFAULT_UNIT_DEFINITIONS.map((u) => ({ ...u })),
+  roleDefinitions: DEFAULT_ROLE_DEFINITIONS.map((r) => ({ ...r })),
   broadcastAchievementPoints: 5,
   organizationAchievementPoints: 3,
   customAchievementPoints: 5,
@@ -136,6 +161,67 @@ const sanitizePointsValue = (val, fallback) => {
   if (!Number.isFinite(num)) return fallback;
   return Math.max(0, Math.min(100, Math.round(num)));
 };
+const sanitizeUnitDefinitions = (input) => {
+  if (!Array.isArray(input) || input.length === 0) {
+    return DEFAULT_UNIT_DEFINITIONS.map((u) => ({ ...u }));
+  }
+  const seenKeys = new Set();
+  const clean = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') continue;
+    const key = String(raw.key || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 48);
+    const label = String(raw.label || '').trim().slice(0, 64);
+    if (!key || key === 'all' || !label || seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    clean.push({ key, label });
+  }
+  for (const anchorKey of ['command', 'exempt']) {
+    if (!seenKeys.has(anchorKey)) {
+      const def = DEFAULT_UNIT_DEFINITIONS.find((u) => u.key === anchorKey);
+      if (def) clean.push({ ...def });
+      seenKeys.add(anchorKey);
+    }
+  }
+  return clean.length > 0 ? clean.slice(0, 40) : DEFAULT_UNIT_DEFINITIONS.map((u) => ({ ...u }));
+};
+const sanitizeRoleDefinitions = (input) => {
+  if (!Array.isArray(input) || input.length === 0) {
+    return DEFAULT_ROLE_DEFINITIONS.map((r) => ({ ...r }));
+  }
+  const seenKeys = new Set();
+  const clean = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') continue;
+    const key = String(raw.key || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 48);
+    const label = String(raw.label || '').trim().slice(0, 64);
+    if (!key || !label || seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    clean.push({
+      key,
+      label,
+      isManagement: key === 'president' ? true : Boolean(raw.isManagement),
+    });
+  }
+  if (!seenKeys.has('president')) {
+    const def = DEFAULT_ROLE_DEFINITIONS.find((r) => r.key === 'president');
+    if (def) clean.push({ ...def });
+    seenKeys.add('president');
+  }
+  if (!clean.some((r) => !r.isManagement) && !seenKeys.has('student')) {
+    clean.unshift({ key: 'student', label: 'طالب', isManagement: false });
+  }
+  return clean.length > 0 ? clean.slice(0, 40) : DEFAULT_ROLE_DEFINITIONS.map((r) => ({ ...r }));
+};
 const normalizeSystemSettings = (raw) => {
   const src = raw && typeof raw === 'object' ? raw : {};
   const rawTime = String(src.defaultBroadcastTime || '').trim();
@@ -150,6 +236,8 @@ const normalizeSystemSettings = (raw) => {
     certificateTypes: sanitizeSettingsList(src.certificateTypes, DEFAULT_SYSTEM_SETTINGS.certificateTypes),
     initiativeCategories: sanitizeSettingsList(src.initiativeCategories, DEFAULT_SYSTEM_SETTINGS.initiativeCategories),
     activityCategories: sanitizeSettingsList(src.activityCategories, DEFAULT_SYSTEM_SETTINGS.activityCategories),
+    unitDefinitions: sanitizeUnitDefinitions(src.unitDefinitions),
+    roleDefinitions: sanitizeRoleDefinitions(src.roleDefinitions),
     broadcastAchievementPoints: sanitizePointsValue(src.broadcastAchievementPoints, DEFAULT_SYSTEM_SETTINGS.broadcastAchievementPoints),
     organizationAchievementPoints: sanitizePointsValue(src.organizationAchievementPoints, DEFAULT_SYSTEM_SETTINGS.organizationAchievementPoints),
     customAchievementPoints: sanitizePointsValue(src.customAchievementPoints, DEFAULT_SYSTEM_SETTINGS.customAchievementPoints),
@@ -274,7 +362,7 @@ function parseBadgesJson(raw) {
   }
   return [];
 }
-function computeLeaderboard(users, submissions) {
+function computeLeaderboard(users, submissions, settings) {
   const approvedCounts = new Map();
   for (const s of submissions || []) {
     if (s.status === 'approved') {
@@ -283,7 +371,7 @@ function computeLeaderboard(users, submissions) {
     }
   }
   const ranked = (users || [])
-    .filter((u) => !isMgmt(u.role) && u.unit !== 'exempt' && Boolean(u.isActive ?? u.is_active ?? true))
+    .filter((u) => !isMgmt(u.role, settings) && u.unit !== 'exempt' && Boolean(u.isActive ?? u.is_active ?? true))
     .sort((a, b) => {
       const ptsDiff = Number(b.points || 0) - Number(a.points || 0);
       if (ptsDiff !== 0) return ptsDiff;
@@ -806,6 +894,7 @@ function createInitialData() {
     groupChatMessages: [],
     auditLogs: [],
     studentWarnings: [],
+    broadcastTeams: [],
     systemSettings: { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: now },
     permissionsV2Upgraded: true,
   };
@@ -838,6 +927,7 @@ function readLocal() {
     broadcastParticipations: 0,
     auditLogs: 0,
     studentWarnings: 0,
+    broadcastTeams: 0,
     ...(parsed.counters || {}),
   };
   parsed.users = (parsed.users || []).map((u) => ({
@@ -899,6 +989,7 @@ function readLocal() {
   parsed.groupChatMessages = Array.isArray(parsed.groupChatMessages) ? parsed.groupChatMessages : [];
   parsed.auditLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [];
   parsed.studentWarnings = Array.isArray(parsed.studentWarnings) ? parsed.studentWarnings : [];
+  parsed.broadcastTeams = Array.isArray(parsed.broadcastTeams) ? parsed.broadcastTeams : [];
   parsed.systemSettings = normalizeSystemSettings(parsed.systemSettings);
   if (!parsed.permissionsV2Upgraded) {
     const legacySix = [
@@ -1275,6 +1366,19 @@ async function ensureReady() {
           data JSONB NOT NULL DEFAULT '{}'::jsonb,
           updated_by_name TEXT NOT NULL DEFAULT '',
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS broadcast_teams (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          department TEXT NOT NULL DEFAULT 'النشاط الطلابي',
+          schedule_day TEXT NOT NULL DEFAULT 'الأحد',
+          color TEXT NOT NULL DEFAULT 'teal',
+          leader_id INTEGER,
+          members_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+          notes TEXT NOT NULL DEFAULT '',
+          created_by_id INTEGER NOT NULL DEFAULT 1,
+          created_by_name TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
       const countRes = await p.query('SELECT COUNT(*)::int AS cnt FROM users');
@@ -1932,7 +2036,8 @@ app.post('/api/auth/login', async (req, res) => {
       });
     }
     if (!u.isActive) return res.status(403).json({ error: 'الحساب موقوف حالياً' });
-    if (portalType === 'management' && !isMgmt(u.role)) {
+    const sysSettings = await getSystemSettingsSafe();
+    if (portalType === 'management' && !isMgmt(u.role, sysSettings)) {
       const attempt = recordFailedLoginAttempt(clientKey);
       if (attempt.locked) {
         res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
@@ -1946,7 +2051,7 @@ app.post('/api/auth/login', async (req, res) => {
         ...attempt,
       });
     }
-    if (portalType === 'member' && isMgmt(u.role)) {
+    if (portalType === 'member' && isMgmt(u.role, sysSettings)) {
       const attempt = recordFailedLoginAttempt(clientKey);
       if (attempt.locked) {
         res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
@@ -1980,9 +2085,10 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const viewer = req.user;
+    const sysSettings = await getSystemSettingsSafe();
     const canSeeUsers =
       hasAllSixPerms(viewer) ||
-      isMgmt(viewer.role) ||
+      isMgmt(viewer.role, sysSettings) ||
       hasPerm(viewer, 'manage_activities') ||
       hasPerm(viewer, 'manage_discipline') ||
       hasPerm(viewer, 'manage_reports') ||
@@ -2001,9 +2107,9 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       const db = readLocal();
       const visibleUsers = canSeeUsers ? db.users : db.users.filter((u) => u.id === viewer.id);
       const leaderboard =
-        isMgmt(viewer.role) && !isExemptUnit(viewer) ? computeLeaderboard(db.users, db.submissions || []) : [];
+        isMgmt(viewer.role, sysSettings) && !isExemptUnit(viewer) ? computeLeaderboard(db.users, db.submissions || [], sysSettings) : [];
       const myRank =
-        isMgmt(viewer.role) && !isExemptUnit(viewer)
+        isMgmt(viewer.role, sysSettings) && !isExemptUnit(viewer)
           ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null)
           : null;
       return res.json({
@@ -2066,9 +2172,9 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       p.query("SELECT student_id, status FROM submissions WHERE status = 'approved'"),
     ]);
     const leaderboard =
-      isMgmt(viewer.role) && !isExemptUnit(viewer) ? computeLeaderboard(lbUR.rows, lbSubR.rows) : [];
+      isMgmt(viewer.role, sysSettings) && !isExemptUnit(viewer) ? computeLeaderboard(lbUR.rows, lbSubR.rows, sysSettings) : [];
     const myRank =
-      isMgmt(viewer.role) && !isExemptUnit(viewer)
+      isMgmt(viewer.role, sysSettings) && !isExemptUnit(viewer)
         ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null)
         : null;
     res.json({
@@ -2136,8 +2242,9 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
       initiatives = iniR.rows.map(mapInitiative);
     }
 
-    const activeMembersCount = users.filter((u) => u.isActive && !isMgmt(u.role)).length;
-    const managementCount = users.filter((u) => u.isActive && isMgmt(u.role)).length;
+    const sysSettings = await getSystemSettingsSafe();
+    const activeMembersCount = users.filter((u) => u.isActive && !isMgmt(u.role, sysSettings)).length;
+    const managementCount = users.filter((u) => u.isActive && isMgmt(u.role, sysSettings)).length;
     const pendingActivities = activities.filter((a) => a.status === 'pending_approval');
     const pendingBroadcasts = canSeeBroadcasts
       ? broadcasts.filter((b) => b.status === 'pending_approval')
@@ -2163,7 +2270,7 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
       upcomingBroadcasts: canSeeBroadcasts ? broadcasts.slice(0, 4) : [],
       recentDirectives: directives.slice(0, 5),
       myTasks: tasks.filter((t) => t.assignedToId === viewer.id || t.unit === viewer.unit).slice(0, 6),
-      recentDiscipline: !isMgmt(viewer.role)
+      recentDiscipline: !isMgmt(viewer.role, sysSettings)
         ? disciplineLogs.filter((d) => d.userId === viewer.id).slice(0, 5)
         : disciplineLogs.slice(0, 6),
     });
@@ -2176,9 +2283,10 @@ app.get('/api/users', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const viewer = req.user;
+    const sysSettings = await getSystemSettingsSafe();
     const canSeeUsers =
       hasAllSixPerms(viewer) ||
-      isMgmt(viewer.role) ||
+      isMgmt(viewer.role, sysSettings) ||
       hasPerm(viewer, 'manage_activities') ||
       hasPerm(viewer, 'manage_discipline') ||
       hasPerm(viewer, 'manage_reports') ||
@@ -2209,8 +2317,14 @@ app.post('/api/users', requireAuth, async (req, res) => {
     if (!hasAllSixPerms(actor)) {
       return res.status(403).json({ error: 'الوصول إلى الأفراد والصلاحيات يتطلب امتلاك كامل الصلاحيات الإدارية' });
     }
+    const sysSettings = await getSystemSettingsSafe();
+    const allowedRoleKeys = new Set([
+      ...ALLOWED_ROLES,
+      ...sysSettings.roleDefinitions.map((r) => r.key),
+    ]);
+    const allowedUnitKeys = new Set(sysSettings.unitDefinitions.map((u) => u.key));
     const { fullName, loginCode, role, unit, title, phone, gradeOrDept, memberCode, username: requestedUsername, permissions } = req.body || {};
-    const targetRole = ALLOWED_ROLES.includes(role) ? role : 'student';
+    const targetRole = allowedRoleKeys.has(role) ? role : 'student';
 
     if (targetRole === 'president' && !isSupremePresident(actor)) {
       return res.status(403).json({ error: 'منح رتبة رئيس النشاط مخصص للرئيس عبدالرحمن نسيم فقط' });
@@ -2221,19 +2335,22 @@ app.post('/api/users', requireAuth, async (req, res) => {
 
     const cleanCode = normalizeLoginCode(loginCode);
     if (!cleanCode) return res.status(400).json({ error: 'يرجى إدخال رمز دخول صالح' });
+    const targetIsMgmt = isMgmt(targetRole, sysSettings);
     const rand = Math.floor(1000 + Math.random() * 9000);
-    const code = String(memberCode || '').trim() || `${isMgmt(targetRole) ? 'ADM' : 'STD'}-${rand}`;
+    const code = String(memberCode || '').trim() || `${targetIsMgmt ? 'ADM' : 'STD'}-${rand}`;
     const reqUser = String(requestedUsername || '').trim().toLowerCase();
     const username = (reqUser && reqUser !== 'president') ? reqUser : `user_${cleanCode}`.toLowerCase();
     const hash = bcrypt.hashSync(cleanCode, 10);
-    const targetUnit = unit || (targetRole === 'teacher' ? 'exempt' : 'activity_1');
+    const fallbackUnit = allowedUnitKeys.has('activity_1') ? 'activity_1' : (sysSettings.unitDefinitions[0]?.key || 'general');
+    const rawUnit = unit || (targetRole === 'teacher' ? 'exempt' : fallbackUnit);
+    const targetUnit = allowedUnitKeys.has(rawUnit) ? rawUnit : fallbackUnit;
     if (targetUnit === 'exempt' && !EXEMPT_ALLOWED_ROLES.includes(targetRole)) {
       return res.status(400).json({ error: 'قسم مستثنى يقبل صفتي طالب أو أستاذ فقط' });
     }
     const parsedPerms =
       targetUnit === 'exempt'
         ? [...EXEMPT_PERMISSIONS]
-        : sanitizePermissions(permissions) || DEFAULT_ROLE_PERMISSIONS[targetRole];
+        : sanitizePermissions(permissions) || (DEFAULT_ROLE_PERMISSIONS[targetRole] ?? (targetIsMgmt ? [...ALL_PERMISSIONS] : []));
 
     if (!isNeon) {
       const db = readLocal();
@@ -2253,7 +2370,7 @@ app.post('/api/users', requireAuth, async (req, res) => {
         title: String(title || '').trim(),
         phone: phone.trim(),
         gradeOrDept: String(gradeOrDept || '').trim(),
-        points: isMgmt(targetRole) ? 90 : 0,
+        points: targetIsMgmt ? 90 : 0,
         isActive: true,
         permissions: parsedPerms,
         badges: [],
@@ -2282,7 +2399,7 @@ app.post('/api/users', requireAuth, async (req, res) => {
       [
         code, cleanCode, username, fullName.trim(), hash, targetRole, targetUnit,
         String(title || '').trim(), phone.trim(), String(gradeOrDept || '').trim(),
-        isMgmt(targetRole) ? 90 : 0, JSON.stringify(parsedPerms),
+        targetIsMgmt ? 90 : 0, JSON.stringify(parsedPerms),
       ]
     );
     const createdUser = sanitizeUser(mapUser(r.rows[0]));
@@ -2333,8 +2450,17 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
     if (role === 'president' && !actorIsSupreme) {
       return res.status(403).json({ error: 'منح رتبة رئيس النشاط مخصص للرئيس عبدالرحمن نسيم فقط' });
     }
-    if (role && !ALLOWED_ROLES.includes(role)) {
+    const sysSettings = await getSystemSettingsSafe();
+    const allowedRoleKeys = new Set([
+      ...ALLOWED_ROLES,
+      ...sysSettings.roleDefinitions.map((r) => r.key),
+    ]);
+    const allowedUnitKeys = new Set([target.unit, ...sysSettings.unitDefinitions.map((u) => u.key)]);
+    if (role && !allowedRoleKeys.has(role)) {
       return res.status(400).json({ error: 'رتبة غير صالحة' });
+    }
+    if (unit && !allowedUnitKeys.has(unit)) {
+      return res.status(400).json({ error: 'قسم غير صالح' });
     }
 
     let cleanCode;
@@ -2869,8 +2995,11 @@ app.post('/api/initiatives', requireAuth, async (req, res) => {
     if (!String(title || '').trim()) {
       return res.status(400).json({ error: 'يرجى كتابة عنوان فكرة المبادرة' });
     }
-    const allowedUnits = ['activity_1', 'activity_2', 'broadcast', 'officers', 'general'];
-    const safeTargetUnit = allowedUnits.includes(targetUnit) ? targetUnit : 'general';
+    const sysSettings = await getSystemSettingsSafe();
+    const allowedUnits = sysSettings.unitDefinitions
+      .map((item) => item.key)
+      .filter((k) => k !== 'exempt' && k !== 'command');
+    const safeTargetUnit = allowedUnits.includes(targetUnit) ? targetUnit : (allowedUnits[0] || 'general');
     const cleanCategory = String(category || 'تطوعية').trim() || 'تطوعية';
 
     if (!isNeon) {
@@ -3217,9 +3346,9 @@ app.put('/api/settings', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'تعديل إعدادات المنظومة مخصص للإدارة وأصحاب الصلاحيات المعنية' });
     }
     const body = req.body || {};
-    const hasFullSettingsAccess =
-      isSupremePresident(actor) || isMgmt(actor.role) || ALL_PERMISSIONS.every((p) => hasPerm(actor, p));
     const current = await getSystemSettingsSafe();
+    const hasFullSettingsAccess =
+      isSupremePresident(actor) || isMgmt(actor.role, current) || ALL_PERMISSIONS.every((p) => hasPerm(actor, p));
     const patch = {};
     const changedSections = [];
 
@@ -3293,6 +3422,16 @@ app.put('/api/settings', requireAuth, async (req, res) => {
       if (body.broadcastAbsencePenalty !== undefined) {
         patch.broadcastAbsencePenalty = body.broadcastAbsencePenalty;
         changedSections.push('خصم غياب الإذاعة');
+      }
+    }
+    if (isSupremePresident(actor)) {
+      if (Array.isArray(body.unitDefinitions)) {
+        patch.unitDefinitions = body.unitDefinitions;
+        changedSections.push('الأقسام واللجان');
+      }
+      if (Array.isArray(body.roleDefinitions)) {
+        patch.roleDefinitions = body.roleDefinitions;
+        changedSections.push('الرتب والصفات');
       }
     }
 
@@ -4945,21 +5084,22 @@ app.delete('/api/certificates/:id', requireAuth, async (req, res) => {
 
 app.get('/api/leaderboard', requireAuth, async (req, res) => {
   try {
-    if (!isMgmt(req.user.role) || isExemptUnit(req.user)) {
+    const sysSettings = await getSystemSettingsSafe();
+    if (!isMgmt(req.user.role, sysSettings) || isExemptUnit(req.user)) {
       return res.status(403).json({ error: 'لوحة الترتيب متاحة للإدارة فقط' });
     }
     await ensureReady();
     let entries;
     if (!isNeon) {
       const db = readLocal();
-      entries = computeLeaderboard(db.users, db.submissions || []);
+      entries = computeLeaderboard(db.users, db.submissions || [], sysSettings);
     } else {
       const p = getPool();
       const [lbUR, lbSubR] = await Promise.all([
         p.query('SELECT id, member_code, full_name, role, unit, grade_or_dept, points, is_active, badges_json FROM users ORDER BY id ASC'),
         p.query("SELECT student_id, status FROM submissions WHERE status = 'approved'"),
       ]);
-      entries = computeLeaderboard(lbUR.rows, lbSubR.rows);
+      entries = computeLeaderboard(lbUR.rows, lbSubR.rows, sysSettings);
     }
     const myRank = entries.find((e) => e.id === req.user.id)?.rank ?? null;
     res.json({ entries, myRank, totalRanked: entries.length, updatedAt: new Date().toISOString() });
@@ -6965,6 +7105,510 @@ app.delete('/api/warnings/:id', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Delete warning error:', err);
     res.status(500).json({ error: 'تعذر حذف التحذير' });
+  }
+});
+
+// ===== فرق الإذاعة المدرسية =====
+const ALLOWED_BROADCAST_TEAM_ROLES = [
+  'intro',
+  'quran',
+  'hadith',
+  'morningWord',
+  'didYouKnow',
+  'closing',
+  'presenter',
+  'backup',
+];
+
+function normalizeBroadcastTeamMembersAndLeader(rawMembers, rawLeader) {
+  const cleanLeader =
+    rawLeader !== null && rawLeader !== undefined && Number.isInteger(Number(rawLeader)) && Number(rawLeader) > 0
+      ? Number(rawLeader)
+      : null;
+  const seen = new Set();
+  const members = [];
+  if (Array.isArray(rawMembers)) {
+    for (const item of rawMembers) {
+      if (!item || typeof item !== 'object') continue;
+      const uid = Number(item.userId);
+      if (!Number.isInteger(uid) || uid <= 0 || seen.has(uid)) continue;
+      seen.add(uid);
+      const rk = String(item.roleKey || 'presenter');
+      members.push({
+        userId: uid,
+        roleKey: ALLOWED_BROADCAST_TEAM_ROLES.includes(rk) ? rk : 'presenter',
+      });
+    }
+  }
+  if (cleanLeader !== null && !seen.has(cleanLeader)) {
+    members.unshift({ userId: cleanLeader, roleKey: 'presenter' });
+  }
+  return { members, leaderId: cleanLeader };
+}
+
+function parseCleanBroadcastTeamMembers(raw, validIds) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const uid = Number(item.userId);
+    if (!Number.isInteger(uid) || uid <= 0 || !validIds.has(uid) || seen.has(uid)) continue;
+    seen.add(uid);
+    const rk = String(item.roleKey || 'presenter');
+    out.push({
+      userId: uid,
+      roleKey: ALLOWED_BROADCAST_TEAM_ROLES.includes(rk) ? rk : 'presenter',
+    });
+  }
+  return out;
+}
+
+function mapBroadcastTeam(r) {
+  let rawMembers = r.members_json !== undefined ? r.members_json : r.members;
+  if (typeof rawMembers === 'string') {
+    try {
+      rawMembers = JSON.parse(rawMembers);
+    } catch {
+      rawMembers = [];
+    }
+  }
+  const leaderRaw = r.leader_id !== undefined ? r.leader_id : r.leaderId;
+  const { members, leaderId } = normalizeBroadcastTeamMembersAndLeader(rawMembers, leaderRaw);
+  return {
+    id: Number(r.id),
+    name: String(r.name || ''),
+    department: String(r.department || '').trim() || 'النشاط الطلابي',
+    scheduleDay: String(r.schedule_day !== undefined ? r.schedule_day : (r.scheduleDay || '')).trim() || 'الأحد',
+    color: sanitizeGroupColor(r.color),
+    leaderId,
+    members,
+    notes: String(r.notes || ''),
+    createdById: Number(r.created_by_id !== undefined ? r.created_by_id : (r.createdById || 0)),
+    createdByName: String(r.created_by_name !== undefined ? r.created_by_name : (r.createdByName || '')),
+    createdAt: r.created_at ? new Date(r.created_at).toISOString() : (r.createdAt || new Date().toISOString()),
+  };
+}
+
+async function listBroadcastTeamsSafe() {
+  await ensureReady();
+  if (!isNeon) {
+    const db = readLocal();
+    return (db.broadcastTeams || []).map(mapBroadcastTeam);
+  }
+  const r = await getPool().query('SELECT * FROM broadcast_teams ORDER BY id ASC');
+  return r.rows.map(mapBroadcastTeam);
+}
+
+app.get('/api/broadcast-teams', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const viewer = req.user;
+    const hidePoints = isExemptUnit(viewer);
+    const teams = await listBroadcastTeamsSafe();
+    let allUsers = [];
+    if (!isNeon) {
+      allUsers = readLocal().users || [];
+    } else {
+      const uR = await getPool().query('SELECT * FROM users ORDER BY id ASC');
+      allUsers = uR.rows.map(mapUser);
+    }
+    const studentsRoster = allUsers.map((u) => ({
+      id: u.id,
+      fullName: u.fullName,
+      memberCode: u.memberCode,
+      role: u.role,
+      unit: u.unit,
+      gradeOrDept: u.gradeOrDept || '',
+      points: hidePoints ? 0 : Number(u.points || 0),
+      isActive: Boolean(u.isActive),
+    }));
+    res.json({ teams, studentsRoster });
+  } catch (err) {
+    console.error('List broadcast teams error:', err);
+    res.status(500).json({ error: 'تعذر جلب فرق الإذاعة المدرسية' });
+  }
+});
+
+app.post('/api/broadcast-teams', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const actor = req.user;
+    if (!hasPerm(actor, 'manage_broadcasts')) {
+      return res.status(403).json({ error: 'إدارة فرق الإذاعة مخصصة لمن يمتلك صلاحية الإذاعة فقط' });
+    }
+    const body = req.body || {};
+    const name = String(body.name || '').trim().slice(0, 80);
+    if (!name) return res.status(400).json({ error: 'يرجى كتابة اسم فريق الإذاعة' });
+
+    const department = String(body.department || 'النشاط الطلابي').trim().slice(0, 80) || 'النشاط الطلابي';
+    const scheduleDay = String(body.scheduleDay || 'الأحد').trim().slice(0, 40) || 'الأحد';
+    const color = sanitizeGroupColor(body.color);
+    const notes = String(body.notes || '').trim().slice(0, 400);
+
+    let allUsers = [];
+    if (!isNeon) {
+      allUsers = readLocal().users || [];
+    } else {
+      const uR = await getPool().query('SELECT id FROM users');
+      allUsers = uR.rows;
+    }
+    const validIds = new Set(allUsers.map((u) => Number(u.id)));
+    const parsedMembers = parseCleanBroadcastTeamMembers(body.members, validIds);
+    const rawLeader =
+      body.leaderId !== null && body.leaderId !== undefined && Number(body.leaderId) > 0 && validIds.has(Number(body.leaderId))
+        ? Number(body.leaderId)
+        : null;
+    const { members, leaderId } = normalizeBroadcastTeamMembersAndLeader(parsedMembers, rawLeader);
+    const assignedIds = new Set(members.map((m) => m.userId));
+
+    let createdTeam;
+    let teams;
+    if (!isNeon) {
+      const db = readLocal();
+      db.broadcastTeams = Array.isArray(db.broadcastTeams) ? db.broadcastTeams : [];
+      if (assignedIds.size > 0) {
+        db.broadcastTeams = db.broadcastTeams.map((t) => ({
+          ...t,
+          members: (t.members || []).filter((m) => !assignedIds.has(Number(m.userId))),
+          leaderId: t.leaderId !== null && assignedIds.has(Number(t.leaderId)) ? null : t.leaderId,
+        }));
+      }
+      db.counters.broadcastTeams = (db.counters.broadcastTeams || 0) + 1;
+      createdTeam = {
+        id: db.counters.broadcastTeams,
+        name,
+        department,
+        scheduleDay,
+        color,
+        leaderId,
+        members,
+        notes,
+        createdById: actor.id,
+        createdByName: actor.fullName,
+        createdAt: new Date().toISOString(),
+      };
+      db.broadcastTeams.push(createdTeam);
+      writeLocal(db);
+      teams = db.broadcastTeams.map(mapBroadcastTeam);
+    } else {
+      const p = getPool();
+      if (assignedIds.size > 0) {
+        const existing = await p.query('SELECT * FROM broadcast_teams');
+        for (const row of existing.rows) {
+          const mapped = mapBroadcastTeam(row);
+          const filtered = mapped.members.filter((m) => !assignedIds.has(m.userId));
+          const nextLeader = mapped.leaderId !== null && assignedIds.has(mapped.leaderId) ? null : mapped.leaderId;
+          if (filtered.length !== mapped.members.length || nextLeader !== mapped.leaderId) {
+            await p.query('UPDATE broadcast_teams SET members_json=$1::jsonb, leader_id=$2 WHERE id=$3', [
+              JSON.stringify(filtered),
+              nextLeader,
+              mapped.id,
+            ]);
+          }
+        }
+      }
+      const inserted = await p.query(
+        `INSERT INTO broadcast_teams (name, department, schedule_day, color, leader_id, members_json, notes, created_by_id, created_by_name)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9) RETURNING *`,
+        [name, department, scheduleDay, color, leaderId, JSON.stringify(members), notes, actor.id, actor.fullName]
+      );
+      createdTeam = mapBroadcastTeam(inserted.rows[0]);
+      teams = await listBroadcastTeamsSafe();
+    }
+
+    await recordAuditLog(actor, {
+      category: 'broadcasts',
+      action: 'broadcast_team.create',
+      actionLabel: 'إنشاء فريق إذاعة مدرسية',
+      targetType: 'broadcast_team',
+      targetId: createdTeam.id,
+      targetName: createdTeam.name,
+      details: `اليوم: ${createdTeam.scheduleDay} · القسم: ${createdTeam.department} · الأعضاء: ${createdTeam.members.length}`,
+    });
+    res.status(201).json({ team: createdTeam, teams });
+  } catch (err) {
+    console.error('Create broadcast team error:', err);
+    res.status(500).json({ error: 'تعذر إنشاء فريق الإذاعة المدرسية' });
+  }
+});
+
+app.post('/api/broadcast-teams/auto-build', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const actor = req.user;
+    if (!hasPerm(actor, 'manage_broadcasts')) {
+      return res.status(403).json({ error: 'توزيع فرق الإذاعة مخصص لأصحاب صلاحية الإذاعة فقط' });
+    }
+    const body = req.body || {};
+    const draftsInput = Array.isArray(body.teams) ? body.teams : [];
+    if (draftsInput.length === 0) {
+      return res.status(400).json({ error: 'لا توجد فرق لتوزيعها' });
+    }
+    const replaceExisting = Boolean(body.replaceExisting);
+
+    let allUsers = [];
+    if (!isNeon) {
+      allUsers = readLocal().users || [];
+    } else {
+      const uR = await getPool().query('SELECT id FROM users');
+      allUsers = uR.rows;
+    }
+    const validIds = new Set(allUsers.map((u) => Number(u.id)));
+    const assignedAll = new Set();
+    const drafts = draftsInput.map((item, idx) => {
+      const name = String(item?.name || '').trim().slice(0, 80) || `فريق الإذاعة ${idx + 1}`;
+      const department = String(item?.department || 'النشاط الطلابي').trim().slice(0, 80) || 'النشاط الطلابي';
+      const scheduleDay = String(item?.scheduleDay || 'الأحد').trim().slice(0, 40) || 'الأحد';
+      const color = sanitizeGroupColor(item?.color);
+      const parsedMembers = parseCleanBroadcastTeamMembers(item?.members, validIds);
+      const rawLeader =
+        item?.leaderId !== null && item?.leaderId !== undefined && Number(item.leaderId) > 0 && validIds.has(Number(item.leaderId))
+          ? Number(item.leaderId)
+          : null;
+      const norm = normalizeBroadcastTeamMembersAndLeader(parsedMembers, rawLeader);
+      for (const m of norm.members) assignedAll.add(m.userId);
+      return {
+        name,
+        department,
+        scheduleDay,
+        color,
+        leaderId: norm.leaderId,
+        members: norm.members,
+        notes: String(item?.notes || '').trim().slice(0, 400),
+      };
+    });
+
+    let teams;
+    if (!isNeon) {
+      const db = readLocal();
+      db.broadcastTeams = Array.isArray(db.broadcastTeams) ? db.broadcastTeams : [];
+      if (replaceExisting) {
+        db.broadcastTeams = [];
+      } else if (assignedAll.size > 0) {
+        db.broadcastTeams = db.broadcastTeams.map((t) => ({
+          ...t,
+          members: (t.members || []).filter((m) => !assignedAll.has(Number(m.userId))),
+          leaderId: t.leaderId !== null && assignedAll.has(Number(t.leaderId)) ? null : t.leaderId,
+        }));
+      }
+      for (const item of drafts) {
+        db.counters.broadcastTeams = (db.counters.broadcastTeams || 0) + 1;
+        db.broadcastTeams.push({
+          id: db.counters.broadcastTeams,
+          ...item,
+          createdById: actor.id,
+          createdByName: actor.fullName,
+          createdAt: new Date().toISOString(),
+        });
+      }
+      writeLocal(db);
+      teams = db.broadcastTeams.map(mapBroadcastTeam);
+    } else {
+      const p = getPool();
+      if (replaceExisting) {
+        await p.query('DELETE FROM broadcast_teams');
+      } else if (assignedAll.size > 0) {
+        const existing = await p.query('SELECT * FROM broadcast_teams');
+        for (const row of existing.rows) {
+          const mapped = mapBroadcastTeam(row);
+          const filtered = mapped.members.filter((m) => !assignedAll.has(m.userId));
+          const nextLeader = mapped.leaderId !== null && assignedAll.has(mapped.leaderId) ? null : mapped.leaderId;
+          if (filtered.length !== mapped.members.length || nextLeader !== mapped.leaderId) {
+            await p.query('UPDATE broadcast_teams SET members_json=$1::jsonb, leader_id=$2 WHERE id=$3', [
+              JSON.stringify(filtered),
+              nextLeader,
+              mapped.id,
+            ]);
+          }
+        }
+      }
+      for (const item of drafts) {
+        await p.query(
+          `INSERT INTO broadcast_teams (name, department, schedule_day, color, leader_id, members_json, notes, created_by_id, created_by_name)
+           VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9)`,
+          [item.name, item.department, item.scheduleDay, item.color, item.leaderId, JSON.stringify(item.members), item.notes, actor.id, actor.fullName]
+        );
+      }
+      teams = await listBroadcastTeamsSafe();
+    }
+
+    await recordAuditLog(actor, {
+      category: 'broadcasts',
+      action: 'broadcast_team.auto_build',
+      actionLabel: 'توزيع تلقائي لفرق الإذاعة المدرسية',
+      targetType: 'broadcast_team',
+      targetId: null,
+      targetName: `${drafts.length} فرق إذاعية`,
+      details: replaceExisting ? 'استبدال الفرق السابقة بتوزيع جديد' : 'إضافة فرق جديدة',
+    });
+    res.status(201).json({ teams });
+  } catch (err) {
+    console.error('Auto build broadcast teams error:', err);
+    res.status(500).json({ error: 'تعذر تنفيذ التوزيع التلقائي لفرق الإذاعة' });
+  }
+});
+
+app.patch('/api/broadcast-teams/:id', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const actor = req.user;
+    if (!hasPerm(actor, 'manage_broadcasts')) {
+      return res.status(403).json({ error: 'تعديل فرق الإذاعة مخصص لأصحاب صلاحية الإذاعة فقط' });
+    }
+    const id = Number(req.params.id);
+    const body = req.body || {};
+
+    let allUsers = [];
+    if (!isNeon) {
+      allUsers = readLocal().users || [];
+    } else {
+      const uR = await getPool().query('SELECT id FROM users');
+      allUsers = uR.rows;
+    }
+    const validIds = new Set(allUsers.map((u) => Number(u.id)));
+    const parsedMembers = body.members !== undefined ? parseCleanBroadcastTeamMembers(body.members, validIds) : undefined;
+    const rawLeader =
+      body.leaderId !== undefined
+        ? body.leaderId !== null && Number(body.leaderId) > 0 && validIds.has(Number(body.leaderId))
+          ? Number(body.leaderId)
+          : null
+        : undefined;
+
+    let updatedTeam;
+    let teams;
+    if (!isNeon) {
+      const db = readLocal();
+      db.broadcastTeams = Array.isArray(db.broadcastTeams) ? db.broadcastTeams : [];
+      const target = db.broadcastTeams.find((t) => Number(t.id) === id);
+      if (!target) return res.status(404).json({ error: 'فريق الإذاعة غير موجود' });
+
+      const nextNorm = normalizeBroadcastTeamMembersAndLeader(
+        parsedMembers !== undefined ? parsedMembers : target.members,
+        rawLeader !== undefined ? rawLeader : target.leaderId
+      );
+      const assignedIds = new Set(nextNorm.members.map((m) => m.userId));
+      if (parsedMembers !== undefined || rawLeader !== undefined) {
+        db.broadcastTeams = db.broadcastTeams.map((t) =>
+          Number(t.id) === id
+            ? t
+            : {
+                ...t,
+                members: (t.members || []).filter((m) => !assignedIds.has(Number(m.userId))),
+                leaderId: t.leaderId !== null && assignedIds.has(Number(t.leaderId)) ? null : t.leaderId,
+              }
+        );
+      }
+      if (body.name !== undefined && String(body.name).trim()) target.name = String(body.name).trim().slice(0, 80);
+      if (body.department !== undefined) target.department = String(body.department).trim().slice(0, 80) || 'النشاط الطلابي';
+      if (body.scheduleDay !== undefined) target.scheduleDay = String(body.scheduleDay).trim().slice(0, 40) || 'الأحد';
+      if (body.color !== undefined) target.color = sanitizeGroupColor(body.color);
+      target.leaderId = nextNorm.leaderId;
+      target.members = nextNorm.members;
+      if (body.notes !== undefined) target.notes = String(body.notes).trim().slice(0, 400);
+      writeLocal(db);
+      updatedTeam = mapBroadcastTeam(target);
+      teams = db.broadcastTeams.map(mapBroadcastTeam);
+    } else {
+      const p = getPool();
+      const exRes = await p.query('SELECT * FROM broadcast_teams WHERE id=$1 LIMIT 1', [id]);
+      if (!exRes.rows[0]) return res.status(404).json({ error: 'فريق الإذاعة غير موجود' });
+      const current = mapBroadcastTeam(exRes.rows[0]);
+      const nextNorm = normalizeBroadcastTeamMembersAndLeader(
+        parsedMembers !== undefined ? parsedMembers : current.members,
+        rawLeader !== undefined ? rawLeader : current.leaderId
+      );
+      const assignedIds = new Set(nextNorm.members.map((m) => m.userId));
+      if (parsedMembers !== undefined || rawLeader !== undefined) {
+        const others = await p.query('SELECT * FROM broadcast_teams WHERE id <> $1', [id]);
+        for (const row of others.rows) {
+          const mapped = mapBroadcastTeam(row);
+          const filtered = mapped.members.filter((m) => !assignedIds.has(m.userId));
+          const nextLeader = mapped.leaderId !== null && assignedIds.has(mapped.leaderId) ? null : mapped.leaderId;
+          if (filtered.length !== mapped.members.length || nextLeader !== mapped.leaderId) {
+            await p.query('UPDATE broadcast_teams SET members_json=$1::jsonb, leader_id=$2 WHERE id=$3', [
+              JSON.stringify(filtered),
+              nextLeader,
+              mapped.id,
+            ]);
+          }
+        }
+      }
+      const upd = await p.query(
+        `UPDATE broadcast_teams
+         SET name=$1, department=$2, schedule_day=$3, color=$4, leader_id=$5, members_json=$6::jsonb, notes=$7
+         WHERE id=$8 RETURNING *`,
+        [
+          body.name !== undefined && String(body.name).trim() ? String(body.name).trim().slice(0, 80) : current.name,
+          body.department !== undefined ? (String(body.department).trim().slice(0, 80) || 'النشاط الطلابي') : current.department,
+          body.scheduleDay !== undefined ? (String(body.scheduleDay).trim().slice(0, 40) || 'الأحد') : current.scheduleDay,
+          body.color !== undefined ? sanitizeGroupColor(body.color) : current.color,
+          nextNorm.leaderId,
+          JSON.stringify(nextNorm.members),
+          body.notes !== undefined ? String(body.notes).trim().slice(0, 400) : current.notes,
+          id,
+        ]
+      );
+      updatedTeam = mapBroadcastTeam(upd.rows[0]);
+      teams = await listBroadcastTeamsSafe();
+    }
+
+    await recordAuditLog(actor, {
+      category: 'broadcasts',
+      action: 'broadcast_team.update',
+      actionLabel: 'تحديث فريق إذاعة مدرسية',
+      targetType: 'broadcast_team',
+      targetId: updatedTeam.id,
+      targetName: updatedTeam.name,
+      details: `اليوم: ${updatedTeam.scheduleDay} · الأعضاء: ${updatedTeam.members.length}`,
+    });
+    res.json({ team: updatedTeam, teams });
+  } catch (err) {
+    console.error('Update broadcast team error:', err);
+    res.status(500).json({ error: 'تعذر تحديث فريق الإذاعة' });
+  }
+});
+
+app.delete('/api/broadcast-teams/:id', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const actor = req.user;
+    if (!hasPerm(actor, 'manage_broadcasts')) {
+      return res.status(403).json({ error: 'حذف فرق الإذاعة مخصص لأصحاب صلاحية الإذاعة فقط' });
+    }
+    const id = Number(req.params.id);
+    let target = null;
+    let remaining;
+    if (!isNeon) {
+      const db = readLocal();
+      db.broadcastTeams = Array.isArray(db.broadcastTeams) ? db.broadcastTeams : [];
+      target = db.broadcastTeams.find((t) => Number(t.id) === id) || null;
+      if (!target) return res.status(404).json({ error: 'فريق الإذاعة غير موجود' });
+      db.broadcastTeams = db.broadcastTeams.filter((t) => Number(t.id) !== id);
+      writeLocal(db);
+      remaining = db.broadcastTeams.map(mapBroadcastTeam);
+    } else {
+      const p = getPool();
+      const ex = await p.query('SELECT * FROM broadcast_teams WHERE id=$1 LIMIT 1', [id]);
+      if (!ex.rows[0]) return res.status(404).json({ error: 'فريق الإذاعة غير موجود' });
+      target = mapBroadcastTeam(ex.rows[0]);
+      await p.query('DELETE FROM broadcast_teams WHERE id=$1', [id]);
+      remaining = await listBroadcastTeamsSafe();
+    }
+
+    await recordAuditLog(actor, {
+      category: 'broadcasts',
+      action: 'broadcast_team.delete',
+      actionLabel: 'حذف فريق إذاعة مدرسية',
+      targetType: 'broadcast_team',
+      targetId: id,
+      targetName: target?.name || `#${id}`,
+      details: `تم حذف فريق الإذاعة (${target?.scheduleDay || ''})`,
+    });
+    res.json({ teams: remaining });
+  } catch (err) {
+    console.error('Delete broadcast team error:', err);
+    res.status(500).json({ error: 'تعذر حذف فريق الإذاعة' });
   }
 });
 
