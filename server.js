@@ -2868,8 +2868,12 @@ app.post('/api/complaints', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
+    const sysSettings = await getSystemSettingsSafe();
     if (isExemptUnit(u)) {
       return res.status(403).json({ error: 'حسابات قسم المستثنى غير مصرح لها بتقديم الشكاوى' });
+    }
+    if (isBroadcastRestrictedMember(u, sysSettings)) {
+      return res.status(403).json({ error: 'حسابات لجنة أو رتبة الإذاعة المدرسية غير مصرح لها بتقديم الشكاوى' });
     }
     const { targetStudentName, reason, details } = req.body || {};
     if (!String(targetStudentName || '').trim() || !String(reason || '').trim()) {
@@ -2998,9 +3002,13 @@ app.post('/api/suggestions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
+    const sysSettings = await getSystemSettingsSafe();
     if (isExemptUnit(u)) {
       return res.status(403).json({ error: 'حسابات قسم المستثنى غير مصرح لها بتقديم الاقتراحات' });
-      }
+    }
+    if (isBroadcastRestrictedMember(u, sysSettings)) {
+      return res.status(403).json({ error: 'حسابات لجنة أو رتبة الإذاعة المدرسية غير مصرح لها بتقديم الاقتراحات' });
+    }
     const { title, details } = req.body || {};
     if (!String(title || '').trim()) return res.status(400).json({ error: 'يرجى كتابة الاقتراح' });
     if (!isNeon) {
@@ -3091,14 +3099,17 @@ app.post('/api/initiatives', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
+    const sysSettings = await getSystemSettingsSafe();
     if (isExemptUnit(u)) {
       return res.status(403).json({ error: 'حسابات قسم المستثنى غير مصرح لها بتقديم أفكار المبادرات' });
+    }
+    if (isBroadcastRestrictedMember(u, sysSettings)) {
+      return res.status(403).json({ error: 'حسابات لجنة أو رتبة الإذاعة المدرسية غير مصرح لها بتقديم أفكار المبادرات' });
     }
     const { title, category, targetUnit, resources, expectedImpact, details } = req.body || {};
     if (!String(title || '').trim()) {
       return res.status(400).json({ error: 'يرجى كتابة عنوان فكرة المبادرة' });
     }
-    const sysSettings = await getSystemSettingsSafe();
     const allowedUnits = sysSettings.unitDefinitions
       .map((item) => item.key)
       .filter((k) => k !== 'exempt' && k !== 'command');
@@ -4070,8 +4081,14 @@ app.get('/api/broadcast-participations', requireAuth, async (req, res) => {
     const participations = canManage
       ? allParticipations
       : allParticipations.filter((item) => item.studentId === user.id);
+    const myBroadcastIds = new Set(
+      allParticipations.filter((item) => item.studentId === user.id).map((item) => item.broadcastId)
+    );
+    const assignedBroadcasts = allBroadcasts
+      .filter((b) => myBroadcastIds.has(b.id))
+      .sort((a, b) => b.id - a.id);
 
-    res.json({ upcomingBroadcasts, participations, eligibility });
+    res.json({ upcomingBroadcasts, participations, assignedBroadcasts, eligibility });
   } catch {
     res.status(500).json({ error: 'تعذر جلب بيانات المشاركة في الإذاعة' });
   }
@@ -4083,6 +4100,12 @@ app.post('/api/broadcast-participations', requireAuth, async (req, res) => {
     const user = req.user;
     if (isExemptUnit(user)) {
       return res.status(403).json({ error: 'حسابات قسم مستثنى غير مخوّلة بالتقديم لفقرات الإذاعة' });
+    }
+    const sysSettingsPre = await getSystemSettingsSafe();
+    if (isBroadcastRestrictedMember(user, sysSettingsPre)) {
+      return res.status(403).json({
+        error: 'حسابات لجنة أو رتبة الإذاعة المدرسية مخصصة لاستعراض التكليفات في قائمة إذاعتي ولا تتاح لها صفحات التقديم',
+      });
     }
     const { broadcastId, segmentKey } = req.body || {};
     const segMeta = BROADCAST_SEGMENT_OPTIONS.find((s) => s.key === segmentKey);
@@ -4414,30 +4437,55 @@ app.post('/api/broadcast-participations/:id/excuse', requireAuth, async (req, re
         ? Array.from({ length: total - 1 }, (_, i) => (sourceIdx + 1 + i) % total)
         : Array.from({ length: total }, (_, i) => i);
 
+    const isCandidateEligible = (m) => {
+      const u = usersById.get(m.userId);
+      if (!u || !u.isActive || u.unit === 'exempt' || isMgmt(u.role, sysSettings)) return null;
+      if (u.id === prev.studentId || u.id === prev.transferredFromId || bookedIds.has(u.id)) return null;
+      return u;
+    };
+
     for (const tIdx of offsets) {
       const candidateTeam = sortedTeams[tIdx];
-      const ranked = (candidateTeam.members || [])
+      const exactMatches = (candidateTeam.members || [])
         .map((m, order) => {
-          const u = usersById.get(m.userId);
-          if (!u || !u.isActive || u.unit === 'exempt' || isMgmt(u.role, sysSettings)) return null;
-          if (u.id === prev.studentId || bookedIds.has(u.id)) return null;
-          const rank =
-            m.roleKey === prev.segmentKey ? 0 : m.roleKey === 'backup' ? 1 : m.roleKey === 'presenter' ? 2 : 3;
-          return { u, rank, order };
+          if (m.roleKey !== prev.segmentKey) return null;
+          const u = isCandidateEligible(m);
+          return u ? { u, order } : null;
         })
         .filter(Boolean)
-        .sort((a, b) => a.rank - b.rank || a.order - b.order);
+        .sort((a, b) => a.order - b.order);
 
-      if (ranked.length > 0) {
-        chosenUser = ranked[0].u;
+      if (exactMatches.length > 0) {
+        chosenUser = exactMatches[0].u;
         chosenTeam = candidateTeam;
         break;
       }
     }
 
     if (!chosenUser || !chosenTeam) {
+      for (const tIdx of offsets) {
+        const candidateTeam = sortedTeams[tIdx];
+        const ranked = (candidateTeam.members || [])
+          .map((m, order) => {
+            const u = isCandidateEligible(m);
+            if (!u) return null;
+            const rank = m.roleKey === 'backup' ? 1 : m.roleKey === 'presenter' ? 2 : 3;
+            return { u, rank, order };
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.rank - b.rank || a.order - b.order);
+
+        if (ranked.length > 0) {
+          chosenUser = ranked[0].u;
+          chosenTeam = candidateTeam;
+          break;
+        }
+      }
+    }
+
+    if (!chosenUser || !chosenTeam) {
       return res.status(400).json({
-        error: 'لا يوجد طالب متاح في الفرق التالية لاستلام هذه الفقرة (جميع الأعضاء إما موقوفون أو مشاركون بالفعل)',
+        error: 'لا يوجد طالب متاح لقائل هذه الفقرة في الفرق التالية (جميع الأعضاء إما موقوفون أو مشاركون أو اعتذروا بالفعل)',
       });
     }
 
@@ -5899,6 +5947,10 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
     const user = req.user;
     if (isExemptUnit(user)) {
       return res.status(403).json({ error: 'الدردشة العامة غير متاحة لحسابات قسم مستثنى' });
+    }
+    const sysSettingsChat = await getSystemSettingsSafe();
+    if (isBroadcastRestrictedMember(user, sysSettingsChat)) {
+      return res.status(403).json({ error: 'الدردشة العامة غير متاحة لحسابات لجنة أو رتبة الإذاعة المدرسية' });
     }
     const settings = await getChatSettings();
     if (settings.mutedAll && !canModerateChat(user)) {
@@ -8124,6 +8176,200 @@ app.delete('/api/broadcast-teams/:id', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Delete broadcast team error:', err);
     res.status(500).json({ error: 'تعذر حذف فريق الإذاعة' });
+  }
+});
+
+app.post('/api/broadcast-teams/:id/assign-broadcast', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const actor = req.user;
+    if (!hasPerm(actor, 'manage_broadcasts')) {
+      return res.status(403).json({ error: 'إسناد الإذاعات للفرق مخصص لأصحاب صلاحية الإذاعة فقط' });
+    }
+    const teamId = Number(req.params.id);
+    const broadcastId = Number(req.body?.broadcastId);
+    if (!Number.isInteger(teamId) || teamId <= 0 || !Number.isInteger(broadcastId) || broadcastId <= 0) {
+      return res.status(400).json({ error: 'يرجى تحديد الفريق والإذاعة المطلوبة' });
+    }
+    const sysSettings = await getSystemSettingsSafe();
+    const teams = await listBroadcastTeamsSafe();
+    const team = teams.find((t) => Number(t.id) === teamId) || null;
+    if (!team) {
+      return res.status(404).json({ error: 'فريق الإذاعة غير موجود' });
+    }
+
+    let allUsers = [];
+    let allBroadcasts = [];
+    let existingParts = [];
+    if (!isNeon) {
+      const db = readLocal();
+      allUsers = db.users || [];
+      allBroadcasts = db.broadcasts || [];
+      existingParts = db.broadcastParticipations || [];
+    } else {
+      const p = getPool();
+      const [uRes, bRes, pRes] = await Promise.all([
+        p.query('SELECT * FROM users ORDER BY id ASC'),
+        p.query('SELECT * FROM broadcasts ORDER BY id DESC'),
+        p.query('SELECT * FROM broadcast_participations ORDER BY id DESC'),
+      ]);
+      allUsers = uRes.rows.map(mapUser);
+      allBroadcasts = bRes.rows.map(mapBroadcast);
+      existingParts = pRes.rows.map(mapBroadcastParticipation);
+    }
+
+    const broadcast = allBroadcasts.find((b) => Number(b.id) === broadcastId) || null;
+    if (!broadcast) {
+      return res.status(404).json({ error: 'الإذاعة المحددة غير موجودة' });
+    }
+    if (broadcast.status === 'aired') {
+      return res.status(400).json({ error: 'هذه الإذاعة تم تنفيذها بالفعل ولا يمكن إسنادها كإذاعة غير منفذة' });
+    }
+
+    const userById = new Map(allUsers.map((u) => [Number(u.id), u]));
+    const presentersText = (team.members || [])
+      .map((m) => {
+        const mu = userById.get(Number(m.userId));
+        if (!mu) return null;
+        return `${BROADCAST_ROLE_DISPLAY_LABELS[m.roleKey] || 'مشارك'}: ${mu.fullName}`;
+      })
+      .filter(Boolean)
+      .join(' · ');
+
+    const eligibleMembers = (team.members || []).filter((m) => {
+      const mu = userById.get(Number(m.userId));
+      return Boolean(mu && mu.isActive && mu.unit !== 'exempt' && !isMgmt(mu.role, sysSettings));
+    });
+
+    const lockedParts = existingParts.filter(
+      (part) => Number(part.broadcastId) === broadcast.id && part.attendanceStatus !== 'registered'
+    );
+    const usedSegments = new Set(lockedParts.map((part) => part.segmentKey));
+    const assignedStudentIds = new Set(lockedParts.map((part) => Number(part.studentId)));
+    const validSegSet = new Set(BROADCAST_SEGMENT_OPTIONS.map((s) => s.key));
+    const plannedAssignments = [];
+
+    for (const m of eligibleMembers) {
+      if (assignedStudentIds.has(Number(m.userId))) continue;
+      if (validSegSet.has(m.roleKey) && !usedSegments.has(m.roleKey)) {
+        const mu = userById.get(Number(m.userId));
+        const segMeta = BROADCAST_SEGMENT_OPTIONS.find((s) => s.key === m.roleKey);
+        if (mu && segMeta) {
+          usedSegments.add(segMeta.key);
+          assignedStudentIds.add(Number(mu.id));
+          plannedAssignments.push({ user: mu, segmentKey: segMeta.key, segmentLabel: segMeta.label });
+        }
+      }
+    }
+    for (const m of eligibleMembers) {
+      if (assignedStudentIds.has(Number(m.userId)) || m.roleKey === 'backup') continue;
+      const openSeg = BROADCAST_SEGMENT_OPTIONS.find((s) => !usedSegments.has(s.key));
+      if (!openSeg) break;
+      const mu = userById.get(Number(m.userId));
+      if (mu) {
+        usedSegments.add(openSeg.key);
+        assignedStudentIds.add(Number(mu.id));
+        plannedAssignments.push({ user: mu, segmentKey: openSeg.key, segmentLabel: openSeg.label });
+      }
+    }
+
+    const todayDate = getRiyadhTodayDate();
+    let updatedBroadcast = broadcast;
+    if (!isNeon) {
+      const db = readLocal();
+      const bIdx = (db.broadcasts || []).findIndex((b) => Number(b.id) === broadcast.id);
+      if (bIdx === -1) return res.status(404).json({ error: 'الإذاعة المحددة غير موجودة' });
+      db.broadcasts[bIdx] = {
+        ...db.broadcasts[bIdx],
+        teamId: team.id,
+        teamName: team.name,
+        presenters: presentersText || db.broadcasts[bIdx].presenters,
+      };
+      updatedBroadcast = db.broadcasts[bIdx];
+      db.broadcastParticipations = (db.broadcastParticipations || []).filter(
+        (part) => !(Number(part.broadcastId) === broadcast.id && part.attendanceStatus === 'registered')
+      );
+      for (const item of plannedAssignments) {
+        db.counters.broadcastParticipations = (db.counters.broadcastParticipations || 0) + 1;
+        db.broadcastParticipations.unshift({
+          id: db.counters.broadcastParticipations,
+          broadcastId: broadcast.id,
+          broadcastTitle: broadcast.title,
+          broadcastAirDate: broadcast.airDate,
+          studentId: item.user.id,
+          studentName: item.user.fullName,
+          studentCode: item.user.memberCode,
+          studentUnit: item.user.unit,
+          segmentKey: item.segmentKey,
+          segmentLabel: item.segmentLabel,
+          attendanceStatus: 'registered',
+          deductedPoints: 0,
+          disciplineLogId: null,
+          markedByName: null,
+          markedAt: null,
+          appliedDate: todayDate,
+          transferredFromId: null,
+          transferredFromName: null,
+          transferredToTeamName: null,
+          transferredAt: null,
+          createdAt: new Date().toISOString(),
+        });
+      }
+      writeLocal(db);
+    } else {
+      const p = getPool();
+      const updRes = await p.query(
+        'UPDATE broadcasts SET team_id=$1, team_name=$2, presenters=$3 WHERE id=$4 RETURNING *',
+        [team.id, team.name, presentersText || broadcast.presenters, broadcast.id]
+      );
+      if (updRes.rows[0]) updatedBroadcast = mapBroadcast(updRes.rows[0]);
+      await p.query(
+        "DELETE FROM broadcast_participations WHERE broadcast_id=$1 AND attendance_status='registered'",
+        [broadcast.id]
+      );
+      for (const item of plannedAssignments) {
+        await p.query(
+          `INSERT INTO broadcast_participations
+           (broadcast_id, broadcast_title, broadcast_air_date, student_id, student_name, student_code, student_unit, segment_key, segment_label, attendance_status, deducted_points, discipline_log_id, marked_by_name, marked_at, applied_date)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+          [
+            broadcast.id,
+            broadcast.title,
+            broadcast.airDate,
+            item.user.id,
+            item.user.fullName,
+            item.user.memberCode,
+            item.user.unit,
+            item.segmentKey,
+            item.segmentLabel,
+            'registered',
+            0,
+            null,
+            null,
+            null,
+            todayDate,
+          ]
+        );
+      }
+    }
+
+    await recordAuditLog(actor, {
+      category: 'broadcasts',
+      action: 'broadcast.assign_team',
+      actionLabel: 'إسناد إذاعة غير منفذة لفريق إذاعي',
+      targetType: 'broadcast',
+      targetId: updatedBroadcast.id,
+      targetName: updatedBroadcast.title,
+      details: `الفريق: ${team.name} · تم توزيع ${plannedAssignments.length} فقرات على الطلاب`,
+    });
+    res.json({
+      broadcast: updatedBroadcast,
+      assignedCount: plannedAssignments.length,
+      message: `تم إسناد إذاعة «${updatedBroadcast.title}» إلى ${team.name} وتوزيع ${plannedAssignments.length} فقرات على الأعضاء`,
+    });
+  } catch (err) {
+    console.error('Assign broadcast to team error:', err);
+    res.status(500).json({ error: 'تعذر إسناد الإذاعة للفريق' });
   }
 });
 
