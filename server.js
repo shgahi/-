@@ -20,13 +20,15 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
 
 const PORT = Number(process.env.PORT) || 3000;
-const JWT_SECRET = process.env.JWT_SECRET || 'student-activity-dev-secret-change-in-prod';
+const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
 const isNeon = Boolean(DATABASE_URL);
 const DB_FILE = path.join(__dirname, 'activity-db.json');
 
 const MANAGEMENT_ROLES = ['president', 'vice_president', 'teacher'];
 const ALLOWED_ROLES = ['president', 'vice_president', 'teacher', 'officer', 'broadcast_member', 'student', 'member'];
+const normalizeSystemBranch = (raw) => (raw === 'system' ? 'system' : 'activity');
+const SYSTEM_BRANCH_ALLOWED_PATH_RE = /^\/api\/(?:auth\/me|users(?:\/\d+)?|settings)\/?$/;
 const DEFAULT_UNIT_DEFINITIONS = [
   { key: 'command', label: 'القيادة العليا' },
   { key: 'officers', label: 'الضباط' },
@@ -48,30 +50,43 @@ const DEFAULT_ROLE_DEFINITIONS = [
 const ALL_PERMISSIONS = [
   'manage_directory',
   'manage_broadcasts',
+  'manage_broadcast_teams',
+  'manage_broadcast_attendance',
   'manage_activities',
   'manage_reports',
   'manage_groups',
   'manage_discipline',
+  'manage_warnings',
+  'view_monitoring',
+  'view_leaderboard',
   'award_badges',
   'manage_certificates',
   'manage_wheel',
   'review_submissions',
   'issue_directives',
   'moderate_chat',
+  'view_audit_logs',
+  'manage_settings',
 ];
 const DEFAULT_ROLE_PERMISSIONS = {
   president: [...ALL_PERMISSIONS],
   vice_president: [...ALL_PERMISSIONS],
-  teacher: [],
+  teacher: ['view_audit_logs'],
   officer: [],
   broadcast_member: [],
   student: [],
   member: [],
 };
 const EXEMPT_ALLOWED_ROLES = ['student', 'teacher'];
-const EXEMPT_PERMISSIONS = ['manage_reports', 'manage_broadcasts'];
+const EXEMPT_PERMISSIONS = [
+  'manage_reports',
+  'manage_broadcasts',
+  'manage_broadcast_teams',
+  'manage_broadcast_attendance',
+];
 
 const isMgmt = (role, settings) => {
+  if (role === 'president') return true;
   if (settings && Array.isArray(settings.roleDefinitions) && settings.roleDefinitions.length > 0) {
     const found = settings.roleDefinitions.find((r) => r.key === role);
     if (found) return Boolean(found.isManagement);
@@ -89,9 +104,10 @@ const isBroadcastRestrictedMember = (user, settings) => {
   return false;
 };
 const isSupremePresident = (user) => Boolean(user && user.username === 'president');
-const canViewAuditLogs = (user) => Boolean(user && (user.role === 'president' || user.role === 'teacher'));
+const canViewAuditLogs = (user) =>
+  Boolean(user && !isExemptUnit(user) && (isSupremePresident(user) || hasPerm(user, 'view_audit_logs')));
 const canManageWarnings = (user) =>
-  Boolean(user && (hasPerm(user, 'manage_discipline') || hasPerm(user, 'issue_directives')));
+  Boolean(user && !isExemptUnit(user) && (isSupremePresident(user) || hasPerm(user, 'manage_warnings')));
 const canModerateChat = (user) => hasPerm(user, 'moderate_chat');
 const canManageSystemSettings = (user, settings) => {
   if (!user) return false;
@@ -102,6 +118,7 @@ const canManageSystemSettings = (user, settings) => {
     : DEFAULT_ROLE_PERMISSIONS[user.role] || [];
   return (
     ALL_PERMISSIONS.every((p) => perms.includes(p)) ||
+    perms.includes('manage_settings') ||
     perms.includes('manage_broadcasts') ||
     perms.includes('manage_reports') ||
     perms.includes('manage_directory') ||
@@ -382,7 +399,13 @@ function computeLeaderboard(users, submissions, settings) {
     }
   }
   const ranked = (users || [])
-    .filter((u) => !isMgmt(u.role, settings) && u.unit !== 'exempt' && Boolean(u.isActive ?? u.is_active ?? true))
+    .filter(
+      (u) =>
+        !isMgmt(u.role, settings) &&
+        u.unit !== 'exempt' &&
+        !isBroadcastRestrictedMember(u, settings) &&
+        Boolean(u.isActive ?? u.is_active ?? true)
+    )
     .sort((a, b) => {
       const ptsDiff = Number(b.points || 0) - Number(a.points || 0);
       if (ptsDiff !== 0) return ptsDiff;
@@ -616,7 +639,7 @@ async function generateProgramReportWithAI(title, executors, executionDate) {
 }
 
 
-async function runGroqJsonPrompt(systemPrompt, userPrompt) {
+async function runGroqJsonPrompt(systemPrompt, userPrompt, opts) {
   const apiKey = (process.env.GROQ_API_KEY || '').trim();
   if (!apiKey) throw new Error('NO_GROQ_KEY');
 
@@ -662,7 +685,7 @@ async function runGroqJsonPrompt(systemPrompt, userPrompt) {
         },
         body: JSON.stringify({
           model: modelId,
-          temperature: 0.6,
+          temperature: opts && typeof opts.temperature === 'number' ? opts.temperature : 0.6,
           ...(useJsonMode ? { response_format: { type: 'json_object' } } : {}),
           messages: [
             { role: 'system', content: systemPrompt },
@@ -742,12 +765,36 @@ function getPool() {
   return pool;
 }
 
+function buildSystemBranchSeedUser() {
+  const now = new Date().toISOString();
+  return {
+    id: 1,
+    memberCode: 'CMD-001',
+    loginCode: '245662',
+    username: 'president',
+    fullName: 'عبدالرحمن نسيم',
+    passwordHash: bcrypt.hashSync('Admin@123', 10),
+    role: 'president',
+    unit: 'command',
+    title: 'الرئيس المؤسس',
+    phone: '0551001001',
+    gradeOrDept: 'القيادة العليا',
+    points: 0,
+    isActive: true,
+    permissions: [...ALL_PERMISSIONS],
+    badges: [],
+    createdAt: now,
+  };
+}
+
 function createInitialData() {
   const now = new Date().toISOString();
   const adminHash = bcrypt.hashSync('Admin@123', 10);
+  const sysSeed = buildSystemBranchSeedUser();
   return {
     counters: {
       users: 2,
+      systemUsers: 1,
       activities: 2,
       tasks: 0,
       broadcasts: 1,
@@ -766,7 +813,9 @@ function createInitialData() {
       broadcastParticipations: 0,
       auditLogs: 0,
       studentWarnings: 0,
+      broadcastTeams: 0,
     },
+    systemUsers: [{ ...sysSeed, id: 1, createdAt: now }],
     users: [
       {
         id: 1,
@@ -907,7 +956,9 @@ function createInitialData() {
     studentWarnings: [],
     broadcastTeams: [],
     systemSettings: { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: now },
+    systemBranchSettings: { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: now },
     permissionsV2Upgraded: true,
+    permissionsV3Upgraded: true,
     broadcastCatalogV1Upgraded: true,
   };
 }
@@ -921,6 +972,7 @@ function readLocal() {
   const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
   parsed.counters = {
     users: 0,
+    systemUsers: 0,
     activities: 0,
     tasks: 0,
     broadcasts: 0,
@@ -1003,6 +1055,9 @@ function readLocal() {
   parsed.studentWarnings = Array.isArray(parsed.studentWarnings) ? parsed.studentWarnings : [];
   parsed.broadcastTeams = Array.isArray(parsed.broadcastTeams) ? parsed.broadcastTeams : [];
   parsed.systemSettings = normalizeSystemSettings(parsed.systemSettings);
+  parsed.systemBranchSettings = normalizeSystemSettings(parsed.systemBranchSettings || DEFAULT_SYSTEM_SETTINGS);
+
+  let dirty = false;
   if (!parsed.permissionsV2Upgraded) {
     const legacySix = [
       'manage_directory',
@@ -1021,7 +1076,55 @@ function readLocal() {
       }
     }
     parsed.permissionsV2Upgraded = true;
-    writeLocal(parsed);
+    dirty = true;
+  }
+  if (!parsed.permissionsV3Upgraded) {
+    const v2Twelve = [
+      'manage_directory',
+      'manage_broadcasts',
+      'manage_activities',
+      'manage_reports',
+      'manage_groups',
+      'manage_discipline',
+      'award_badges',
+      'manage_certificates',
+      'manage_wheel',
+      'review_submissions',
+      'issue_directives',
+      'moderate_chat',
+    ];
+    for (const u of parsed.users) {
+      if (u.unit === 'exempt') continue;
+      const base = Array.isArray(u.permissions) ? [...u.permissions] : [...(DEFAULT_ROLE_PERMISSIONS[u.role] || [])];
+      const next = new Set(base);
+      if (u.username === 'president' || ((u.role === 'president' || u.role === 'vice_president') && v2Twelve.every((p) => next.has(p)))) {
+        for (const p of ALL_PERMISSIONS) next.add(p);
+      } else {
+        if (next.has('manage_broadcasts')) {
+          next.add('manage_broadcast_teams');
+          next.add('manage_broadcast_attendance');
+        }
+        if (next.has('manage_discipline') || next.has('issue_directives')) {
+          next.add('manage_warnings');
+        }
+        if (next.has('manage_reports')) {
+          next.add('view_monitoring');
+        }
+        if (u.role === 'teacher' || u.role === 'president') {
+          next.add('view_audit_logs');
+        }
+        if (next.has('award_badges')) {
+          next.add('view_leaderboard');
+        }
+        if (isMgmt(u.role, parsed.systemSettings)) {
+          next.add('view_leaderboard');
+          next.add('manage_settings');
+        }
+      }
+      u.permissions = Array.from(next);
+    }
+    parsed.permissionsV3Upgraded = true;
+    dirty = true;
   }
   if (!parsed.broadcastCatalogV1Upgraded) {
     const sys = parsed.systemSettings;
@@ -1053,8 +1156,40 @@ function readLocal() {
       });
     }
     parsed.broadcastCatalogV1Upgraded = true;
-    writeLocal(parsed);
+    dirty = true;
   }
+
+  let systemUsers = Array.isArray(parsed.systemUsers)
+    ? parsed.systemUsers.map((u) => ({ title: '', ...u, badges: parseBadgesJson(u.badges) }))
+    : [];
+  if (systemUsers.length === 0) {
+    systemUsers = [{ ...buildSystemBranchSeedUser(), id: 1, createdAt: new Date().toISOString() }];
+    parsed.counters.systemUsers = Math.max(1, Number(parsed.counters.systemUsers || 0));
+    dirty = true;
+  } else {
+    let hasPres = false;
+    for (const su of systemUsers) {
+      if (su.username === 'president') {
+        hasPres = true;
+        if (!su.loginCode) { su.loginCode = '245662'; dirty = true; }
+        if (!su.isActive) { su.isActive = true; dirty = true; }
+        su.permissions = [...ALL_PERMISSIONS];
+      }
+    }
+    if (!hasPres) {
+      const nextSysId = systemUsers.reduce((m, u) => Math.max(m, Number(u.id || 0)), 0) + 1;
+      systemUsers.unshift({ ...buildSystemBranchSeedUser(), id: nextSysId, createdAt: new Date().toISOString() });
+      parsed.counters.systemUsers = Math.max(Number(parsed.counters.systemUsers || 0), nextSysId);
+      dirty = true;
+    }
+    const maxSysId = systemUsers.reduce((m, u) => Math.max(m, Number(u.id || 0)), 0);
+    if (Number(parsed.counters.systemUsers || 0) < maxSysId) {
+      parsed.counters.systemUsers = maxSysId;
+      dirty = true;
+    }
+  }
+  parsed.systemUsers = systemUsers;
+  if (dirty) writeLocal(parsed);
   return parsed;
 }
 
@@ -1093,6 +1228,24 @@ async function ensureReady() {
         ALTER TABLE users ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT '';
         ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS badges_json TEXT NOT NULL DEFAULT '[]';
+        CREATE TABLE IF NOT EXISTS system_users (
+          id SERIAL PRIMARY KEY,
+          member_code TEXT NOT NULL UNIQUE,
+          login_code TEXT NOT NULL DEFAULT '',
+          username TEXT NOT NULL UNIQUE,
+          full_name TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL,
+          unit TEXT NOT NULL,
+          title TEXT NOT NULL DEFAULT '',
+          phone TEXT NOT NULL DEFAULT '',
+          grade_or_dept TEXT NOT NULL DEFAULT '',
+          points INTEGER NOT NULL DEFAULT 0,
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          permissions JSONB,
+          badges_json TEXT NOT NULL DEFAULT '[]',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
         CREATE TABLE IF NOT EXISTS activities (
           id SERIAL PRIMARY KEY,
           title TEXT NOT NULL,
@@ -1473,6 +1626,66 @@ async function ensureReady() {
         );
       }
 
+      // Seed isolated System branch ('النظام') with ONLY Founding President عبدالرحمن نسيم
+      const sysUsersCountRes = await p.query('SELECT COUNT(*)::int AS cnt FROM system_users');
+      const sysPresident = buildSystemBranchSeedUser();
+      if (Number(sysUsersCountRes.rows[0]?.cnt || 0) === 0) {
+        await p.query(
+          `INSERT INTO system_users (member_code, login_code, username, full_name, password_hash, role, unit, title, phone, grade_or_dept, points, is_active, permissions)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
+           ON CONFLICT (username) DO NOTHING`,
+          [
+            sysPresident.memberCode,
+            sysPresident.loginCode,
+            sysPresident.username,
+            sysPresident.fullName,
+            sysPresident.passwordHash,
+            sysPresident.role,
+            sysPresident.unit,
+            sysPresident.title,
+            sysPresident.phone,
+            sysPresident.gradeOrDept,
+            sysPresident.points,
+            sysPresident.isActive,
+            JSON.stringify(sysPresident.permissions || ALL_PERMISSIONS),
+          ]
+        );
+      } else {
+        const existingSysPres = await p.query(
+          "SELECT id, login_code, is_active FROM system_users WHERE username = 'president' LIMIT 1"
+        );
+        if (existingSysPres.rows.length === 0) {
+          await p.query(
+            `INSERT INTO system_users (member_code, login_code, username, full_name, password_hash, role, unit, title, phone, grade_or_dept, points, is_active, permissions)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
+             ON CONFLICT DO NOTHING`,
+            [
+              sysPresident.memberCode,
+              sysPresident.loginCode,
+              sysPresident.username,
+              sysPresident.fullName,
+              sysPresident.passwordHash,
+              sysPresident.role,
+              sysPresident.unit,
+              sysPresident.title,
+              sysPresident.phone,
+              sysPresident.gradeOrDept,
+              sysPresident.points,
+              sysPresident.isActive,
+              JSON.stringify(sysPresident.permissions || ALL_PERMISSIONS),
+            ]
+          );
+        } else {
+          const row = existingSysPres.rows[0];
+          if (!row.login_code || !String(row.login_code).trim()) {
+            await p.query('UPDATE system_users SET login_code = $1 WHERE id = $2', [sysPresident.loginCode, row.id]);
+          }
+          if (!row.is_active) {
+            await p.query('UPDATE system_users SET is_active = TRUE WHERE id = $1', [row.id]);
+          }
+        }
+      }
+
       await p.query(`
         CREATE TABLE IF NOT EXISTS app_meta (
           key TEXT PRIMARY KEY,
@@ -1516,6 +1729,76 @@ async function ensureReady() {
           "INSERT INTO app_meta (key, value) VALUES ('permissions_v2_upgraded', '1') ON CONFLICT (key) DO NOTHING"
         );
       }
+
+      const metaV3 = await p.query("SELECT value FROM app_meta WHERE key = 'permissions_v3_upgraded' LIMIT 1");
+      if (metaV3.rows.length === 0) {
+        const v2Twelve = [
+          'manage_directory',
+          'manage_broadcasts',
+          'manage_activities',
+          'manage_reports',
+          'manage_groups',
+          'manage_discipline',
+          'award_badges',
+          'manage_certificates',
+          'manage_wheel',
+          'review_submissions',
+          'issue_directives',
+          'moderate_chat',
+        ];
+        const sysResV3 = await p.query('SELECT data FROM system_settings WHERE id = 1 LIMIT 1');
+        const normSettingsV3 = normalizeSystemSettings(sysResV3.rows[0]?.data);
+        const allPgUsers = await p.query("SELECT id, username, role, unit, permissions FROM users WHERE unit <> 'exempt'");
+        for (const row of allPgUsers.rows) {
+          let base = [...(DEFAULT_ROLE_PERMISSIONS[row.role] || [])];
+          if (Array.isArray(row.permissions)) {
+            base = row.permissions;
+          } else if (typeof row.permissions === 'string') {
+            try {
+              const parsedPerms = JSON.parse(row.permissions);
+              if (Array.isArray(parsedPerms)) base = parsedPerms;
+            } catch {
+              // keep default
+            }
+          }
+          const next = new Set(base);
+          if (
+            row.username === 'president' ||
+            ((row.role === 'president' || row.role === 'vice_president') && v2Twelve.every((perm) => next.has(perm)))
+          ) {
+            for (const perm of ALL_PERMISSIONS) next.add(perm);
+          } else {
+            if (next.has('manage_broadcasts')) {
+              next.add('manage_broadcast_teams');
+              next.add('manage_broadcast_attendance');
+            }
+            if (next.has('manage_discipline') || next.has('issue_directives')) {
+              next.add('manage_warnings');
+            }
+            if (next.has('manage_reports')) {
+              next.add('view_monitoring');
+            }
+            if (row.role === 'teacher' || row.role === 'president') {
+              next.add('view_audit_logs');
+            }
+            if (next.has('award_badges')) {
+              next.add('view_leaderboard');
+            }
+            if (isMgmt(row.role, normSettingsV3)) {
+              next.add('view_leaderboard');
+              next.add('manage_settings');
+            }
+          }
+          await p.query('UPDATE users SET permissions = $1::jsonb WHERE id = $2', [
+            JSON.stringify(Array.from(next)),
+            row.id,
+          ]);
+        }
+        await p.query(
+          "INSERT INTO app_meta (key, value) VALUES ('permissions_v3_upgraded', '1') ON CONFLICT (key) DO NOTHING"
+        );
+      }
+
       const metaBroadcastCat = await p.query(
         "SELECT value FROM app_meta WHERE key = 'broadcast_catalog_v1_upgraded' LIMIT 1"
       );
@@ -1921,11 +2204,19 @@ const mapProgramReport = (r) => ({
   createdAt: r.created_at ? new Date(r.created_at).toISOString() : undefined,
 });
 
-const sanitizeUser = (u, viewer = null) => {
+const getPgUsersTable = (branch = 'activity') =>
+  normalizeSystemBranch(branch) === 'system' ? 'system_users' : 'users';
+
+const sanitizeUser = (u, viewer = null, settings = null, branch = 'activity') => {
   const { passwordHash: _, ...rest } = u;
+  const pointsRestricted =
+    normalizeSystemBranch(branch) === 'system' ||
+    isExemptUnit(u) ||
+    isBroadcastRestrictedMember(u, settings);
   const pub = {
     ...rest,
-    badges: parseBadgesJson(u.badges),
+    points: pointsRestricted ? 0 : Number(u.points || 0),
+    badges: pointsRestricted ? [] : parseBadgesJson(u.badges),
     permissions:
       isSupremePresident(u)
         ? [...ALL_PERMISSIONS]
@@ -1949,32 +2240,40 @@ const sanitizeUser = (u, viewer = null) => {
   };
 };
 
-async function findUserByLoginCode(code) {
+async function findUserByLoginCode(code, branch = 'activity') {
   await ensureReady();
   const clean = normalizeLoginCode(code);
   if (!clean) return null;
+  const resolvedBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
+    const db = readLocal();
+    const list = resolvedBranch === 'system' ? (db.systemUsers || []) : (db.users || []);
     return (
-      readLocal().users.find(
+      list.find(
         (u) =>
           normalizeLoginCode(u.loginCode) === clean ||
           String(u.memberCode || '').toLowerCase() === clean.toLowerCase()
       ) || null
     );
   }
+  const tableName = getPgUsersTable(resolvedBranch);
   const r = await getPool().query(
-    'SELECT * FROM users WHERE TRIM(login_code) = $1 OR LOWER(TRIM(member_code)) = LOWER($1) LIMIT 1',
+    `SELECT * FROM ${tableName} WHERE TRIM(login_code) = $1 OR LOWER(TRIM(member_code)) = LOWER($1) LIMIT 1`,
     [clean]
   );
   return r.rows[0] ? mapUser(r.rows[0]) : null;
 }
 
-async function findUserById(id) {
+async function findUserById(id, branch = 'activity') {
   await ensureReady();
+  const resolvedBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
-    return readLocal().users.find((u) => u.id === Number(id)) || null;
+    const db = readLocal();
+    const list = resolvedBranch === 'system' ? (db.systemUsers || []) : (db.users || []);
+    return list.find((u) => u.id === Number(id)) || null;
   }
-  const r = await getPool().query('SELECT * FROM users WHERE id = $1 LIMIT 1', [Number(id)]);
+  const tableName = getPgUsersTable(resolvedBranch);
+  const r = await getPool().query(`SELECT * FROM ${tableName} WHERE id = $1 LIMIT 1`, [Number(id)]);
   return r.rows[0] ? mapUser(r.rows[0]) : null;
 }
 
@@ -1983,9 +2282,18 @@ async function requireAuth(req, res, next) {
   if (!auth.startsWith('Bearer ')) return res.status(401).json({ error: 'يرجى تسجيل الدخول' });
   try {
     const payload = jwt.verify(auth.slice(7), JWT_SECRET);
-    const u = await findUserById(payload.userId);
+    const branch = normalizeSystemBranch(payload.branch);
+    const u = await findUserById(payload.userId, branch);
     if (!u || !u.isActive) return res.status(401).json({ error: 'الجلسة منتهية أو الحساب موقوف' });
-    req.user = sanitizeUser(u);
+    if (branch === 'system') {
+      const fullPath = `${req.baseUrl || ''}${req.path || ''}`;
+      if (!SYSTEM_BRANCH_ALLOWED_PATH_RE.test(fullPath)) {
+        return res.status(403).json({ error: 'هذا القسم غير متاح في فرع النظام' });
+      }
+    }
+    const sysSettings = await getSystemSettingsSafe(branch);
+    req.authBranch = branch;
+    req.user = sanitizeUser(u, null, sysSettings, branch);
     next();
   } catch {
     res.status(401).json({ error: 'رمز الجلسة غير صالح' });
@@ -2114,9 +2422,10 @@ app.post('/api/auth/login', async (req, res) => {
       });
     }
 
-    const { code, portalType } = req.body || {};
+    const { code, portalType, branch: rawBranch } = req.body || {};
+    const branch = normalizeSystemBranch(rawBranch);
     if (!String(code || '').trim()) return res.status(400).json({ error: 'يرجى إدخال رمز الدخول' });
-    const u = await findUserByLoginCode(code);
+    const u = await findUserByLoginCode(code, branch);
     if (!u) {
       const attempt = recordFailedLoginAttempt(clientKey);
       if (attempt.locked) {
@@ -2132,38 +2441,41 @@ app.post('/api/auth/login', async (req, res) => {
       });
     }
     if (!u.isActive) return res.status(403).json({ error: 'الحساب موقوف حالياً' });
-    const sysSettings = await getSystemSettingsSafe();
-    if (portalType === 'management' && !isMgmt(u.role, sysSettings)) {
-      const attempt = recordFailedLoginAttempt(clientKey);
-      if (attempt.locked) {
-        res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
-        return res.status(429).json({
-          error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
+    const sysSettings =
+      branch === 'system' ? DEFAULT_SYSTEM_SETTINGS : await getSystemSettingsSafe('activity');
+    if (branch === 'activity') {
+      if (portalType === 'management' && !isMgmt(u.role, sysSettings)) {
+        const attempt = recordFailedLoginAttempt(clientKey);
+        if (attempt.locked) {
+          res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
+          return res.status(429).json({
+            error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
+            ...attempt,
+          });
+        }
+        return res.status(403).json({
+          error: `هذا الرمز مخصص لبوابة الأفراد (الطلاب) — المتبقي ${attempt.remainingAttempts} محاولات`,
           ...attempt,
         });
       }
-      return res.status(403).json({
-        error: `هذا الرمز مخصص لبوابة الأفراد (الطلاب) — المتبقي ${attempt.remainingAttempts} محاولات`,
-        ...attempt,
-      });
-    }
-    if (portalType === 'member' && isMgmt(u.role, sysSettings)) {
-      const attempt = recordFailedLoginAttempt(clientKey);
-      if (attempt.locked) {
-        res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
-        return res.status(429).json({
-          error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
+      if (portalType === 'member' && isMgmt(u.role, sysSettings)) {
+        const attempt = recordFailedLoginAttempt(clientKey);
+        if (attempt.locked) {
+          res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
+          return res.status(429).json({
+            error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
+            ...attempt,
+          });
+        }
+        return res.status(403).json({
+          error: `هذا الرمز مخصص للإدارة والمعلمين. يرجى اختيار "دخول الإدارة" — المتبقي ${attempt.remainingAttempts} محاولات`,
           ...attempt,
         });
       }
-      return res.status(403).json({
-        error: `هذا الرمز مخصص للإدارة والمعلمين. يرجى اختيار "دخول الإدارة" — المتبقي ${attempt.remainingAttempts} محاولات`,
-        ...attempt,
-      });
     }
     clearLoginAttempts(clientKey);
-    const token = jwt.sign({ userId: u.id, role: u.role }, JWT_SECRET, { expiresIn: '7d' });
-    res.json({ token, user: sanitizeUser(u) });
+    const token = jwt.sign({ userId: u.id, username: u.username, role: u.role, branch }, JWT_SECRET, { expiresIn: '7d' });
+    res.json({ token, branch, user: sanitizeUser(u, null, sysSettings, branch) });
   } catch {
     res.status(500).json({ error: 'تعذر تسجيل الدخول' });
   }
@@ -2174,52 +2486,62 @@ app.post('/api/auth/register-member', (_req, res) => {
 });
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
-  res.json({ user: req.user });
+  const branch = req.authBranch || 'activity';
+  res.json({ branch, user: req.user });
 });
 
 app.get('/api/workspace', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const viewer = req.user;
-    const sysSettings = await getSystemSettingsSafe();
+    const sysSettings = await getSystemSettingsSafe('activity');
     const canSeeUsers =
       hasAllSixPerms(viewer) ||
       isMgmt(viewer.role, sysSettings) ||
       hasPerm(viewer, 'manage_activities') ||
       hasPerm(viewer, 'manage_discipline') ||
       hasPerm(viewer, 'manage_reports') ||
+      hasPerm(viewer, 'view_monitoring') ||
+      hasPerm(viewer, 'manage_warnings') ||
+      hasPerm(viewer, 'manage_broadcast_teams') ||
+      hasPerm(viewer, 'manage_broadcast_attendance') ||
       hasPerm(viewer, 'manage_groups') ||
       hasPerm(viewer, 'manage_certificates') ||
       hasPerm(viewer, 'manage_wheel') ||
       hasPerm(viewer, 'award_badges');
-    const canSeeBroadcasts = hasPerm(viewer, 'manage_broadcasts') || hasPerm(viewer, 'manage_reports');
-    const canSeeDiscipline = !isExemptUnit(viewer) && (hasPerm(viewer, 'manage_discipline') || hasPerm(viewer, 'manage_reports'));
-    const canReviewSubs = hasPerm(viewer, 'review_submissions') || hasPerm(viewer, 'manage_reports');
-    const canSeeReports = hasPerm(viewer, 'manage_reports');
-    const canManageCerts = hasPerm(viewer, 'manage_certificates') || hasPerm(viewer, 'manage_reports');
-    const canSeeWarnings = !isExemptUnit(viewer) && (canManageWarnings(viewer) || hasPerm(viewer, 'manage_reports'));
+    const canSeeBroadcasts =
+      hasPerm(viewer, 'manage_broadcasts') ||
+      hasPerm(viewer, 'manage_broadcast_teams') ||
+      hasPerm(viewer, 'manage_broadcast_attendance') ||
+      hasPerm(viewer, 'manage_reports') ||
+      hasPerm(viewer, 'view_monitoring');
+    const isRestricted = isExemptUnit(viewer) || isBroadcastRestrictedMember(viewer, sysSettings);
+    const canSeeDiscipline =
+      !isRestricted && (hasPerm(viewer, 'manage_discipline') || hasPerm(viewer, 'manage_reports') || hasPerm(viewer, 'view_monitoring'));
+    const canReviewSubs = hasPerm(viewer, 'review_submissions') || hasPerm(viewer, 'manage_reports') || hasPerm(viewer, 'view_monitoring');
+    const canSeeReports = hasPerm(viewer, 'manage_reports') || hasPerm(viewer, 'view_monitoring');
+    const canManageCerts = hasPerm(viewer, 'manage_certificates') || hasPerm(viewer, 'manage_reports') || hasPerm(viewer, 'view_monitoring');
+    const canSeeWarnings = !isExemptUnit(viewer) && (canManageWarnings(viewer) || hasPerm(viewer, 'manage_reports') || hasPerm(viewer, 'view_monitoring'));
+    const canSeeLeaderboard =
+      !isRestricted && (isMgmt(viewer.role, sysSettings) || hasPerm(viewer, 'view_leaderboard') || hasPerm(viewer, 'award_badges'));
 
     if (!isNeon) {
       const db = readLocal();
       const visibleUsers = canSeeUsers ? db.users : db.users.filter((u) => u.id === viewer.id);
-      const leaderboard =
-        isMgmt(viewer.role, sysSettings) && !isExemptUnit(viewer) ? computeLeaderboard(db.users, db.submissions || [], sysSettings) : [];
-      const myRank =
-        isMgmt(viewer.role, sysSettings) && !isExemptUnit(viewer)
-          ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null)
-          : null;
+      const leaderboard = canSeeLeaderboard ? computeLeaderboard(db.users, db.submissions || [], sysSettings) : [];
+      const myRank = canSeeLeaderboard ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null) : null;
       return res.json({
-        users: visibleUsers.map((u) => sanitizeUser(u, viewer)),
+        users: visibleUsers.map((u) => sanitizeUser(u, viewer, sysSettings, 'activity')),
         activities: db.activities,
         broadcasts: canSeeBroadcasts ? sortBroadcastsNewestFirst(db.broadcasts) : [],
-        disciplineLogs: isExemptUnit(viewer) ? [] : canSeeDiscipline ? db.disciplineLogs : db.disciplineLogs.filter((d) => d.userId === viewer.id),
+        disciplineLogs: isRestricted ? [] : canSeeDiscipline ? db.disciplineLogs : db.disciplineLogs.filter((d) => d.userId === viewer.id),
         directives: db.directives,
-        submissions: canReviewSubs ? db.submissions : db.submissions.filter((s) => s.studentId === viewer.id),
-        complaints: isExemptUnit(viewer) ? [] : canReviewSubs ? db.complaints : db.complaints.filter((c) => c.reporterId === viewer.id),
-        suggestions: isExemptUnit(viewer) ? [] : canReviewSubs ? db.suggestions : db.suggestions.filter((s) => s.studentId === viewer.id),
-        initiatives: canReviewSubs ? (db.initiatives || []) : (db.initiatives || []).filter((i) => i.studentId === viewer.id),
+        submissions: canReviewSubs ? db.submissions : isRestricted ? [] : db.submissions.filter((s) => s.studentId === viewer.id),
+        complaints: isRestricted ? [] : canReviewSubs ? db.complaints : db.complaints.filter((c) => c.reporterId === viewer.id),
+        suggestions: isRestricted ? [] : canReviewSubs ? db.suggestions : db.suggestions.filter((s) => s.studentId === viewer.id),
+        initiatives: canReviewSubs ? (db.initiatives || []) : isRestricted ? [] : (db.initiatives || []).filter((i) => i.studentId === viewer.id),
         programReports: canSeeReports ? (db.programReports || []) : [],
-        certificates: canManageCerts ? (db.certificates || []) : (db.certificates || []).filter((c) => c.studentId === viewer.id),
+        certificates: canManageCerts ? (db.certificates || []) : isRestricted ? [] : (db.certificates || []).filter((c) => c.studentId === viewer.id),
         warnings: isExemptUnit(viewer)
           ? []
           : canSeeWarnings
@@ -2233,7 +2555,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       canSeeUsers ? p.query('SELECT * FROM users ORDER BY id ASC') : p.query('SELECT * FROM users WHERE id=$1', [viewer.id]),
       p.query('SELECT * FROM activities ORDER BY id DESC'),
       canSeeBroadcasts ? p.query('SELECT * FROM broadcasts ORDER BY air_date DESC, id DESC') : Promise.resolve({ rows: [] }),
-      isExemptUnit(viewer)
+      isRestricted
         ? Promise.resolve({ rows: [] })
         : canSeeDiscipline
           ? p.query('SELECT * FROM discipline_logs ORDER BY id DESC')
@@ -2241,24 +2563,30 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       p.query('SELECT * FROM directives ORDER BY id DESC'),
       canReviewSubs
         ? p.query('SELECT * FROM submissions ORDER BY id DESC')
-        : p.query('SELECT * FROM submissions WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
-      isExemptUnit(viewer)
+        : isRestricted
+          ? Promise.resolve({ rows: [] })
+          : p.query('SELECT * FROM submissions WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
+      isRestricted
         ? Promise.resolve({ rows: [] })
         : canReviewSubs
           ? p.query('SELECT * FROM complaints ORDER BY id DESC')
           : p.query('SELECT * FROM complaints WHERE reporter_id=$1 ORDER BY id DESC', [viewer.id]),
-      isExemptUnit(viewer)
+      isRestricted
         ? Promise.resolve({ rows: [] })
         : canReviewSubs
           ? p.query('SELECT * FROM suggestions ORDER BY id DESC')
           : p.query('SELECT * FROM suggestions WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
       canReviewSubs
         ? p.query('SELECT * FROM initiatives ORDER BY id DESC')
-        : p.query('SELECT * FROM initiatives WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
+        : isRestricted
+          ? Promise.resolve({ rows: [] })
+          : p.query('SELECT * FROM initiatives WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
       canSeeReports ? p.query('SELECT * FROM program_reports ORDER BY id DESC') : Promise.resolve({ rows: [] }),
       canManageCerts
         ? p.query('SELECT * FROM certificates ORDER BY id DESC')
-        : p.query('SELECT * FROM certificates WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
+        : isRestricted
+          ? Promise.resolve({ rows: [] })
+          : p.query('SELECT * FROM certificates WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
       isExemptUnit(viewer)
         ? Promise.resolve({ rows: [] })
         : canSeeWarnings
@@ -2267,14 +2595,10 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       p.query('SELECT id, member_code, full_name, role, unit, grade_or_dept, points, is_active, badges_json FROM users ORDER BY id ASC'),
       p.query("SELECT student_id, status FROM submissions WHERE status = 'approved'"),
     ]);
-    const leaderboard =
-      isMgmt(viewer.role, sysSettings) && !isExemptUnit(viewer) ? computeLeaderboard(lbUR.rows, lbSubR.rows, sysSettings) : [];
-    const myRank =
-      isMgmt(viewer.role, sysSettings) && !isExemptUnit(viewer)
-        ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null)
-        : null;
+    const leaderboard = canSeeLeaderboard ? computeLeaderboard(lbUR.rows, lbSubR.rows, sysSettings) : [];
+    const myRank = canSeeLeaderboard ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null) : null;
     res.json({
-      users: uR.rows.map((r) => sanitizeUser(mapUser(r), viewer)),
+      users: uR.rows.map((r) => sanitizeUser(mapUser(r), viewer, sysSettings, 'activity')),
       activities: aR.rows.map(mapActivity),
       broadcasts: sortBroadcastsNewestFirst(bR.rows.map(mapBroadcast)),
       disciplineLogs: disR.rows.map(mapDiscipline),
@@ -2297,7 +2621,7 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const viewer = req.user;
-    const canSeeBroadcasts = hasPerm(viewer, 'manage_broadcasts');
+    const canSeeBroadcasts = hasPerm(viewer, 'manage_broadcasts') || hasPerm(viewer, 'manage_broadcast_attendance');
     let users, activities, tasks, broadcasts, disciplineLogs, directives, submissions, complaints, suggestions, initiatives;
 
     if (!isNeon) {
@@ -2366,9 +2690,12 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
       upcomingBroadcasts: canSeeBroadcasts ? broadcasts.slice(0, 4) : [],
       recentDirectives: directives.slice(0, 5),
       myTasks: tasks.filter((t) => t.assignedToId === viewer.id || t.unit === viewer.unit).slice(0, 6),
-      recentDiscipline: !isMgmt(viewer.role, sysSettings)
-        ? disciplineLogs.filter((d) => d.userId === viewer.id).slice(0, 5)
-        : disciplineLogs.slice(0, 6),
+      recentDiscipline:
+        isExemptUnit(viewer) || isBroadcastRestrictedMember(viewer, sysSettings)
+          ? []
+          : !isMgmt(viewer.role, sysSettings)
+            ? disciplineLogs.filter((d) => d.userId === viewer.id).slice(0, 5)
+            : disciplineLogs.slice(0, 6),
     });
   } catch {
     res.status(500).json({ error: 'تعذر تحميل ملخص المنظومة' });
@@ -2378,29 +2705,39 @@ app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
 app.get('/api/users', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
     const viewer = req.user;
-    const sysSettings = await getSystemSettingsSafe();
+    const sysSettings = await getSystemSettingsSafe(branch);
+    const viewerAllPerms = hasAllSixPerms(viewer);
     const canSeeUsers =
-      hasAllSixPerms(viewer) ||
-      isMgmt(viewer.role, sysSettings) ||
-      hasPerm(viewer, 'manage_activities') ||
-      hasPerm(viewer, 'manage_discipline') ||
-      hasPerm(viewer, 'manage_reports') ||
-      hasPerm(viewer, 'manage_groups') ||
-      hasPerm(viewer, 'manage_certificates') ||
-      hasPerm(viewer, 'manage_wheel') ||
-      hasPerm(viewer, 'award_badges');
+      branch === 'system'
+        ? viewerAllPerms
+        : viewerAllPerms ||
+          isMgmt(viewer.role, sysSettings) ||
+          hasPerm(viewer, 'manage_activities') ||
+          hasPerm(viewer, 'manage_discipline') ||
+          hasPerm(viewer, 'manage_reports') ||
+          hasPerm(viewer, 'view_monitoring') ||
+          hasPerm(viewer, 'manage_warnings') ||
+          hasPerm(viewer, 'manage_broadcast_teams') ||
+          hasPerm(viewer, 'manage_broadcast_attendance') ||
+          hasPerm(viewer, 'manage_groups') ||
+          hasPerm(viewer, 'manage_certificates') ||
+          hasPerm(viewer, 'manage_wheel') ||
+          hasPerm(viewer, 'award_badges');
 
     if (!isNeon) {
       const db = readLocal();
-      const visibleUsers = canSeeUsers ? db.users : db.users.filter((u) => u.id === viewer.id);
-      return res.json({ users: visibleUsers.map((u) => sanitizeUser(u, viewer)) });
+      const sourceList = branch === 'system' ? (db.systemUsers || []) : (db.users || []);
+      const visibleUsers = canSeeUsers ? sourceList : sourceList.filter((u) => u.id === viewer.id);
+      return res.json({ users: visibleUsers.map((u) => sanitizeUser(u, viewer, sysSettings, branch)) });
     }
     const p = getPool();
+    const tableName = getPgUsersTable(branch);
     const r = canSeeUsers
-      ? await p.query('SELECT * FROM users ORDER BY id ASC')
-      : await p.query('SELECT * FROM users WHERE id=$1', [viewer.id]);
-    res.json({ users: r.rows.map((row) => sanitizeUser(mapUser(row), viewer)) });
+      ? await p.query(`SELECT * FROM ${tableName} ORDER BY id ASC`)
+      : await p.query(`SELECT * FROM ${tableName} WHERE id=$1`, [viewer.id]);
+    res.json({ users: r.rows.map((row) => sanitizeUser(mapUser(row), viewer, sysSettings, branch)) });
   } catch {
     res.status(500).json({ error: 'تعذر جلب قائمة الأفراد والقيادات' });
   }
@@ -2409,11 +2746,12 @@ app.get('/api/users', requireAuth, async (req, res) => {
 app.post('/api/users', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     if (!hasAllSixPerms(actor)) {
       return res.status(403).json({ error: 'الوصول إلى الأفراد والصلاحيات يتطلب امتلاك كامل الصلاحيات الإدارية' });
     }
-    const sysSettings = await getSystemSettingsSafe();
+    const sysSettings = await getSystemSettingsSafe(branch);
     const allowedRoleKeys = new Set([
       ...ALLOWED_ROLES,
       ...sysSettings.roleDefinitions.map((r) => r.key),
@@ -2428,7 +2766,11 @@ app.post('/api/users', requireAuth, async (req, res) => {
     if (targetUnit === 'exempt' && !EXEMPT_ALLOWED_ROLES.includes(targetRole)) {
       return res.status(400).json({ error: 'قسم مستثنى يقبل صفتي طالب أو أستاذ فقط' });
     }
-    const broadcastPhoneOptional = isBroadcastRestrictedMember({ role: targetRole, unit: targetUnit }, sysSettings);
+    if (targetRole === 'president' && !isSupremePresident(actor)) {
+      return res.status(403).json({ error: 'منح رتبة رئيس النشاط مخصص للرئيس عبدالرحمن نسيم فقط' });
+    }
+    const broadcastPhoneOptional =
+      branch === 'system' || isBroadcastRestrictedMember({ role: targetRole, unit: targetUnit }, sysSettings);
     const cleanPhone = String(phone || '').trim();
     if (!String(fullName || '').trim() || !String(loginCode || '').trim() || (!broadcastPhoneOptional && !cleanPhone)) {
       return res.status(400).json({
@@ -2442,7 +2784,7 @@ app.post('/api/users', requireAuth, async (req, res) => {
     if (!cleanCode) return res.status(400).json({ error: 'يرجى إدخال رمز دخول صالح' });
     const targetIsMgmt = isMgmt(targetRole, sysSettings);
     const rand = Math.floor(1000 + Math.random() * 9000);
-    const code = String(memberCode || '').trim() || `${targetIsMgmt ? 'ADM' : 'STD'}-${rand}`;
+    const code = String(memberCode || '').trim() || `${targetIsMgmt ? 'USR' : 'STD'}-${rand}`;
     const reqUser = String(requestedUsername || '').trim().toLowerCase();
     const username = (reqUser && reqUser !== 'president') ? reqUser : `user_${cleanCode}`.toLowerCase();
     const hash = bcrypt.hashSync(cleanCode, 10);
@@ -2450,15 +2792,23 @@ app.post('/api/users', requireAuth, async (req, res) => {
       targetUnit === 'exempt'
         ? [...EXEMPT_PERMISSIONS]
         : sanitizePermissions(permissions) || (DEFAULT_ROLE_PERMISSIONS[targetRole] ?? (targetIsMgmt ? [...ALL_PERMISSIONS] : []));
+    const initialPoints =
+      branch === 'system'
+        ? 0
+        : targetIsMgmt && !broadcastPhoneOptional && targetUnit !== 'exempt'
+          ? 90
+          : 0;
 
     if (!isNeon) {
       const db = readLocal();
-      if (db.users.some((u) => normalizeLoginCode(u.loginCode) === cleanCode)) {
+      const targetList = branch === 'system' ? (db.systemUsers = db.systemUsers || []) : db.users;
+      if (targetList.some((u) => normalizeLoginCode(u.loginCode) === cleanCode)) {
         return res.status(400).json({ error: 'رمز الدخول مستخدم مسبقاً' });
       }
-      db.counters.users += 1;
+      const counterKey = branch === 'system' ? 'systemUsers' : 'users';
+      db.counters[counterKey] = (db.counters[counterKey] || 0) + 1;
       const created = {
-        id: db.counters.users,
+        id: db.counters[counterKey],
         memberCode: code,
         loginCode: cleanCode,
         username,
@@ -2469,48 +2819,53 @@ app.post('/api/users', requireAuth, async (req, res) => {
         title: String(title || '').trim(),
         phone: cleanPhone,
         gradeOrDept: String(gradeOrDept || '').trim(),
-        points: targetIsMgmt ? 90 : 0,
+        points: initialPoints,
         isActive: true,
         permissions: parsedPerms,
         badges: [],
         createdAt: new Date().toISOString(),
       };
-      db.users.push(created);
+      targetList.push(created);
       writeLocal(db);
+      if (branch === 'activity') {
+        await recordAuditLog(actor, {
+          category: 'users',
+          action: 'user.create',
+          actionLabel: 'إضافة حساب جديد',
+          targetType: 'user',
+          targetId: created.id,
+          targetName: created.fullName,
+          details: `الرتبة: ${created.role} · القسم: ${created.unit}`,
+        });
+      }
+      return res.status(201).json({ user: sanitizeUser(created, null, sysSettings, branch) });
+    }
+
+    const tableName = getPgUsersTable(branch);
+    const exists = await getPool().query(`SELECT 1 FROM ${tableName} WHERE TRIM(login_code)=$1`, [cleanCode]);
+    if (exists.rowCount > 0) return res.status(400).json({ error: 'رمز الدخول مستخدم مسبقاً' });
+
+    const r = await getPool().query(
+      `INSERT INTO ${tableName} (member_code, login_code, username, full_name, password_hash, role, unit, title, phone, grade_or_dept, points, is_active, permissions, badges_json)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,TRUE,$12::jsonb,'[]') RETURNING *`,
+      [
+        code, cleanCode, username, fullName.trim(), hash, targetRole, targetUnit,
+        String(title || '').trim(), cleanPhone, String(gradeOrDept || '').trim(),
+        initialPoints, JSON.stringify(parsedPerms),
+      ]
+    );
+    const createdUser = sanitizeUser(mapUser(r.rows[0]), null, sysSettings, branch);
+    if (branch === 'activity') {
       await recordAuditLog(actor, {
         category: 'users',
         action: 'user.create',
         actionLabel: 'إضافة حساب جديد',
         targetType: 'user',
-        targetId: created.id,
-        targetName: created.fullName,
-        details: `الرتبة: ${created.role} · القسم: ${created.unit}`,
+        targetId: createdUser.id,
+        targetName: createdUser.fullName,
+        details: `الرتبة: ${createdUser.role} · القسم: ${createdUser.unit}`,
       });
-      return res.status(201).json({ user: sanitizeUser(created) });
     }
-
-    const exists = await getPool().query('SELECT 1 FROM users WHERE TRIM(login_code)=$1', [cleanCode]);
-    if (exists.rowCount > 0) return res.status(400).json({ error: 'رمز الدخول مستخدم مسبقاً' });
-
-    const r = await getPool().query(
-      `INSERT INTO users (member_code, login_code, username, full_name, password_hash, role, unit, title, phone, grade_or_dept, points, is_active, permissions, badges_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,TRUE,$12::jsonb,'[]') RETURNING *`,
-      [
-        code, cleanCode, username, fullName.trim(), hash, targetRole, targetUnit,
-        String(title || '').trim(), cleanPhone, String(gradeOrDept || '').trim(),
-        targetIsMgmt ? 90 : 0, JSON.stringify(parsedPerms),
-      ]
-    );
-    const createdUser = sanitizeUser(mapUser(r.rows[0]));
-    await recordAuditLog(actor, {
-      category: 'users',
-      action: 'user.create',
-      actionLabel: 'إضافة حساب جديد',
-      targetType: 'user',
-      targetId: createdUser.id,
-      targetName: createdUser.fullName,
-      details: `الرتبة: ${createdUser.role} · القسم: ${createdUser.unit}`,
-    });
     res.status(201).json({ user: createdUser });
   } catch (e) {
     res.status(400).json({ error: e.message || 'تعذر إضافة الحساب' });
@@ -2520,13 +2875,14 @@ app.post('/api/users', requireAuth, async (req, res) => {
 app.patch('/api/users/:id', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     if (!hasAllSixPerms(actor)) {
       return res.status(403).json({ error: 'تعديل الأفراد والصلاحيات يتطلب امتلاك كامل الصلاحيات الإدارية' });
     }
 
     const id = Number(req.params.id);
-    const target = await findUserById(id);
+    const target = await findUserById(id, branch);
     if (!target) return res.status(404).json({ error: 'المستخدم غير موجود' });
 
     const { fullName, loginCode, role, unit, title, phone, gradeOrDept, points, isActive, permissions } = req.body || {};
@@ -2549,7 +2905,7 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
     if (role === 'president' && !actorIsSupreme) {
       return res.status(403).json({ error: 'منح رتبة رئيس النشاط مخصص للرئيس عبدالرحمن نسيم فقط' });
     }
-    const sysSettings = await getSystemSettingsSafe();
+    const sysSettings = await getSystemSettingsSafe(branch);
     const allowedRoleKeys = new Set([
       ...ALLOWED_ROLES,
       ...sysSettings.roleDefinitions.map((r) => r.key),
@@ -2566,7 +2922,7 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
     if (loginCode !== undefined) {
       cleanCode = normalizeLoginCode(loginCode);
       if (!cleanCode) return res.status(400).json({ error: 'رمز الدخول لا يمكن أن يكون فارغاً' });
-      const existingCode = await findUserByLoginCode(cleanCode);
+      const existingCode = await findUserByLoginCode(cleanCode, branch);
       if (existingCode && existingCode.id !== id) {
         return res.status(400).json({ error: 'رمز الدخول مستخدم لحساب آخر بالفعل' });
       }
@@ -2576,7 +2932,8 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
     if (!targetIsSupreme && effectiveUnit === 'exempt' && !EXEMPT_ALLOWED_ROLES.includes(effectiveRole)) {
       return res.status(400).json({ error: 'قسم مستثنى يقبل صفتي طالب أو أستاذ فقط' });
     }
-    const broadcastPhoneOptional = isBroadcastRestrictedMember({ role: effectiveRole, unit: effectiveUnit }, sysSettings);
+    const broadcastPhoneOptional =
+      branch === 'system' || isBroadcastRestrictedMember({ role: effectiveRole, unit: effectiveUnit }, sysSettings);
     if (phone !== undefined && !String(phone).trim() && !broadcastPhoneOptional) {
       return res.status(400).json({ error: 'رقم الجوال مطلوب' });
     }
@@ -2586,15 +2943,23 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
       : effectiveUnit === 'exempt'
         ? [...EXEMPT_PERMISSIONS]
         : sanitizePermissions(permissions);
-    const safePoints = points !== undefined && Number.isFinite(Number(points))
-      ? Math.max(0, Math.round(Number(points)))
-      : undefined;
+    const pointsRestrictedTarget =
+      branch === 'system' ||
+      (!targetIsSupreme &&
+        (isExemptUnit({ unit: effectiveUnit }) ||
+          isBroadcastRestrictedMember({ role: effectiveRole, unit: effectiveUnit }, sysSettings)));
+    const safePoints = pointsRestrictedTarget
+      ? 0
+      : points !== undefined && Number.isFinite(Number(points))
+        ? Math.max(0, Math.round(Number(points)))
+        : undefined;
 
     if (!isNeon) {
       const db = readLocal();
-      const idx = db.users.findIndex((u) => u.id === id);
+      const targetList = branch === 'system' ? (db.systemUsers = db.systemUsers || []) : db.users;
+      const idx = targetList.findIndex((u) => u.id === id);
       if (idx === -1) return res.status(404).json({ error: 'المستخدم غير موجود' });
-      const u = db.users[idx];
+      const u = targetList[idx];
       if (fullName !== undefined && String(fullName).trim()) u.fullName = String(fullName).trim();
       if (cleanCode !== undefined) u.loginCode = cleanCode;
       if (title !== undefined) u.title = String(title).trim();
@@ -2610,26 +2975,29 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
         u.permissions = [...ALL_PERMISSIONS];
       }
       writeLocal(db);
-      const changed = [];
-      if (safePoints !== undefined && safePoints !== target.points) changed.push(`النقاط: ${target.points} -> ${safePoints}`);
-      if (role !== undefined && role !== target.role) changed.push(`الرتبة: ${target.role} -> ${role}`);
-      if (parsedPerms !== undefined) changed.push('تحديث الصلاحيات');
-      if (isActive !== undefined && Boolean(isActive) !== target.isActive) changed.push(isActive ? 'تفعيل الحساب' : 'تعطيل الحساب');
-      if (cleanCode !== undefined && cleanCode !== target.loginCode) changed.push('تغيير رمز الدخول');
-      await recordAuditLog(actor, {
-        category: 'users',
-        action: 'user.update',
-        actionLabel: 'تعديل بيانات أو صلاحيات حساب',
-        targetType: 'user',
-        targetId: u.id,
-        targetName: u.fullName,
-        details: changed.length > 0 ? changed.join(' · ') : 'تحديث البيانات الأساسية',
-      });
-      return res.json({ user: sanitizeUser(u) });
+      if (branch === 'activity') {
+        const changed = [];
+        if (safePoints !== undefined && safePoints !== target.points) changed.push(`النقاط: ${target.points} -> ${safePoints}`);
+        if (role !== undefined && role !== target.role) changed.push(`الرتبة: ${target.role} -> ${role}`);
+        if (parsedPerms !== undefined) changed.push('تحديث الصلاحيات');
+        if (isActive !== undefined && Boolean(isActive) !== target.isActive) changed.push(isActive ? 'تفعيل الحساب' : 'تعطيل الحساب');
+        if (cleanCode !== undefined && cleanCode !== target.loginCode) changed.push('تغيير رمز الدخول');
+        await recordAuditLog(actor, {
+          category: 'users',
+          action: 'user.update',
+          actionLabel: 'تعديل بيانات أو صلاحيات حساب',
+          targetType: 'user',
+          targetId: u.id,
+          targetName: u.fullName,
+          details: changed.length > 0 ? changed.join(' · ') : 'تحديث البيانات الأساسية',
+        });
+      }
+      return res.json({ user: sanitizeUser(u, null, sysSettings, branch) });
     }
 
+    const tableName = getPgUsersTable(branch);
     const r = await getPool().query(
-      `UPDATE users SET
+      `UPDATE ${tableName} SET
         full_name = COALESCE($1, full_name),
         login_code = COALESCE($2, login_code),
         role = COALESCE($3, role),
@@ -2655,22 +3023,24 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
         id,
       ]
     );
-    const updatedUser = sanitizeUser(mapUser(r.rows[0]));
-    const changed = [];
-    if (safePoints !== undefined && safePoints !== target.points) changed.push(`النقاط: ${target.points} -> ${safePoints}`);
-    if (role !== undefined && role !== target.role) changed.push(`الرتبة: ${target.role} -> ${role}`);
-    if (parsedPerms !== undefined) changed.push('تحديث الصلاحيات');
-    if (isActive !== undefined && Boolean(isActive) !== target.isActive) changed.push(isActive ? 'تفعيل الحساب' : 'تعطيل الحساب');
-    if (cleanCode !== undefined && cleanCode !== target.loginCode) changed.push('تغيير رمز الدخول');
-    await recordAuditLog(actor, {
-      category: 'users',
-      action: 'user.update',
-      actionLabel: 'تعديل بيانات أو صلاحيات حساب',
-      targetType: 'user',
-      targetId: updatedUser.id,
-      targetName: updatedUser.fullName,
-      details: changed.length > 0 ? changed.join(' · ') : 'تحديث البيانات الأساسية',
-    });
+    const updatedUser = sanitizeUser(mapUser(r.rows[0]), null, sysSettings, branch);
+    if (branch === 'activity') {
+      const changed = [];
+      if (safePoints !== undefined && safePoints !== target.points) changed.push(`النقاط: ${target.points} -> ${safePoints}`);
+      if (role !== undefined && role !== target.role) changed.push(`الرتبة: ${target.role} -> ${role}`);
+      if (parsedPerms !== undefined) changed.push('تحديث الصلاحيات');
+      if (isActive !== undefined && Boolean(isActive) !== target.isActive) changed.push(isActive ? 'تفعيل الحساب' : 'تعطيل الحساب');
+      if (cleanCode !== undefined && cleanCode !== target.loginCode) changed.push('تغيير رمز الدخول');
+      await recordAuditLog(actor, {
+        category: 'users',
+        action: 'user.update',
+        actionLabel: 'تعديل بيانات أو صلاحيات حساب',
+        targetType: 'user',
+        targetId: updatedUser.id,
+        targetName: updatedUser.fullName,
+        details: changed.length > 0 ? changed.join(' · ') : 'تحديث البيانات الأساسية',
+      });
+    }
     res.json({ user: updatedUser });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث الحساب' });
@@ -2679,6 +3049,7 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
 
 app.delete('/api/users/:id', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     const actorIsSupreme = isSupremePresident(actor);
     if (!hasAllSixPerms(actor) || (!actorIsSupreme && actor.role !== 'president')) {
@@ -2686,7 +3057,7 @@ app.delete('/api/users/:id', requireAuth, async (req, res) => {
     }
     const id = Number(req.params.id);
     if (id === actor.id) return res.status(400).json({ error: 'لا يمكن حذف الحساب المسجل حالياً' });
-    const target = await findUserById(id);
+    const target = await findUserById(id, branch);
     if (!target) return res.status(404).json({ error: 'الحساب غير موجود' });
     if (isSupremePresident(target)) {
       return res.status(403).json({ error: 'حساب الرئيس عبدالرحمن نسيم محمي ولا يمكن حذفه' });
@@ -2696,20 +3067,27 @@ app.delete('/api/users/:id', requireAuth, async (req, res) => {
     }
     if (!isNeon) {
       const db = readLocal();
-      db.users = db.users.filter((u) => u.id !== id);
+      if (branch === 'system') {
+        db.systemUsers = (db.systemUsers || []).filter((u) => u.id !== id);
+      } else {
+        db.users = db.users.filter((u) => u.id !== id);
+      }
       writeLocal(db);
     } else {
-      await getPool().query('DELETE FROM users WHERE id=$1', [id]);
+      const tableName = getPgUsersTable(branch);
+      await getPool().query(`DELETE FROM ${tableName} WHERE id=$1`, [id]);
     }
-    await recordAuditLog(actor, {
-      category: 'users',
-      action: 'user.delete',
-      actionLabel: 'حذف حساب مستخدم',
-      targetType: 'user',
-      targetId: target.id,
-      targetName: target.fullName,
-      details: `الرمز: ${target.memberCode} · الرتبة: ${target.role} · النقاط: ${target.points}`,
-    });
+    if (branch === 'activity') {
+      await recordAuditLog(actor, {
+        category: 'users',
+        action: 'user.delete',
+        actionLabel: 'حذف حساب مستخدم',
+        targetType: 'user',
+        targetId: target.id,
+        targetName: target.fullName,
+        details: `الرمز: ${target.memberCode} · الرتبة: ${target.role} · النقاط: ${target.points}`,
+      });
+    }
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف الحساب' });
@@ -2720,16 +3098,41 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    const canReviewSubs = hasPerm(u, 'review_submissions') || hasPerm(u, 'manage_reports');
+    const sysSettings = await getSystemSettingsSafe();
+    const canReviewSubs =
+      hasPerm(u, 'review_submissions') ||
+      hasPerm(u, 'manage_reports') ||
+      hasPerm(u, 'view_monitoring');
+    if (!canReviewSubs && (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings))) {
+      return res.json({ submissions: [] });
+    }
     if (!isNeon) {
       const db = readLocal();
-      const list = canReviewSubs ? db.submissions : db.submissions.filter((s) => s.studentId === u.id);
+      const restrictedIds = new Set(
+        (db.users || [])
+          .filter((x) => isExemptUnit(x) || isBroadcastRestrictedMember(x, sysSettings))
+          .map((x) => x.id)
+      );
+      const list = canReviewSubs
+        ? db.submissions.filter((s) => !restrictedIds.has(s.studentId))
+        : db.submissions.filter((s) => s.studentId === u.id);
       return res.json({ submissions: list });
     }
-    const r = canReviewSubs
-      ? await getPool().query('SELECT * FROM submissions ORDER BY id DESC')
-      : await getPool().query('SELECT * FROM submissions WHERE student_id=$1 ORDER BY id DESC', [u.id]);
-    res.json({ submissions: r.rows.map(mapSubmission) });
+    const p = getPool();
+    if (!canReviewSubs) {
+      const r = await p.query('SELECT * FROM submissions WHERE student_id=$1 ORDER BY id DESC', [u.id]);
+      return res.json({ submissions: r.rows.map(mapSubmission) });
+    }
+    const [r, uRes] = await Promise.all([
+      p.query('SELECT * FROM submissions ORDER BY id DESC'),
+      p.query('SELECT id, role, unit FROM users'),
+    ]);
+    const restrictedIds = new Set(
+      uRes.rows
+        .filter((x) => isExemptUnit(x) || isBroadcastRestrictedMember(x, sysSettings))
+        .map((x) => Number(x.id))
+    );
+    res.json({ submissions: r.rows.map(mapSubmission).filter((s) => !restrictedIds.has(s.studentId)) });
   } catch {
     res.status(500).json({ error: 'تعذر جلب تقديمات الطلاب' });
   }
@@ -2846,10 +3249,11 @@ app.get('/api/complaints', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    if (isExemptUnit(u)) {
+    const sysSettings = await getSystemSettingsSafe();
+    const canReview = hasPerm(u, 'review_submissions');
+    if (!canReview && (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings))) {
       return res.json({ complaints: [] });
     }
-    const canReview = hasPerm(u, 'review_submissions');
     if (!isNeon) {
       const db = readLocal();
       const list = canReview ? db.complaints : db.complaints.filter((c) => c.reporterId === u.id);
@@ -2935,10 +3339,11 @@ app.get('/api/suggestions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    if (isExemptUnit(u)) {
+    const sysSettings = await getSystemSettingsSafe();
+    const canReview = hasPerm(u, 'review_submissions');
+    if (!canReview && (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings))) {
       return res.json({ suggestions: [] });
     }
-    const canReview = hasPerm(u, 'review_submissions');
     if (!isNeon) {
       const db = readLocal();
       const list = canReview ? db.suggestions : db.suggestions.filter((s) => s.studentId === u.id);
@@ -3080,7 +3485,14 @@ app.get('/api/initiatives', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    const canReview = hasPerm(u, 'review_submissions') || hasPerm(u, 'manage_reports');
+    const sysSettings = await getSystemSettingsSafe();
+    const canReview =
+      hasPerm(u, 'review_submissions') ||
+      hasPerm(u, 'manage_reports') ||
+      hasPerm(u, 'view_monitoring');
+    if (!canReview && (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings))) {
+      return res.json({ initiatives: [] });
+    }
     if (!isNeon) {
       const db = readLocal();
       const list = canReview ? (db.initiatives || []) : (db.initiatives || []).filter((i) => i.studentId === u.id);
@@ -3428,12 +3840,17 @@ app.get('/api/audit-logs', requireAuth, async (req, res) => {
   }
 });
 
-async function getSystemSettingsSafe() {
+async function getSystemSettingsSafe(branch = 'activity') {
   await ensureReady();
+  const normBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
-    return normalizeSystemSettings(readLocal().systemSettings);
+    const db = readLocal();
+    return normalizeSystemSettings(
+      normBranch === 'system' ? db.systemBranchSettings : db.systemSettings
+    );
   }
-  const r = await getPool().query('SELECT data, updated_by_name, updated_at FROM system_settings WHERE id = 1 LIMIT 1');
+  const rowId = normBranch === 'system' ? 2 : 1;
+  const r = await getPool().query('SELECT data, updated_by_name, updated_at FROM system_settings WHERE id = $1 LIMIT 1', [rowId]);
   if (!r.rows[0]) return { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: new Date().toISOString() };
   const row = r.rows[0];
   return normalizeSystemSettings({
@@ -3443,9 +3860,10 @@ async function getSystemSettingsSafe() {
   });
 }
 
-app.get('/api/settings', requireAuth, async (_req, res) => {
+app.get('/api/settings', requireAuth, async (req, res) => {
   try {
-    const settings = await getSystemSettingsSafe();
+    const branch = normalizeSystemBranch(req.authBranch);
+    const settings = await getSystemSettingsSafe(branch);
     res.json({ settings });
   } catch (err) {
     console.error('Get settings error:', err);
@@ -3455,14 +3873,58 @@ app.get('/api/settings', requireAuth, async (_req, res) => {
 
 app.put('/api/settings', requireAuth, async (req, res) => {
   try {
+    const branch = normalizeSystemBranch(req.authBranch);
     const actor = req.user;
-    if (!canManageSystemSettings(actor)) {
+    if (branch === 'system') {
+      if (!isSupremePresident(actor)) {
+        return res.status(403).json({
+          error: 'إعدادات فرع النظام (الرتب والأقسام والتعديل) مخصصة للرئيس المؤسس عبدالرحمن نسيم فقط',
+        });
+      }
+      const body = req.body || {};
+      const current = await getSystemSettingsSafe('system');
+      const patch = {};
+      if (Array.isArray(body.unitDefinitions)) {
+        patch.unitDefinitions = body.unitDefinitions;
+      }
+      if (Array.isArray(body.roleDefinitions)) {
+        patch.roleDefinitions = body.roleDefinitions;
+      }
+      const nowIso = new Date().toISOString();
+      const merged = normalizeSystemSettings({
+        ...current,
+        ...patch,
+        updatedByName: actor.fullName,
+        updatedAt: nowIso,
+      });
+      if (!isNeon) {
+        const db = readLocal();
+        db.systemBranchSettings = merged;
+        writeLocal(db);
+      } else {
+        await getPool().query(
+          `INSERT INTO system_settings (id, data, updated_by_name, updated_at)
+           VALUES (2, $1::jsonb, $2, NOW())
+           ON CONFLICT (id) DO UPDATE
+           SET data = EXCLUDED.data,
+               updated_by_name = EXCLUDED.updated_by_name,
+               updated_at = NOW()`,
+          [JSON.stringify(merged), actor.fullName]
+        );
+      }
+      return res.json({ settings: merged });
+    }
+
+    const body = req.body || {};
+    const current = await getSystemSettingsSafe('activity');
+    if (!canManageSystemSettings(actor, current)) {
       return res.status(403).json({ error: 'تعديل إعدادات المنظومة مخصص للإدارة وأصحاب الصلاحيات المعنية' });
     }
-    const body = req.body || {};
-    const current = await getSystemSettingsSafe();
     const hasFullSettingsAccess =
-      isSupremePresident(actor) || isMgmt(actor.role, current) || ALL_PERMISSIONS.every((p) => hasPerm(actor, p));
+      isSupremePresident(actor) ||
+      isMgmt(actor.role, current) ||
+      ALL_PERMISSIONS.every((p) => hasPerm(actor, p)) ||
+      hasPerm(actor, 'manage_settings');
     const patch = {};
     const changedSections = [];
 
@@ -3590,6 +4052,686 @@ app.put('/api/settings', requireAuth, async (req, res) => {
   }
 });
 
+// ==================== VERIFIED QURAN PASSAGE RESOLVER ====================
+const SURAH_NAMES = [
+  '',
+  'الفاتحة', 'البقرة', 'آل عمران', 'النساء', 'المائدة', 'الأنعام', 'الأعراف', 'الأنفال', 'التوبة', 'يونس',
+  'هود', 'يوسف', 'الرعد', 'إبراهيم', 'الحجر', 'النحل', 'الإسراء', 'الكهف', 'مريم', 'طه',
+  'الأنبياء', 'الحج', 'المؤمنون', 'النور', 'الفرقان', 'الشعراء', 'النمل', 'القصص', 'العنكبوت', 'الروم',
+  'لقمان', 'السجدة', 'الأحزاب', 'سبأ', 'فاطر', 'يس', 'الصافات', 'ص', 'الزمر', 'غافر',
+  'فصلت', 'الشورى', 'الزخرف', 'الدخان', 'الجاثية', 'الأحقاف', 'محمد', 'الفتح', 'الحجرات', 'ق',
+  'الذاريات', 'الطور', 'النجم', 'القمر', 'الرحمن', 'الواقعة', 'الحديد', 'المجادلة', 'الحشر', 'الممتحنة',
+  'الصف', 'الجمعة', 'المنافقون', 'التغابن', 'الطلاق', 'التحريم', 'الملك', 'القلم', 'الحاقة', 'المعارج',
+  'نوح', 'الجن', 'المزمل', 'المدثر', 'القيامة', 'الإنسان', 'المرسلات', 'النبأ', 'النازعات', 'عبس',
+  'التكوير', 'الانفطار', 'المطففين', 'الانشقاق', 'البروج', 'الطارق', 'الأعلى', 'الغاشية', 'الفجر', 'البلد',
+  'الشمس', 'الليل', 'الضحى', 'الشرح', 'التين', 'العلق', 'القدر', 'البينة', 'الزلزلة', 'العاديات',
+  'القارعة', 'التكاثر', 'العصر', 'الهمزة', 'الفيل', 'قريش', 'الماعون', 'الكوثر', 'الكافرون', 'النصر',
+  'المسد', 'الإخلاص', 'الفلق', 'الناس',
+];
+const ARABIC_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+function toArabicDigits(num) {
+  return String(num).replace(/\d/g, (d) => ARABIC_INDIC_DIGITS[Number(d)] ?? d);
+}
+function getSurahArabicName(surahNumber) {
+  return SURAH_NAMES[surahNumber] || `السورة رقم ${surahNumber}`;
+}
+function stripQuranDiacritics(text) {
+  return String(text ?? '')
+    .replace(/\uFEFF/g, '')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[\u06DE\u06E9]/g, '')
+    .trim();
+}
+function normalizeArabicForMatch(text) {
+  return stripQuranDiacritics(text)
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/[^\u0621-\u064A\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function cleanAyahText(surahNumber, numberInSurah, rawText) {
+  let cleaned = String(rawText ?? '')
+    .replace(/\uFEFF/g, '')
+    .replace(/[\u06DE\u06E9]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (surahNumber !== 1 && surahNumber !== 9 && numberInSurah === 1) {
+    const basmalahRegex = /^بِسْمِ\s+اللَّهِ\s+الرَّحْمَٰ?نِ\s+الرَّحِيمِ\s+/u;
+    if (basmalahRegex.test(cleaned)) {
+      cleaned = cleaned.replace(basmalahRegex, '').trim();
+    } else {
+      const norm = normalizeArabicForMatch(cleaned);
+      if (norm.startsWith('بسم الله الرحمن الرحيم ')) {
+        const parts = cleaned.split(/\s+/);
+        if (parts.length > 4) cleaned = parts.slice(4).join(' ').trim();
+      }
+    }
+  }
+  return cleaned;
+}
+function buildAyahEntry(surahNumber, numberInSurah, rawText) {
+  const text = cleanAyahText(surahNumber, numberInSurah, rawText);
+  return {
+    numberInSurah,
+    text,
+    normalized: normalizeArabicForMatch(text),
+    plainLength: stripQuranDiacritics(text).length,
+  };
+}
+const SURAH_NAME_NORMALIZED_MAP = new Map(
+  SURAH_NAMES.slice(1).map((name, idx) => [normalizeArabicForMatch(name), idx + 1])
+);
+function resolveSurahNumber(surahNumberInput, surahNameInput) {
+  const n = Number(surahNumberInput);
+  if (Number.isInteger(n) && n >= 1 && n <= 114) return n;
+  const rawName = String(surahNameInput ?? '').trim();
+  if (!rawName) return null;
+  const cleanedName = normalizeArabicForMatch(rawName).replace(/^سوره\s+/, '').trim();
+  if (SURAH_NAME_NORMALIZED_MAP.has(cleanedName)) {
+    return SURAH_NAME_NORMALIZED_MAP.get(cleanedName) ?? null;
+  }
+  for (const [normName, num] of SURAH_NAME_NORMALIZED_MAP.entries()) {
+    if (cleanedName === normName || cleanedName.endsWith(` ${normName}`)) return num;
+  }
+  return null;
+}
+function extractQuotedQuranText(rawSegment) {
+  const raw = String(rawSegment ?? '').trim();
+  if (!raw) return '';
+  const bracketMatches = Array.from(raw.matchAll(/﴿([\s\S]*?)﴾/g))
+    .map((m) => m[1].trim())
+    .filter(Boolean);
+  if (bracketMatches.length > 0) return bracketMatches.join(' ');
+  const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
+  const contentLines = lines.filter((l) => !/الطالب|يتلوها|آيات عطرة/.test(l));
+  return contentLines.join(' ');
+}
+function scoreAyahMatch(queryNorm, ayahNorm) {
+  if (!queryNorm || !ayahNorm) return 0;
+  if (ayahNorm.includes(queryNorm) && queryNorm.length >= 15) return 0.99;
+  if (queryNorm.includes(ayahNorm) && ayahNorm.length >= 15) return 0.96;
+  const qWords = queryNorm.split(' ').filter((w) => w.length > 0);
+  const aWords = ayahNorm.split(' ').filter((w) => w.length > 0);
+  if (qWords.length < 2 || aWords.length === 0) return 0;
+  const qWordSet = new Set(qWords);
+  const aWordSet = new Set(aWords);
+  let commonWords = 0;
+  for (const w of aWordSet) {
+    if (qWordSet.has(w)) commonWords += 1;
+  }
+  const recall = commonWords / aWordSet.size;
+  const precision = commonWords / qWordSet.size;
+  const f1 = recall + precision > 0 ? (2 * recall * precision) / (recall + precision) : 0;
+  const qBigrams = new Set();
+  for (let i = 0; i < qWords.length - 1; i++) qBigrams.add(`${qWords[i]} ${qWords[i + 1]}`);
+  const aBigrams = new Set();
+  for (let i = 0; i < aWords.length - 1; i++) aBigrams.add(`${aWords[i]} ${aWords[i + 1]}`);
+  let commonBigrams = 0;
+  for (const b of aBigrams) {
+    if (qBigrams.has(b)) commonBigrams += 1;
+  }
+  const bigramRecall = aBigrams.size > 0 ? commonBigrams / aBigrams.size : 0;
+  const bigramPrecision = qBigrams.size > 0 ? commonBigrams / qBigrams.size : 0;
+  const bigramScore = Math.max(
+    bigramPrecision + bigramRecall > 0 ? (2 * bigramPrecision * bigramRecall) / (bigramPrecision + bigramRecall) : 0,
+    bigramRecall * 0.92
+  );
+  const baseWordScore = Math.max(f1, recall * 0.88);
+  return baseWordScore * 0.45 + bigramScore * 0.55;
+}
+
+let fullQuranCache = null;
+let fullQuranLoadPromise = null;
+let fullQuranLastFailureAt = 0;
+const singleSurahCache = new Map();
+
+async function loadFullQuran() {
+  if (fullQuranCache) return fullQuranCache;
+  if (fullQuranLastFailureAt && Date.now() - fullQuranLastFailureAt < 60_000) return null;
+  if (fullQuranLoadPromise) return fullQuranLoadPromise;
+  fullQuranLoadPromise = (async () => {
+    try {
+      const r = await fetch('https://api.alquran.cloud/v1/quran/quran-simple', {
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!r.ok) {
+        fullQuranLastFailureAt = Date.now();
+        return null;
+      }
+      const json = await r.json();
+      const rawSurahs = json?.data?.surahs;
+      if (!Array.isArray(rawSurahs) || rawSurahs.length !== 114) {
+        fullQuranLastFailureAt = Date.now();
+        return null;
+      }
+      const parsed = rawSurahs.map((s) => ({
+        number: s.number,
+        name: getSurahArabicName(s.number),
+        ayahs: s.ayahs.map((a) => buildAyahEntry(s.number, a.numberInSurah, a.text)),
+      }));
+      fullQuranCache = parsed;
+      for (const surah of parsed) singleSurahCache.set(surah.number, surah);
+      return parsed;
+    } catch {
+      fullQuranLastFailureAt = Date.now();
+      return null;
+    } finally {
+      fullQuranLoadPromise = null;
+    }
+  })();
+  return fullQuranLoadPromise;
+}
+
+async function loadSurahByNumber(surahNumber) {
+  if (surahNumber < 1 || surahNumber > 114) return null;
+  if (singleSurahCache.has(surahNumber)) return singleSurahCache.get(surahNumber) ?? null;
+  const all = await loadFullQuran();
+  if (all) return all[surahNumber - 1] ?? null;
+  for (const edition of ['quran-simple', 'quran-simple-enhanced']) {
+    try {
+      const r = await fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/${edition}`, {
+        signal: AbortSignal.timeout(5500),
+      });
+      if (!r.ok) continue;
+      const json = await r.json();
+      if (Array.isArray(json?.data?.ayahs) && json.data.ayahs.length > 0) {
+        const surah = {
+          number: surahNumber,
+          name: getSurahArabicName(surahNumber),
+          ayahs: json.data.ayahs.map((a) => buildAyahEntry(surahNumber, a.numberInSurah, a.text)),
+        };
+        singleSurahCache.set(surahNumber, surah);
+        return surah;
+      }
+    } catch {
+      // try next edition
+    }
+  }
+  return null;
+}
+
+const CURATED_QURAN_TOPICS = [
+  {
+    key: 'parents',
+    pattern: /والد|(?:^|\s)(?:ال)?(?:ام|أم|اب|أب)(?=\s|$)|بر\s+الوالد|عقوق|الأموم|الاموم/,
+    surahNumber: 17,
+    targetAyah: 23,
+    fromAyah: 22,
+    toAyah: 25,
+    ayahs: [
+      { numberInSurah: 22, text: 'لَا تَجْعَلْ مَعَ اللَّهِ إِلَٰهًا آخَرَ فَتَقْعُدَ مَذْمُومًا مَخْذُولًا' },
+      { numberInSurah: 23, text: 'وَقَضَىٰ رَبُّكَ أَلَّا تَعْبُدُوا إِلَّا إِيَّاهُ وَبِالْوَالِدَيْنِ إِحْسَانًا ۚ إِمَّا يَبْلُغَنَّ عِنْدَكَ الْكِبَرَ أَحَدُهُمَا أَوْ كِلَاهُمَا فَلَا تَقُلْ لَهُمَا أُفٍّ وَلَا تَنْهَرْهُمَا وَقُلْ لَهُمَا قَوْلًا كَرِيمًا' },
+      { numberInSurah: 24, text: 'وَاخْفِضْ لَهُمَا جَنَاحَ الذُّلِّ مِنَ الرَّحْمَةِ وَقُلْ رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا' },
+      { numberInSurah: 25, text: 'رَبُّكُمْ أَعْلَمُ بِمَا فِي نُفُوسِكُمْ ۚ إِنْ تَكُونُوا صَالِحِينَ فَإِنَّهُ كَانَ لِلْأَوَّابِينَ غَفُورًا' },
+    ],
+  },
+  {
+    key: 'knowledge',
+    pattern: /(?:^|\s)(?:ال)?علم(?=\s|$)|تعلم|معلم|قراء|كتاب|مدرس|اختبار|نجاح|تفوق|تخرج|دراس|موهب/,
+    surahNumber: 96,
+    targetAyah: 3,
+    fromAyah: 1,
+    toAyah: 5,
+    ayahs: [
+      { numberInSurah: 1, text: 'اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ' },
+      { numberInSurah: 2, text: 'خَلَقَ الْإِنْسَانَ مِنْ عَلَقٍ' },
+      { numberInSurah: 3, text: 'اقْرَأْ وَرَبُّكَ الْأَكْرَمُ' },
+      { numberInSurah: 4, text: 'الَّذِي عَلَّمَ بِالْقَلَمِ' },
+      { numberInSurah: 5, text: 'عَلَّمَ الْإِنْسَانَ مَا لَمْ يَعْلَمْ' },
+    ],
+  },
+  {
+    key: 'time',
+    pattern: /وقت|تنظيم|انضباط|تأخر|تاجيل|تأجيل|مواظب|حضور|غياب/,
+    surahNumber: 103,
+    targetAyah: 2,
+    fromAyah: 1,
+    toAyah: 3,
+    ayahs: [
+      { numberInSurah: 1, text: 'وَالْعَصْرِ' },
+      { numberInSurah: 2, text: 'إِنَّ الْإِنْسَانَ لَفِي خُسْرٍ' },
+      { numberInSurah: 3, text: 'إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ' },
+    ],
+  },
+  {
+    key: 'brotherhood',
+    pattern: /تنمر|سخري|اخو|أخو|تعاون|غيب[ةه]|نميم|تآخي|صداق|احترام|التنمر|سوء\s+الظن/,
+    surahNumber: 49,
+    targetAyah: 11,
+    fromAyah: 10,
+    toAyah: 13,
+    ayahs: [
+      { numberInSurah: 10, text: 'إِنَّمَا الْمُؤْمِنُونَ إِخْوَةٌ فَأَصْلِحُوا بَيْنَ أَخَوَيْكُمْ ۚ وَاتَّقُوا اللَّهَ لَعَلَّكُمْ تُرْحَمُونَ' },
+      { numberInSurah: 11, text: 'يَا أَيُّهَا الَّذِينَ آمَنُوا لَا يَسْخَرْ قَوْمٌ مِنْ قَوْمٍ عَسَىٰ أَنْ يَكُونُوا خَيْرًا مِنْهُمْ وَلَا نِسَاءٌ مِنْ نِسَاءٍ عَسَىٰ أَنْ يَكُنَّ خَيْرًا مِنْهُنَّ ۖ وَلَا تَلْمِزُوا أَنْفُسَكُمْ وَلَا تَنَابَزُوا بِالْأَلْقَابِ ۖ بِئْسَ الِاسْمُ الْفُسُوقُ بَعْدَ الْإِيمَانِ ۚ وَمَنْ لَمْ يَتُبْ فَأُولَٰئِكَ هُمُ الظَّالِمُونَ' },
+      { numberInSurah: 12, text: 'يَا أَيُّهَا الَّذِينَ آمَنُوا اجْتَنِبُوا كَثِيرًا مِنَ الظَّنِّ إِنَّ بَعْضَ الظَّنِّ إِثْمٌ ۖ وَلَا تَجَسَّسُوا وَلَا يَغْتَبْ بَعْضُكُمْ بَعْضًا ۚ أَيُحِبُّ أَحَدُكُمْ أَنْ يَأْكُلَ لَحْمَ أَخِيهِ مَيْتًا فَكَرِهْتُمُوهُ ۚ وَاتَّقُوا اللَّهَ ۚ إِنَّ اللَّهَ تَوَّابٌ رَحِيمٌ' },
+      { numberInSurah: 13, text: 'يَا أَيُّهَا النَّاسُ إِنَّا خَلَقْنَاكُمْ مِنْ ذَكَرٍ وَأُنْثَىٰ وَجَعَلْنَاكُمْ شُعُوبًا وَقَبَائِلَ لِتَعَارَفُوا ۚ إِنَّ أَكْرَمَكُمْ عِنْدَ اللَّهِ أَتْقَاكُمْ ۚ إِنَّ اللَّهَ عَلِيمٌ خَبِيرٌ' },
+    ],
+  },
+  {
+    key: 'truth',
+    pattern: /صدق|كذب|كلام|لسان|(?:^|\s)(?:ال)?قول(?=\s|$)|أمان[ةه]|امان[ةه]|سديد|نزاه|مسؤولي/,
+    surahNumber: 33,
+    targetAyah: 70,
+    fromAyah: 70,
+    toAyah: 72,
+    ayahs: [
+      { numberInSurah: 70, text: 'يَا أَيُّهَا الَّذِينَ آمَنُوا اتَّقُوا اللَّهَ وَقُولُوا قَوْلًا سَدِيدًا' },
+      { numberInSurah: 71, text: 'يُصْلِحْ لَكُمْ أَعْمَالَكُمْ وَيَغْفِرْ لَكُمْ ذُنُوبَكُمْ ۗ وَمَنْ يُطِعِ اللَّهَ وَرَسُولَهُ فَقَدْ فَازَ فَوْزًا عَظِيمًا' },
+      { numberInSurah: 72, text: 'إِنَّا عَرَضْنَا الْأَمَانَةَ عَلَى السَّمَاوَاتِ وَالْأَرْضِ وَالْجِبَالِ فَأَبَيْنَ أَنْ يَحْمِلْنَهَا وَأَشْفَقْنَ مِنْهَا وَحَمَلَهَا الْإِنْسَانُ ۖ إِنَّهُ كَانَ ظَلُومًا جَهُولًا' },
+    ],
+  },
+  {
+    key: 'trust',
+    pattern: /قياد|(?:^|\s)(?:ال)?عدل(?=\s|$)|حقوق|غش/,
+    surahNumber: 4,
+    targetAyah: 58,
+    fromAyah: 58,
+    toAyah: 59,
+    ayahs: [
+      { numberInSurah: 58, text: 'إِنَّ اللَّهَ يَأْمُرُكُمْ أَنْ تُؤَدُّوا الْأَمَانَاتِ إِلَىٰ أَهْلِهَا وَإِذَا حَكَمْتُمْ بَيْنَ النَّاسِ أَنْ تَحْكُمُوا بِالْعَدْلِ ۚ إِنَّ اللَّهَ نِعِمَّا يَعِظُكُمْ بِهِ ۗ إِنَّ اللَّهَ كَانَ سَمِيعًا بَصِيرًا' },
+      { numberInSurah: 59, text: 'يَا أَيُّهَا الَّذِينَ آمَنُوا أَطِيعُوا اللَّهَ وَأَطِيعُوا الرَّسُولَ وَأُولِي الْأَمْرِ مِنْكُمْ ۖ فَإِنْ تَنَازَعْتُمْ فِي شَيْءٍ فَرُدُّوهُ إِلَى اللَّهِ وَالرَّسُولِ إِنْ كُنْتُمْ تُؤْمِنُونَ بِاللَّهِ وَالْيَوْمِ الْآخِرِ ۚ ذَٰلِكَ خَيْرٌ وَأَحْسَنُ تَأْوِيلًا' },
+    ],
+  },
+  {
+    key: 'patience',
+    pattern: /صبر|ابتلاء|محن|ثبات|تحمل|شدائ/,
+    surahNumber: 2,
+    targetAyah: 153,
+    fromAyah: 152,
+    toAyah: 155,
+    ayahs: [
+      { numberInSurah: 152, text: 'فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ' },
+      { numberInSurah: 153, text: 'يَا أَيُّهَا الَّذِينَ آمَنُوا اسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ ۚ إِنَّ اللَّهَ مَعَ الصَّابِرِينَ' },
+      { numberInSurah: 154, text: 'وَلَا تَقُولُوا لِمَنْ يُقْتَلُ فِي سَبِيلِ اللَّهِ أَمْوَاتٌ ۚ بَلْ أَحْيَاءٌ وَلَٰكِنْ لَا تَشْعُرُونَ' },
+      { numberInSurah: 155, text: 'وَلَنَبْلُوَنَّكُمْ بِشَيْءٍ مِنَ الْخَوْفِ وَالْجُوعِ وَنَقْصٍ مِنَ الْأَمْوَالِ وَالْأَنْفُسِ وَالثَّمَرَاتِ ۗ وَبَشِّرِ الصَّابِرِينَ' },
+    ],
+  },
+  {
+    key: 'health',
+    pattern: /(?:^|\s)(?:ال)?صح[ةه]|صحتك|سكري|سمن|غذاء|تغذي|طعام|شراب|فطور|مرض|وقاي|عسل|سهر|رياض|اسنان|أسنان/,
+    surahNumber: 7,
+    targetAyah: 31,
+    fromAyah: 30,
+    toAyah: 32,
+    ayahs: [
+      { numberInSurah: 30, text: 'فَرِيقًا هَدَىٰ وَفَرِيقًا حَقَّ عَلَيْهِمُ الضَّلَالَةُ ۗ إِنَّهُمُ اتَّخَذُوا الشَّيَاطِينَ أَوْلِيَاءَ مِنْ دُونِ اللَّهِ وَيَحْسَبُونَ أَنَّهُمْ مُهْتَدُونَ' },
+      { numberInSurah: 31, text: 'يَا بَنِي آدَمَ خُذُوا زِينَتَكُمْ عِنْدَ كُلِّ مَسْجِدٍ وَكُلُوا وَاشْرَبُوا وَلَا تُسْرِفُوا ۚ إِنَّهُ لَا يُحِبُّ الْمُسْرِفِينَ' },
+      { numberInSurah: 32, text: 'قُلْ مَنْ حَرَّمَ زِينَةَ اللَّهِ الَّتِي أَخْرَجَ لِعِبَادِهِ وَالطَّيِّبَاتِ مِنَ الرِّزْقِ ۚ قُلْ هِيَ لِلَّذِينَ آمَنُوا فِي الْحَيَاةِ الدُّنْيَا خَالِصَةً يَوْمَ الْقِيَامَةِ ۗ كَذَٰلِكَ نُفَصِّلُ الْآيَاتِ لِقَوْمٍ يَعْلَمُونَ' },
+    ],
+  },
+  {
+    key: 'cleanliness',
+    pattern: /نظاف|طهار|وضوء|هندام/,
+    surahNumber: 74,
+    targetAyah: 4,
+    fromAyah: 1,
+    toAyah: 5,
+    ayahs: [
+      { numberInSurah: 1, text: 'يَا أَيُّهَا الْمُدَّثِّرُ' },
+      { numberInSurah: 2, text: 'قُمْ فَأَنْذِرْ' },
+      { numberInSurah: 3, text: 'وَرَبَّكَ فَكَبِّرْ' },
+      { numberInSurah: 4, text: 'وَثِيَابَكَ فَطَهِّرْ' },
+      { numberInSurah: 5, text: 'وَالرُّجْزَ فَاهْجُرْ' },
+    ],
+  },
+  {
+    key: 'forgiveness',
+    pattern: /تسامح|(?:^|\s)(?:ال)?عفو(?=\s|$)|صفح|غضب|تآلف/,
+    surahNumber: 42,
+    targetAyah: 40,
+    fromAyah: 40,
+    toAyah: 43,
+    ayahs: [
+      { numberInSurah: 40, text: 'وَجَزَاءُ سَيِّئَةٍ سَيِّئَةٌ مِثْلُهَا ۖ فَمَنْ عَفَا وَأَصْلَحَ فَأَجْرُهُ عَلَى اللَّهِ ۚ إِنَّهُ لَا يُحِبُّ الظَّالِمِينَ' },
+      { numberInSurah: 41, text: 'وَلَمَنِ انْتَصَرَ بَعْدَ ظُلْمِهِ فَأُولَٰئِكَ مَا عَلَيْهِمْ مِنْ سَبِيلٍ' },
+      { numberInSurah: 42, text: 'إِنَّمَا السَّبِيلُ عَلَى الَّذِينَ يَظْلِمُونَ النَّاسَ وَيَبْغُونَ فِي الْأَرْضِ بِغَيْرِ الْحَقِّ ۚ أُولَٰئِكَ لَهُمْ عَذَابٌ أَلِيمٌ' },
+      { numberInSurah: 43, text: 'وَلَمَنْ صَبَرَ وَغَفَرَ إِنَّ ذَٰلِكَ لَمِنْ عَزْمِ الْأُمُورِ' },
+    ],
+  },
+  {
+    key: 'gratitude',
+    pattern: /شكر|نعم[ةه]|نعم|حفظ\s+النعم|إسراف|اسراف|تبذير/,
+    surahNumber: 14,
+    targetAyah: 7,
+    fromAyah: 6,
+    toAyah: 8,
+    ayahs: [
+      { numberInSurah: 6, text: 'وَإِذْ قَالَ مُوسَىٰ لِقَوْمِهِ اذْكُرُوا نِعْمَةَ اللَّهِ عَلَيْكُمْ إِذْ أَنْجَاكُمْ مِنْ آلِ فِرْعَوْنَ يَسُومُونَكُمْ سُوءَ الْعَذَابِ وَيُذَبِّحُونَ أَبْنَاءَكُمْ وَيَسْتَحْيُونَ نِسَاءَكُمْ ۚ وَفِي ذَٰلِكُمْ بَلَاءٌ مِنْ رَبِّكُمْ عَظِيمٌ' },
+      { numberInSurah: 7, text: 'وَإِذْ تَأَذَّنَ رَبُّكُمْ لَئِنْ شَكَرْتُمْ لَأَزِيدَنَّكُمْ ۖ وَلَئِنْ كَفَرْتُمْ إِنَّ عَذَابِي لَشَدِيدٌ' },
+      { numberInSurah: 8, text: 'وَقَالَ مُوسَىٰ إِنْ تَكْفُرُوا أَنْتُمْ وَمَنْ فِي الْأَرْضِ جَمِيعًا فَإِنَّ اللَّهَ لَغَنِيٌّ حَمِيدٌ' },
+    ],
+  },
+  {
+    key: 'manners',
+    pattern: /اخلاق|أخلاق|خلق|تواضع|أدب|ادب|سلوك|قيم/,
+    surahNumber: 25,
+    targetAyah: 63,
+    fromAyah: 63,
+    toAyah: 67,
+    ayahs: [
+      { numberInSurah: 63, text: 'وَعِبَادُ الرَّحْمَٰنِ الَّذِينَ يَمْشُونَ عَلَى الْأَرْضِ هَوْنًا وَإِذَا خَاطَبَهُمُ الْجَاهِلُونَ قَالُوا سَلَامًا' },
+      { numberInSurah: 64, text: 'وَالَّذِينَ يَبِيتُونَ لِرَبِّهِمْ سُجَّدًا وَقِيَامًا' },
+      { numberInSurah: 65, text: 'وَالَّذِينَ يَقُولُونَ رَبَّنَا اصْرِفْ عَنَّا عَذَابَ جَهَنَّمَ ۖ إِنَّ عَذَابَهَا كَانَ غَرَامًا' },
+      { numberInSurah: 66, text: 'إِنَّهَا سَاءَتْ مُسْتَقَرًّا وَمُقَامًا' },
+      { numberInSurah: 67, text: 'وَالَّذِينَ إِذَا أَنْفَقُوا لَمْ يُسْرِفُوا وَلَمْ يَقْتُرُوا وَكَانَ بَيْنَ ذَٰلِكَ قَوَامًا' },
+    ],
+  },
+  {
+    key: 'homeland',
+    pattern: /وطن|تأسيس|مملك[ةه]|(?:^|\s)(?:ال)?أ?من(?=\s|$)|سلام[ةه]|مرور/,
+    surahNumber: 14,
+    targetAyah: 35,
+    fromAyah: 35,
+    toAyah: 37,
+    ayahs: [
+      { numberInSurah: 35, text: 'وَإِذْ قَالَ إِبْرَاهِيمُ رَبِّ اجْعَلْ هَٰذَا الْبَلَدَ آمِنًا وَاجْنُبْنِي وَبَنِيَّ أَنْ نَعْبُدَ الْأَصْنَامَ' },
+      { numberInSurah: 36, text: 'رَبِّ إِنَّهُنَّ أَضْلَلْنَ كَثِيرًا مِنَ النَّاسِ ۖ فَمَنْ تَبِعَنِي فَإِنَّهُ مِنِّي ۖ وَمَنْ عَصَانِي فَإِنَّكَ غَفُورٌ رَحِيمٌ' },
+      { numberInSurah: 37, text: 'رَبَّنَا إِنِّي أَسْكَنْتُ مِنْ ذُرِّيَّتِي بِوَادٍ غَيْرِ ذِي زَرْعٍ عِنْدَ بَيْتِكَ الْمُحَرَّمِ رَبَّنَا لِيُقِيمُوا الصَّلَاةَ فَاجْعَلْ أَفْئِدَةً مِنَ النَّاسِ تَهْوِي إِلَيْهِمْ وَارْزُقْهُمْ مِنَ الثَّمَرَاتِ لَعَلَّهُمْ يَشْكُرُونَ' },
+    ],
+  },
+  {
+    key: 'ramadan',
+    pattern: /رمضان|صيام|صوم|تراويح|ليلة القدر/,
+    surahNumber: 2,
+    targetAyah: 183,
+    fromAyah: 183,
+    toAyah: 185,
+    ayahs: [
+      { numberInSurah: 183, text: 'يَا أَيُّهَا الَّذِينَ آمَنُوا كُتِبَ عَلَيْكُمُ الصِّيَامُ كَمَا كُتِبَ عَلَى الَّذِينَ مِنْ قَبْلِكُمْ لَعَلَّكُمْ تَتَّقُونَ' },
+      { numberInSurah: 184, text: 'أَيَّامًا مَعْدُودَاتٍ ۚ فَمَنْ كَانَ مِنْكُمْ مَرِيضًا أَوْ عَلَىٰ سَفَرٍ فَعِدَّةٌ مِنْ أَيَّامٍ أُخَرَ ۚ وَعَلَى الَّذِينَ يُطِيقُونَهُ فِدْيَةٌ طَعَامُ مِسْكِينٍ ۖ فَمَنْ تَطَوَّعَ خَيْرًا فَهُوَ خَيْرٌ لَهُ ۚ وَأَنْ تَصُومُوا خَيْرٌ لَكُمْ ۖ إِنْ كُنْتُمْ تَعْلَمُونَ' },
+      { numberInSurah: 185, text: 'شَهْرُ رَمَضَانَ الَّذِي أُنْزِلَ فِيهِ الْقُرْآنُ هُدًى لِلنَّاسِ وَبَيِّنَاتٍ مِنَ الْهُدَىٰ وَالْفُرْقَانِ ۚ فَمَنْ شَهِدَ مِنْكُمُ الشَّهْرَ فَلْيَصُمْهُ ۖ وَمَنْ كَانَ مَرِيضًا أَوْ عَلَىٰ سَفَرٍ فَعِدَّةٌ مِنْ أَيَّامٍ أُخَرَ ۗ يُرِيدُ اللَّهُ بِكُمُ الْيُسْرَ وَلَا يُرِيدُ بِكُمُ الْعُسْرَ وَلِتُكْمِلُوا الْعِدَّةَ وَلِتُكَبِّرُوا اللَّهَ عَلَىٰ مَا هَدَاكُمْ وَلَعَلَّكُمْ تَشْكُرُونَ' },
+    ],
+  },
+  {
+    key: 'quran',
+    pattern: /قرآن|تلاو|تحفيظ|حفظ\s+القرآن/,
+    surahNumber: 17,
+    targetAyah: 9,
+    fromAyah: 9,
+    toAyah: 11,
+    ayahs: [
+      { numberInSurah: 9, text: 'إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ وَيُبَشِّرُ الْمُؤْمِنِينَ الَّذِينَ يَعْمَلُونَ الصَّالِحَاتِ أَنَّ لَهُمْ أَجْرًا كَبِيرًا' },
+      { numberInSurah: 10, text: 'وَأَنَّ الَّذِينَ لَا يُؤْمِنُونَ بِالْآخِرَةِ أَعْتَدْنَا لَهُمْ عَذَابًا أَلِيمًا' },
+      { numberInSurah: 11, text: 'وَيَدْعُ الْإِنْسَانُ بِالشَّرِّ دُعَاءَهُ بِالْخَيْرِ ۖ وَكَانَ الْإِنْسَانُ عَجُولًا' },
+    ],
+  },
+  {
+    key: 'optimism',
+    pattern: /تفاؤل|(?:^|\s)(?:ال)?أ?مل(?=\s|$)|طموح|عزيم|هم[ةه]|إيجاب|ايجاب/,
+    surahNumber: 94,
+    targetAyah: 5,
+    fromAyah: 1,
+    toAyah: 8,
+    ayahs: [
+      { numberInSurah: 1, text: 'أَلَمْ نَشْرَحْ لَكَ صَدْرَكَ' },
+      { numberInSurah: 2, text: 'وَوَضَعْنَا عَنْكَ وِزْرَكَ' },
+      { numberInSurah: 3, text: 'الَّذِي أَنْقَضَ ظَهْرَكَ' },
+      { numberInSurah: 4, text: 'وَرَفَعْنَا لَكَ ذِكْرَكَ' },
+      { numberInSurah: 5, text: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا' },
+      { numberInSurah: 6, text: 'إِنَّ مَعَ الْعُسْرِ يُسْرًا' },
+      { numberInSurah: 7, text: 'فَإِذَا فَرَغْتَ فَانْصَبْ' },
+      { numberInSurah: 8, text: 'وَإِلَىٰ رَبِّكَ فَارْغَبْ' },
+    ],
+  },
+  {
+    key: 'prayer',
+    pattern: /صلا[ةه]|صلو|مسجد|فجر|خشوع|ذكر\s+الله/,
+    surahNumber: 29,
+    targetAyah: 45,
+    fromAyah: 44,
+    toAyah: 46,
+    ayahs: [
+      { numberInSurah: 44, text: 'خَلَقَ اللَّهُ السَّمَاوَاتِ وَالْأَرْضَ بِالْحَقِّ ۚ إِنَّ فِي ذَٰلِكَ لَآيَةً لِلْمُؤْمِنِينَ' },
+      { numberInSurah: 45, text: 'اتْلُ مَا أُوحِيَ إِلَيْكَ مِنَ الْكِتَابِ وَأَقِمِ الصَّلَاةَ ۖ إِنَّ الصَّلَاةَ تَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنْكَرِ ۗ وَلَذِكْرُ اللَّهِ أَكْبَرُ ۗ وَاللَّهُ يَعْلَمُ مَا تَصْنَعُونَ' },
+      { numberInSurah: 46, text: 'وَلَا تُجَادِلُوا أَهْلَ الْكِتَابِ إِلَّا بِالَّتِي هِيَ أَحْسَنُ إِلَّا الَّذِينَ ظَلَمُوا مِنْهُمْ ۖ وَقُولُوا آمَنَّا بِالَّذِي أُنْزِلَ إِلَيْنَا وَأُنْزِلَ إِلَيْكُمْ وَإِلَٰهُنَا وَإِلَٰهُكُمْ وَاحِدٌ وَنَحْنُ لَهُ مُسْلِمُونَ' },
+    ],
+  },
+  {
+    key: 'work',
+    pattern: /(?:^|\s)(?:ال)?عمل(?=\s|$)|إتقان|اتقان|اجتهاد|تطوع|مهن|إنجاز|انجاز|مبادر|نشاط/,
+    surahNumber: 9,
+    targetAyah: 105,
+    fromAyah: 104,
+    toAyah: 106,
+    ayahs: [
+      { numberInSurah: 104, text: 'أَلَمْ يَعْلَمُوا أَنَّ اللَّهَ هُوَ يَقْبَلُ التَّوْبَةَ عَنْ عِبَادِهِ وَيَأْخُذُ الصَّدَقَاتِ وَأَنَّ اللَّهَ هُوَ التَّوَّابُ الرَّحِيمُ' },
+      { numberInSurah: 105, text: 'وَقُلِ اعْمَلُوا فَسَيَرَى اللَّهُ عَمَلَكُمْ وَرَسُولُهُ وَالْمُؤْمِنُونَ ۖ وَسَتُرَدُّونَ إِلَىٰ عَالِمِ الْغَيْبِ وَالشَّهَادَةِ فَيُنَبِّئُكُمْ بِمَا كُنْتُمْ تَعْمَلُونَ' },
+      { numberInSurah: 106, text: 'وَآخَرُونَ مُرْجَوْنَ لِأَمْرِ اللَّهِ إِمَّا يُعَذِّبُهُمْ وَإِمَّا يَتُوبُ عَلَيْهِمْ ۗ وَاللَّهُ عَلِيمٌ حَكِيمٌ' },
+    ],
+  },
+  {
+    key: 'compassion',
+    pattern: /رحم[ةه]|رفق|لين|لطف|إحسان|احسان|تطوع|(?:^|\s)(?:ال)?خير(?=\s|$)/,
+    surahNumber: 3,
+    targetAyah: 159,
+    fromAyah: 158,
+    toAyah: 160,
+    ayahs: [
+      { numberInSurah: 158, text: 'وَلَئِنْ مُتُّمْ أَوْ قُتِلْتُمْ لَإِلَى اللَّهِ تُحْشَرُونَ' },
+      { numberInSurah: 159, text: 'فَبِمَا رَحْمَةٍ مِنَ اللَّهِ لِنْتَ لَهُمْ ۖ وَلَوْ كُنْتَ فَظًّا غَلِيظَ الْقَلْبِ لَانْفَضُّوا مِنْ حَوْلِكَ ۖ فَاعْفُ عَنْهُمْ وَاسْتَغْفِرْ لَهُمْ وَشَاوِرْهُمْ فِي الْأَمْرِ ۖ فَإِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللَّهِ ۚ إِنَّ اللَّهَ يُحِبُّ الْمُتَوَكِّلِينَ' },
+      { numberInSurah: 160, text: 'إِنْ يَنْصُرْكُمُ اللَّهُ فَلَا غَالِبَ لَكُمْ ۖ وَإِنْ يَخْذُلْكُمْ فَمَنْ ذَا الَّذِي يَنْصُرُكُمْ مِنْ بَعْدِهِ ۗ وَعَلَى اللَّهِ فَلْيَتَوَكَّلِ الْمُؤْمِنُونَ' },
+    ],
+  },
+  {
+    key: 'environment',
+    pattern: /بيئ|تشجير|زراع|شجر|(?:^|\s)(?:ال)?ماء(?=\s|$)|نبات|طبيع/,
+    surahNumber: 6,
+    targetAyah: 141,
+    fromAyah: 141,
+    toAyah: 142,
+    ayahs: [
+      { numberInSurah: 141, text: 'وَهُوَ الَّذِي أَنْشَأَ جَنَّاتٍ مَعْرُوشَاتٍ وَغَيْرَ مَعْرُوشَاتٍ وَالنَّخْلَ وَالزَّرْعَ مُخْتَلِفًا أُكُلُهُ وَالزَّيْتُونَ وَالرُّمَّانَ مُتَشَابِهًا وَغَيْرَ مُتَشَابِهٍ ۚ كُلُوا مِنْ ثَمَرِهِ إِذَا أَثْمَرَ وَآتُوا حَقَّهُ يَوْمَ حَصَادِهِ ۖ وَلَا تُسْرِفُوا ۚ إِنَّهُ لَا يُحِبُّ الْمُسْرِفِينَ' },
+      { numberInSurah: 142, text: 'وَمِنَ الْأَنْعَامِ حَمُولَةً وَفَرْشًا ۚ كُلُوا مِمَّا رَزَقَكُمُ اللَّهُ وَلَا تَتَّبِعُوا خُطُوَاتِ الشَّيْطَانِ ۚ إِنَّهُ لَكُمْ عَدُوٌّ مُبِينٌ' },
+    ],
+  },
+  {
+    key: 'justice',
+    pattern: /إحسان|عدل|قربى|صلة\s+الرحم|تواصل|أسر|اسر/,
+    surahNumber: 16,
+    targetAyah: 90,
+    fromAyah: 90,
+    toAyah: 92,
+    ayahs: [
+      { numberInSurah: 90, text: 'إِنَّ اللَّهَ يَأْمُرُ بِالْعَدْلِ وَالْإِحْسَانِ وَإِيتَاءِ ذِي الْقُرْبَىٰ وَيَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنْكَرِ وَالْبَغْيِ ۚ يَعِظُكُمْ لَعَلَّكُمْ تَذَكَّرُونَ' },
+      { numberInSurah: 91, text: 'وَأَوْفُوا بِعَهْدِ اللَّهِ إِذَا عَاهَدْتُمْ وَلَا تَنْقُضُوا الْأَيْمَانَ بَعْدَ تَوْكِيدِهَا وَقَدْ جَعَلْتُمُ اللَّهَ عَلَيْكُمْ كَفِيلًا ۚ إِنَّ اللَّهَ يَعْلَمُ مَا تَفْعَلُونَ' },
+      { numberInSurah: 92, text: 'وَلَا تَكُونُوا كَالَّتِي نَقَضَتْ غَزْلَهَا مِنْ بَعْدِ قُوَّةٍ أَنْكَاثًا تَتَّخِذُونَ أَيْمَانَكُمْ دَخَلًا بَيْنَكُمْ أَنْ تَكُونَ أُمَّةٌ هِيَ أَرْبَىٰ مِنْ أُمَّةٍ ۚ إِنَّمَا يَبْلُوكُمُ اللَّهُ بِهِ ۚ وَلَيُبَيِّنَنَّ لَكُمْ يَوْمَ الْقِيَامَةِ مَا كُنْتُمْ فِيهِ تَخْتَلِفُونَ' },
+    ],
+  },
+];
+
+function matchCuratedQuranTopic(topic) {
+  const clean = normalizeArabicForMatch(topic);
+  for (const entry of CURATED_QURAN_TOPICS) {
+    if (entry.pattern.test(topic) || entry.pattern.test(clean)) return entry;
+  }
+  return CURATED_QURAN_TOPICS[2];
+}
+
+function selectPassageRange(ayahs, targetAyahNumber) {
+  const total = ayahs.length;
+  const center = Math.max(1, Math.min(total, targetAyahNumber));
+  let from = center;
+  let to = center;
+  const rangePlainLen = (f, t) => {
+    let sum = 0;
+    for (let i = f; i <= t; i++) sum += ayahs[i - 1]?.plainLength ?? 0;
+    return sum;
+  };
+  if (from > 1) {
+    const nextLen = rangePlainLen(from - 1, to);
+    if (nextLen <= 680 || ayahs[center - 1].plainLength < 300) from -= 1;
+  }
+  if (to < total) {
+    const nextLen = rangePlainLen(from, to + 1);
+    if (nextLen <= 760 || (to === center && nextLen <= 860)) to += 1;
+  }
+  while (to - from + 1 < 6 && rangePlainLen(from, to) < 280) {
+    const canForward = to < total && rangePlainLen(from, to + 1) <= 620;
+    const canBackward = from > 1 && rangePlainLen(from - 1, to) <= 620;
+    if (canForward) to += 1;
+    else if (canBackward) from -= 1;
+    else break;
+  }
+  if (to === total && from > 1 && rangePlainLen(from, to) < 340 && rangePlainLen(from - 1, to) <= 620) {
+    from -= 1;
+  }
+  while (from === 1 && to < total && to < 3 && rangePlainLen(from, to + 1) <= 650) {
+    to += 1;
+  }
+  return { fromAyah: from, toAyah: to, slice: ayahs.slice(from - 1, to) };
+}
+
+async function resolveVerifiedQuranPassage(params) {
+  const quoteText =
+    String(params.quranRef?.excerptHint ?? '').trim() ||
+    extractQuotedQuranText(params.rawQuranSegment);
+  const quoteNorm = normalizeArabicForMatch(quoteText);
+  const allSurahs = await loadFullQuran();
+
+  const trySurahAndAyah = async (surahNum, ayahNum) => {
+    const surah = (allSurahs ? allSurahs[surahNum - 1] : null) ?? (await loadSurahByNumber(surahNum));
+    if (!surah || surah.ayahs.length === 0) return null;
+    const validAyah =
+      typeof ayahNum === 'number' && Number.isInteger(ayahNum) && ayahNum >= 1 && ayahNum <= surah.ayahs.length
+        ? ayahNum
+        : null;
+    if (quoteNorm.split(' ').filter(Boolean).length >= 3) {
+      let bestAyahInSurah = validAyah ?? 1;
+      let bestScoreInSurah = validAyah ? scoreAyahMatch(quoteNorm, surah.ayahs[validAyah - 1].normalized) : 0;
+      for (const a of surah.ayahs) {
+        const s = scoreAyahMatch(quoteNorm, a.normalized);
+        if (s > bestScoreInSurah + 0.05) {
+          bestScoreInSurah = s;
+          bestAyahInSurah = a.numberInSurah;
+        }
+      }
+      if (bestScoreInSurah >= 0.42) return { surah, targetAyah: bestAyahInSurah, score: bestScoreInSurah };
+      return null;
+    }
+    if (validAyah !== null) return { surah, targetAyah: validAyah, score: 0.5 };
+    return null;
+  };
+
+  const primarySurahNum = resolveSurahNumber(params.quranRef?.surahNumber, params.quranRef?.surahName);
+  if (primarySurahNum !== null) {
+    const primaryAyahNum = Number(params.quranRef?.ayahNumber);
+    const match = await trySurahAndAyah(
+      primarySurahNum,
+      Number.isInteger(primaryAyahNum) ? primaryAyahNum : undefined
+    );
+    if (match && match.score >= 0.42) {
+      const range = selectPassageRange(match.surah.ayahs, match.targetAyah);
+      return {
+        surahNumber: match.surah.number,
+        surahName: match.surah.name,
+        targetAyah: match.targetAyah,
+        fromAyah: range.fromAyah,
+        toAyah: range.toAyah,
+        ayahs: range.slice.map((a) => ({ numberInSurah: a.numberInSurah, text: a.text })),
+        source: allSurahs ? 'full_quran_cache' : 'surah_api',
+      };
+    }
+  }
+
+  if (allSurahs && quoteNorm.split(' ').filter(Boolean).length >= 3) {
+    let bestGlobal = null;
+    for (const surah of allSurahs) {
+      for (const a of surah.ayahs) {
+        const s = scoreAyahMatch(quoteNorm, a.normalized);
+        if (s > (bestGlobal?.score ?? 0)) bestGlobal = { surah, targetAyah: a.numberInSurah, score: s };
+      }
+    }
+    if (bestGlobal && bestGlobal.score >= 0.54) {
+      const range = selectPassageRange(bestGlobal.surah.ayahs, bestGlobal.targetAyah);
+      return {
+        surahNumber: bestGlobal.surah.number,
+        surahName: bestGlobal.surah.name,
+        targetAyah: bestGlobal.targetAyah,
+        fromAyah: range.fromAyah,
+        toAyah: range.toAyah,
+        ayahs: range.slice.map((a) => ({ numberInSurah: a.numberInSurah, text: a.text })),
+        source: 'full_quran_cache',
+      };
+    }
+  }
+
+  const curated = matchCuratedQuranTopic(params.topic);
+  const curatedPatternMatched =
+    curated.pattern.test(params.topic) || curated.pattern.test(normalizeArabicForMatch(params.topic));
+
+  if (!curatedPatternMatched) {
+    const refList = [
+      ...(params.quranRef ? [params.quranRef] : []),
+      ...(Array.isArray(params.quranCandidates) ? params.quranCandidates : []),
+    ];
+    for (const ref of refList) {
+      const sNum = resolveSurahNumber(ref.surahNumber, ref.surahName);
+      const aNum = Number(ref.ayahNumber);
+      if (sNum !== null && Number.isInteger(aNum) && aNum >= 1) {
+        if (sNum === 1 && aNum === 1 && !/فاتح/.test(params.topic)) continue;
+        const surah = (allSurahs ? allSurahs[sNum - 1] : null) ?? (await loadSurahByNumber(sNum));
+        if (surah && aNum <= surah.ayahs.length) {
+          const range = selectPassageRange(surah.ayahs, aNum);
+          return {
+            surahNumber: surah.number,
+            surahName: surah.name,
+            targetAyah: aNum,
+            fromAyah: range.fromAyah,
+            toAyah: range.toAyah,
+            ayahs: range.slice.map((a) => ({ numberInSurah: a.numberInSurah, text: a.text })),
+            source: allSurahs ? 'full_quran_cache' : 'surah_api',
+          };
+        }
+      }
+    }
+  }
+
+  const curatedSurah =
+    (allSurahs ? allSurahs[curated.surahNumber - 1] : null) ?? (await loadSurahByNumber(curated.surahNumber));
+  if (curatedSurah && curated.targetAyah <= curatedSurah.ayahs.length) {
+    const range = selectPassageRange(curatedSurah.ayahs, curated.targetAyah);
+    return {
+      surahNumber: curatedSurah.number,
+      surahName: curatedSurah.name,
+      targetAyah: curated.targetAyah,
+      fromAyah: range.fromAyah,
+      toAyah: range.toAyah,
+      ayahs: range.slice.map((a) => ({ numberInSurah: a.numberInSurah, text: a.text })),
+      source: allSurahs ? 'full_quran_cache' : 'surah_api',
+    };
+  }
+
+  return {
+    surahNumber: curated.surahNumber,
+    surahName: getSurahArabicName(curated.surahNumber),
+    targetAyah: curated.targetAyah,
+    fromAyah: curated.fromAyah,
+    toAyah: curated.toAyah,
+    ayahs: curated.ayahs,
+    source: 'curated_fallback',
+  };
+}
+
+async function formatVerifiedQuranBroadcastSegment(params) {
+  const passage = await resolveVerifiedQuranPassage(params);
+  const rawFirstLine = String(params.rawQuranSegment ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => /الطالب/.test(l) && !/[﴿﴾]/.test(l));
+  const introLine =
+    rawFirstLine || 'خير ما نبدأ به إذاعتنا آيات عطرة من القرآن الكريم، يتلوها على مسامعكم الطالب............';
+  const rangeLabel =
+    passage.fromAyah === passage.toAyah
+      ? `الآية ${toArabicDigits(passage.fromAyah)}`
+      : `الآيات ${toArabicDigits(passage.fromAyah)} - ${toArabicDigits(passage.toAyah)}`;
+  const versesText = passage.ayahs.map((a) => `${a.text} (${toArabicDigits(a.numberInSurah)})`).join(' ');
+  return `${introLine}\n\nمن سورة ${passage.surahName} (${rangeLabel}):\n﴿${versesText}﴾`;
+}
+
 app.post('/api/broadcasts/generate', requireAuth, async (req, res) => {
   try {
     if (!hasPerm(req.user, 'manage_broadcasts')) {
@@ -3601,8 +4743,8 @@ app.post('/api/broadcasts/generate', requireAuth, async (req, res) => {
     const prompt = `اكتب إذاعة مدرسية كاملة للمرحلة المتوسطة بعنوان/موضوع: "${topic}"
 بنفس الأسلوب والترتيب التالي بالضبط، مع التزام حتمي بترك سطر فاضي (سطرين \\n\\n) مباشرة بعد كل عبارة تذكر اسم الطالب (الطالب.........) قبل بدء الآية أو الحديث أو الكلمة أو النقاط:
 1- المقدمة: تبدأ بـ "بسم الله الرحمن الرحيم، والصلاة والسلام على أشرف الأنبياء والمرسلين سيدنا محمد وعلى آله وصحبه أجمعين.\nمديرنا الفاضل، معلمينا الكرام، زملائي الطلاب، السلام عليكم ورحمة الله وبركاته." ثم تعريف جميل وواضح بموضوع الإذاعة.
-2- القرآن الكريم: السطر الأول "خير ما نبدأ به إذاعتنا آيات عطرة من القرآن الكريم، يتلوها على مسامعكم الطالب............" ثم سطر فاضي (\\n\\n) ثم آية قرآنية مناسبة وصحيحة للموضوع بين ﴿...﴾.
-3- الحديث الشريف: السطر الأول "والآن مع الحديث الشريف والطالب............" ثم سطر فاضي (\\n\\n) ثم "قال رسول الله ﷺ: «...»." بحديث نبوي صحيح أو مشهور مناسب للموضوع.
+2- القرآن الكريم: السطر الأول "خير ما نبدأ به إذاعتنا آيات عطرة من القرآن الكريم، يتلوها على مسامعكم الطالب............" ثم سطر فاضي (\\n\\n) ثم ضع في حقل quranRef رقم السورة ورقم الآية الصحيحين بدقة تامة (ولا تخترع نص آية من الذاكرة، وسيقوم الخادم بجلب نص الآيات الموثق من المصحف مع آيات قبلها وبعدها تلقائياً).
+3- الحديث الشريف: السطر الأول "والآن مع الحديث الشريف والطالب............" ثم سطر فاضي (\\n\\n) ثم "قال رسول الله ﷺ: «...»." بحديث نبوي صحيح أو مشهور مناسب للموضوع دون تحريف.
 4- كلمة الصباح: السطر الأول "والآن مع كلمة الصباح والطالب............" ثم سطر فاضي (\\n\\n) ثم كلمة مفيدة ومبسطة لطلاب المرحلة المتوسطة عن الموضوع.
 5- هل تعلم؟: السطر الأول "والآن مع فقرة هل تعلم والطالب............" ثم سطر فاضي (\\n\\n) ثم 3 نقاط تبدأ كل نقطة بـ "• هل تعلم أن ...؟".
 6- الخاتمة: تبدأ بـ "وفي ختام إذاعتنا المدرسية، ..." مع خلاصة وتوصية وتنتهي بـ "والسلام عليكم ورحمة الله وبركاته."
@@ -3611,9 +4753,18 @@ app.post('/api/broadcasts/generate', requireAuth, async (req, res) => {
 {
   "title": "إذاعة مدرسية عن ...",
   "theme": "موضوع مختصر",
+  "quranRef": {
+    "surahNumber": 17,
+    "ayahNumber": 23,
+    "surahName": "الإسراء",
+    "excerptHint": "جزء من نص الآية المقصودة للتحقق"
+  },
+  "quranCandidates": [
+    { "surahNumber": 17, "ayahNumber": 23, "surahName": "الإسراء" }
+  ],
   "segments": {
     "intro": "...",
-    "quran": "...",
+    "quran": "خير ما نبدأ به إذاعتنا آيات عطرة من القرآن الكريم، يتلوها على مسامعكم الطالب............",
     "hadith": "...",
     "morningWord": "...",
     "didYouKnow": "...",
@@ -3622,15 +4773,22 @@ app.post('/api/broadcasts/generate', requireAuth, async (req, res) => {
 }`;
 
     const parsed = await runGroqJsonPrompt(
-      'أنت معد إذاعات مدرسية للمرحلة المتوسطة باللغة العربية الفصحى السليمة. تلتزم بدقة الآيات والأحاديث وتترك دائماً سطراً فاضياً بعد كل سطر يذكر فيه الطالب، وتعيد الإخراج بصيغة JSON فقط.',
-      prompt
+      'أنت معد إذاعات مدرسية للمرحلة المتوسطة باللغة العربية الفصحى السليمة. تلتزم بدقة أرقام السور والآيات في القرآن الكريم ودقة الأحاديث النبوية وتترك دائماً سطراً فاضياً بعد كل سطر يذكر فيه الطالب، وتعيد الإخراج بصيغة JSON فقط.',
+      prompt,
+      { temperature: 0.35 }
     );
+    const verifiedQuran = await formatVerifiedQuranBroadcastSegment({
+      topic,
+      quranRef: parsed.quranRef,
+      quranCandidates: parsed.quranCandidates,
+      rawQuranSegment: parsed.segments?.quran,
+    });
     res.json({
       title: parsed.title || `إذاعة مدرسية عن ${topic}`,
       theme: parsed.theme || topic,
       segments: {
         intro: formatBroadcastIntroBlessing(parsed.segments?.intro || ''),
-        quran: formatBroadcastSegmentSpacing(parsed.segments?.quran || ''),
+        quran: formatBroadcastSegmentSpacing(verifiedQuran),
         hadith: formatBroadcastSegmentSpacing(parsed.segments?.hadith || ''),
         morningWord: formatBroadcastSegmentSpacing(parsed.segments?.morningWord || ''),
         didYouKnow: formatBroadcastSegmentSpacing(parsed.segments?.didYouKnow || ''),
@@ -3647,8 +4805,14 @@ app.post('/api/broadcasts/generate', requireAuth, async (req, res) => {
 
 app.get('/api/broadcasts', requireAuth, async (req, res) => {
   try {
-    if (!hasPerm(req.user, 'manage_broadcasts') && !hasPerm(req.user, 'manage_reports')) {
-      return res.status(403).json({ error: 'الاطلاع على الإذاعات مخصص لأصحاب صلاحية الإذاعة فقط' });
+    const canReadBroadcasts =
+      hasPerm(req.user, 'manage_broadcasts') ||
+      hasPerm(req.user, 'manage_broadcast_teams') ||
+      hasPerm(req.user, 'manage_broadcast_attendance') ||
+      hasPerm(req.user, 'manage_reports') ||
+      hasPerm(req.user, 'view_monitoring');
+    if (!canReadBroadcasts) {
+      return res.status(403).json({ error: 'الاطلاع على الإذاعات مخصص لأصحاب الصلاحيات الإذاعية أو المتابعة' });
     }
     await ensureReady();
     if (!isNeon) {
@@ -3905,11 +5069,26 @@ app.patch('/api/broadcasts/:id', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const user = req.user;
-    if (!hasPerm(user, 'manage_broadcasts')) {
-      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل الإذاعة' });
-    }
     const id = Number(req.params.id);
     const { title, department, airDate, airTime, theme, presenters, teamId, teamName, status, officerChecked, reviewNote, segments } = req.body || {};
+
+    const hasFullBroadcastPerm = hasPerm(user, 'manage_broadcasts');
+    const isAttendanceOnlyUpdate =
+      hasPerm(user, 'manage_broadcast_attendance') &&
+      title === undefined &&
+      department === undefined &&
+      airDate === undefined &&
+      airTime === undefined &&
+      theme === undefined &&
+      presenters === undefined &&
+      teamId === undefined &&
+      teamName === undefined &&
+      segments === undefined &&
+      (status === undefined || status === 'aired' || status === 'not_executed');
+
+    if (!hasFullBroadcastPerm && !isAttendanceOnlyUpdate) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل الإذاعة' });
+    }
 
     if (status !== undefined && !ALLOWED_BROADCAST_STATUSES.includes(status)) {
       return res.status(400).json({ error: 'حالة الإذاعة غير صالحة' });
@@ -4076,8 +5255,11 @@ app.get('/api/broadcast-participations', requireAuth, async (req, res) => {
     );
     const canManage =
       hasPerm(user, 'manage_broadcasts') ||
+      hasPerm(user, 'manage_broadcast_teams') ||
+      hasPerm(user, 'manage_broadcast_attendance') ||
       hasPerm(user, 'manage_discipline') ||
-      hasPerm(user, 'manage_reports');
+      hasPerm(user, 'manage_reports') ||
+      hasPerm(user, 'view_monitoring');
     const participations = canManage
       ? allParticipations
       : allParticipations.filter((item) => item.studentId === user.id);
@@ -4094,118 +5276,20 @@ app.get('/api/broadcast-participations', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/broadcast-participations', requireAuth, async (req, res) => {
-  try {
-    await ensureReady();
-    const user = req.user;
-    if (isExemptUnit(user)) {
-      return res.status(403).json({ error: 'حسابات قسم مستثنى غير مخوّلة بالتقديم لفقرات الإذاعة' });
-    }
-    const sysSettingsPre = await getSystemSettingsSafe();
-    if (isBroadcastRestrictedMember(user, sysSettingsPre)) {
-      return res.status(403).json({
-        error: 'حسابات لجنة أو رتبة الإذاعة المدرسية مخصصة لاستعراض التكليفات في قائمة إذاعتي ولا تتاح لها صفحات التقديم',
-      });
-    }
-    const { broadcastId, segmentKey } = req.body || {};
-    const segMeta = BROADCAST_SEGMENT_OPTIONS.find((s) => s.key === segmentKey);
-    if (!broadcastId || !segMeta) {
-      return res.status(400).json({ error: 'يرجى اختيار الإذاعة والفقرة المطلوبة' });
-    }
-
-    let allBroadcasts = [];
-    let allParticipations = [];
-    if (!isNeon) {
-      const db = readLocal();
-      allBroadcasts = db.broadcasts || [];
-      allParticipations = db.broadcastParticipations || [];
-    } else {
-      const p = getPool();
-      const [bRes, pRes] = await Promise.all([
-        p.query('SELECT * FROM broadcasts ORDER BY id DESC'),
-        p.query('SELECT * FROM broadcast_participations ORDER BY id DESC'),
-      ]);
-      allBroadcasts = bRes.rows.map(mapBroadcast);
-      allParticipations = pRes.rows.map(mapBroadcastParticipation);
-    }
-
-    const targetBroadcast = allBroadcasts.find((b) => b.id === Number(broadcastId));
-    if (!targetBroadcast) {
-      return res.status(404).json({ error: 'الإذاعة المحددة غير موجودة' });
-    }
-    if (targetBroadcast.status === 'aired') {
-      return res.status(400).json({ error: 'هذه الإذاعة تم تنفيذها وبثها بالفعل ولا يمكن التقديم لها' });
-    }
-
-    const sysSettings = await getSystemSettingsSafe();
-    const { upcomingBroadcasts } = evaluateBroadcastParticipationState(user, allBroadcasts, allParticipations, sysSettings);
-    const summary = upcomingBroadcasts.find((b) => b.id === targetBroadcast.id);
-    if (!summary || !summary.eligibleForUser) {
-      return res.status(400).json({ error: summary?.blockReason || 'غير مسموح بالتقديم لهذه الإذاعة حالياً' });
-    }
-
-    const alreadyTaken = allParticipations.find(
-      (item) => item.broadcastId === targetBroadcast.id && item.segmentKey === segMeta.key
-    );
-    if (alreadyTaken) {
-      return res.status(409).json({ error: `تم حجز فقرة «${segMeta.label}» مسبقاً بواسطة ${alreadyTaken.studentName}` });
-    }
-
-    const appliedDate = getRiyadhTodayDate();
-    if (!isNeon) {
-      const db = readLocal();
-      db.counters.broadcastParticipations = (db.counters.broadcastParticipations || 0) + 1;
-      const item = {
-        id: db.counters.broadcastParticipations,
-        broadcastId: targetBroadcast.id,
-        broadcastTitle: targetBroadcast.title,
-        broadcastAirDate: targetBroadcast.airDate,
-        studentId: user.id,
-        studentName: user.fullName,
-        studentCode: user.memberCode,
-        studentUnit: user.unit,
-        segmentKey: segMeta.key,
-        segmentLabel: segMeta.label,
-        attendanceStatus: 'registered',
-        deductedPoints: 0,
-        disciplineLogId: null,
-        markedByName: null,
-        markedAt: null,
-        appliedDate,
-        createdAt: new Date().toISOString(),
-      };
-      db.broadcastParticipations.unshift(item);
-      writeLocal(db);
-      return res.status(201).json({ participation: item });
-    }
-
-    const r = await getPool().query(
-      `INSERT INTO broadcast_participations
-       (broadcast_id, broadcast_title, broadcast_air_date, student_id, student_name, student_code, student_unit, segment_key, segment_label, attendance_status, deducted_points, discipline_log_id, marked_by_name, marked_at, applied_date)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'registered',0,NULL,NULL,NULL,$10) RETURNING *`,
-      [
-        targetBroadcast.id,
-        targetBroadcast.title,
-        targetBroadcast.airDate,
-        user.id,
-        user.fullName,
-        user.memberCode,
-        user.unit,
-        segMeta.key,
-        segMeta.label,
-        appliedDate,
-      ]
-    );
-    res.status(201).json({ participation: mapBroadcastParticipation(r.rows[0]) });
-  } catch {
-    res.status(500).json({ error: 'تعذر تسجيل التقديم للفقرة الإذاعية' });
-  }
+app.post('/api/broadcast-participations', requireAuth, async (_req, res) => {
+  return res.status(403).json({
+    error: 'تم إيقاف التقديم الذاتي للإذاعة؛ يتم توزيع الفقرات عبر فرق الإذاعة المدرسية فقط',
+  });
 });
 
 app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (req, res) => {
   try {
     const actor = req.user;
-    if (!hasPerm(actor, 'manage_broadcasts') && !hasPerm(actor, 'manage_discipline')) {
+    if (
+      !hasPerm(actor, 'manage_broadcast_attendance') &&
+      !hasPerm(actor, 'manage_broadcasts') &&
+      !hasPerm(actor, 'manage_discipline')
+    ) {
       return res.status(403).json({ error: 'ليس لديك صلاحية تسجيل حضور وغياب الإذاعة' });
     }
     await ensureReady();
@@ -4365,7 +5449,10 @@ app.post('/api/broadcast-participations/:id/excuse', requireAuth, async (req, re
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ error: 'معرّف المشاركة غير صالح' });
     }
-    const allowManageOverride = hasPerm(actor, 'manage_broadcasts');
+    const allowManageOverride =
+      hasPerm(actor, 'manage_broadcast_attendance') ||
+      hasPerm(actor, 'manage_broadcast_teams') ||
+      hasPerm(actor, 'manage_broadcasts');
     const sysSettings = await getSystemSettingsSafe();
     const todayDate = getRiyadhTodayDate();
     const teams = await listBroadcastTeamsSafe();
@@ -4587,7 +5674,11 @@ app.post('/api/broadcast-participations/:id/excuse', requireAuth, async (req, re
 app.delete('/api/broadcast-participations/:id', requireAuth, async (req, res) => {
   try {
     const actor = req.user;
-    if (!hasPerm(actor, 'manage_broadcasts')) {
+    if (
+      !hasPerm(actor, 'manage_broadcast_attendance') &&
+      !hasPerm(actor, 'manage_broadcast_teams') &&
+      !hasPerm(actor, 'manage_broadcasts')
+    ) {
       return res.status(403).json({ error: 'ليس لديك صلاحية حذف مشاركة الإذاعة' });
     }
     await ensureReady();
@@ -4962,18 +6053,37 @@ app.get('/api/discipline', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const u = req.user;
-    if (isExemptUnit(u)) {
+    const sysSettings = await getSystemSettingsSafe();
+    if (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings)) {
       return res.json({ logs: [] });
     }
-    const canSeeAll = hasPerm(u, 'manage_discipline') || hasPerm(u, 'manage_reports');
+    const canSeeAll =
+      hasPerm(u, 'manage_discipline') ||
+      hasPerm(u, 'manage_reports') ||
+      hasPerm(u, 'view_monitoring');
     if (!isNeon) {
-      const logs = readLocal().disciplineLogs;
+      const db = readLocal();
+      const restrictedIds = new Set(
+        (db.users || [])
+          .filter((x) => isExemptUnit(x) || isBroadcastRestrictedMember(x, sysSettings))
+          .map((x) => x.id)
+      );
+      const logs = (db.disciplineLogs || []).filter((d) => !restrictedIds.has(d.userId));
       return res.json({ logs: canSeeAll ? logs : logs.filter((d) => d.userId === u.id) });
     }
-    const r = canSeeAll
-      ? await getPool().query('SELECT * FROM discipline_logs ORDER BY id DESC')
-      : await getPool().query('SELECT * FROM discipline_logs WHERE user_id=$1 ORDER BY id DESC', [u.id]);
-    res.json({ logs: r.rows.map(mapDiscipline) });
+    const p = getPool();
+    const [r, uRes] = await Promise.all([
+      canSeeAll
+        ? p.query('SELECT * FROM discipline_logs ORDER BY id DESC')
+        : p.query('SELECT * FROM discipline_logs WHERE user_id=$1 ORDER BY id DESC', [u.id]),
+      p.query('SELECT id, role, unit FROM users'),
+    ]);
+    const restrictedIds = new Set(
+      uRes.rows
+        .filter((x) => isExemptUnit(x) || isBroadcastRestrictedMember(x, sysSettings))
+        .map((x) => Number(x.id))
+    );
+    res.json({ logs: r.rows.map(mapDiscipline).filter((d) => !restrictedIds.has(d.userId)) });
   } catch {
     res.status(500).json({ error: 'تعذر جلب سجلات الانضباط' });
   }
@@ -4986,8 +6096,11 @@ app.post('/api/discipline', requireAuth, async (req, res) => {
     }
     await ensureReady();
     const { userId, category, pointsDelta, note, logDate: rawLogDate } = req.body || {};
-    const target = await findUserById(userId);
+    const [target, sysSettings] = await Promise.all([findUserById(userId), getSystemSettingsSafe()]);
     if (!target || !note) return res.status(400).json({ error: 'يرجى اختيار الطالب وكتابة الملاحظة' });
+    if (isExemptUnit(target) || isBroadcastRestrictedMember(target, sysSettings)) {
+      return res.status(403).json({ error: 'أفراد الإذاعة المدرسية وقسم المستثنى معفيون من النقاط ولا يمكن إضافة أو خصم نقاط لهم' });
+    }
     const delta = Number(pointsDelta || 0);
     const logDate = String(rawLogDate || '').trim() || new Date().toISOString().slice(0, 10);
 
@@ -5216,8 +6329,8 @@ app.delete('/api/directives/:id', requireAuth, async (req, res) => {
 
 app.get('/api/reports', requireAuth, async (req, res) => {
   try {
-    if (!hasPerm(req.user, 'manage_reports')) {
-      return res.status(403).json({ error: 'الاطلاع على تقارير البرامج يتطلب صلاحية إدارة التقارير والشواهد' });
+    if (!hasPerm(req.user, 'manage_reports') && !hasPerm(req.user, 'view_monitoring')) {
+      return res.status(403).json({ error: 'الاطلاع على تقارير البرامج يتطلب صلاحية إدارة التقارير أو المتابعة' });
     }
     await ensureReady();
     if (!isNeon) {
@@ -5429,8 +6542,14 @@ app.get('/api/certificates', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const viewer = req.user;
+    const sysSettings = await getSystemSettingsSafe();
     const canManageCerts =
-      hasPerm(viewer, 'manage_certificates') || hasPerm(viewer, 'manage_reports');
+      hasPerm(viewer, 'manage_certificates') ||
+      hasPerm(viewer, 'manage_reports') ||
+      hasPerm(viewer, 'view_monitoring');
+    if (!canManageCerts && (isExemptUnit(viewer) || isBroadcastRestrictedMember(viewer, sysSettings))) {
+      return res.json({ certificates: [] });
+    }
     if (!isNeon) {
       const list = readLocal().certificates || [];
       return res.json({
@@ -5648,8 +6767,16 @@ app.delete('/api/certificates/:id', requireAuth, async (req, res) => {
 app.get('/api/leaderboard', requireAuth, async (req, res) => {
   try {
     const sysSettings = await getSystemSettingsSafe();
-    if (!isMgmt(req.user.role, sysSettings) || isExemptUnit(req.user)) {
-      return res.status(403).json({ error: 'لوحة الترتيب متاحة للإدارة فقط' });
+    const canViewLeaderboard =
+      isMgmt(req.user.role, sysSettings) ||
+      hasPerm(req.user, 'view_leaderboard') ||
+      hasPerm(req.user, 'award_badges');
+    if (
+      !canViewLeaderboard ||
+      isExemptUnit(req.user) ||
+      isBroadcastRestrictedMember(req.user, sysSettings)
+    ) {
+      return res.status(403).json({ error: 'لوحة الترتيب مقيدة بصلاحية الاطلاع عليها' });
     }
     await ensureReady();
     let entries;
@@ -5681,8 +6808,11 @@ app.post('/api/users/:id/badges', requireAuth, async (req, res) => {
     const { key, label, tone, icon } = req.body || {};
     const cleanLabel = String(label || '').trim();
     if (!cleanLabel) return res.status(400).json({ error: 'يرجى كتابة اسم الشارة' });
-    const target = await findUserById(id);
+    const [target, sysSettings] = await Promise.all([findUserById(id), getSystemSettingsSafe()]);
     if (!target) return res.status(404).json({ error: 'الطالب غير موجود' });
+    if (isExemptUnit(target) || isBroadcastRestrictedMember(target, sysSettings)) {
+      return res.status(403).json({ error: 'أفراد الإذاعة المدرسية وقسم المستثنى مستثنون من النقاط والشارات والإنجازات' });
+    }
 
     const safeTone = ALLOWED_BADGE_TONES.includes(tone) ? tone : 'emerald';
     const safeIcon = ALLOWED_BADGE_ICONS.includes(icon) ? icon : 'star';
@@ -7369,10 +8499,14 @@ app.get('/api/warnings', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const user = req.user;
-    if (isExemptUnit(user)) {
+    const sysSettings = await getSystemSettingsSafe();
+    if (isExemptUnit(user) || isBroadcastRestrictedMember(user, sysSettings)) {
       return res.json({ warnings: [] });
     }
-    const canViewAll = canManageWarnings(user) || hasPerm(user, 'manage_reports');
+    const canViewAll =
+      canManageWarnings(user) ||
+      hasPerm(user, 'manage_reports') ||
+      hasPerm(user, 'view_monitoring');
     if (!isNeon) {
       const list = readLocal().studentWarnings || [];
       const warnings = canViewAll ? list : list.filter((w) => w.studentId === user.id);
@@ -7771,7 +8905,8 @@ app.get('/api/broadcast-teams', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const viewer = req.user;
-    const hidePoints = isExemptUnit(viewer);
+    const sysSettings = await getSystemSettingsSafe();
+    const hidePoints = isExemptUnit(viewer) || isBroadcastRestrictedMember(viewer, sysSettings);
     const teams = await listBroadcastTeamsSafe();
     let allUsers = [];
     if (!isNeon) {
@@ -7780,16 +8915,19 @@ app.get('/api/broadcast-teams', requireAuth, async (req, res) => {
       const uR = await getPool().query('SELECT * FROM users ORDER BY id ASC');
       allUsers = uR.rows.map(mapUser);
     }
-    const studentsRoster = allUsers.map((u) => ({
-      id: u.id,
-      fullName: u.fullName,
-      memberCode: u.memberCode,
-      role: u.role,
-      unit: u.unit,
-      gradeOrDept: u.gradeOrDept || '',
-      points: hidePoints ? 0 : Number(u.points || 0),
-      isActive: Boolean(u.isActive),
-    }));
+    const studentsRoster = allUsers.map((u) => {
+      const restricted = hidePoints || isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings);
+      return {
+        id: u.id,
+        fullName: u.fullName,
+        memberCode: u.memberCode,
+        role: u.role,
+        unit: u.unit,
+        gradeOrDept: u.gradeOrDept || '',
+        points: restricted ? 0 : Number(u.points || 0),
+        isActive: Boolean(u.isActive),
+      };
+    });
     res.json({ teams, studentsRoster });
   } catch (err) {
     console.error('List broadcast teams error:', err);
@@ -7801,8 +8939,8 @@ app.post('/api/broadcast-teams', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const actor = req.user;
-    if (!hasPerm(actor, 'manage_broadcasts')) {
-      return res.status(403).json({ error: 'إدارة فرق الإذاعة مخصصة لمن يمتلك صلاحية الإذاعة فقط' });
+    if (!hasPerm(actor, 'manage_broadcast_teams')) {
+      return res.status(403).json({ error: 'إدارة فرق الإذاعة مخصصة لمن يمتلك صلاحية إدارة فرق الإذاعة المدرسية فقط' });
     }
     const body = req.body || {};
     const name = String(body.name || '').trim().slice(0, 80);
@@ -7904,8 +9042,8 @@ app.post('/api/broadcast-teams/auto-build', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const actor = req.user;
-    if (!hasPerm(actor, 'manage_broadcasts')) {
-      return res.status(403).json({ error: 'توزيع فرق الإذاعة مخصص لأصحاب صلاحية الإذاعة فقط' });
+    if (!hasPerm(actor, 'manage_broadcast_teams')) {
+      return res.status(403).json({ error: 'توزيع فرق الإذاعة مخصص لأصحاب صلاحية إدارة فرق الإذاعة المدرسية فقط' });
     }
     const body = req.body || {};
     const draftsInput = Array.isArray(body.teams) ? body.teams : [];
@@ -8020,8 +9158,8 @@ app.patch('/api/broadcast-teams/:id', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const actor = req.user;
-    if (!hasPerm(actor, 'manage_broadcasts')) {
-      return res.status(403).json({ error: 'تعديل فرق الإذاعة مخصص لأصحاب صلاحية الإذاعة فقط' });
+    if (!hasPerm(actor, 'manage_broadcast_teams')) {
+      return res.status(403).json({ error: 'تعديل فرق الإذاعة مخصص لأصحاب صلاحية إدارة فرق الإذاعة المدرسية فقط' });
     }
     const id = Number(req.params.id);
     const body = req.body || {};
@@ -8140,8 +9278,8 @@ app.delete('/api/broadcast-teams/:id', requireAuth, async (req, res) => {
   try {
     await ensureReady();
     const actor = req.user;
-    if (!hasPerm(actor, 'manage_broadcasts')) {
-      return res.status(403).json({ error: 'حذف فرق الإذاعة مخصص لأصحاب صلاحية الإذاعة فقط' });
+    if (!hasPerm(actor, 'manage_broadcast_teams')) {
+      return res.status(403).json({ error: 'حذف فرق الإذاعة مخصص لأصحاب صلاحية إدارة فرق الإذاعة المدرسية فقط' });
     }
     const id = Number(req.params.id);
     let target = null;
@@ -8183,8 +9321,8 @@ app.post('/api/broadcast-teams/:id/assign-broadcast', requireAuth, async (req, r
   try {
     await ensureReady();
     const actor = req.user;
-    if (!hasPerm(actor, 'manage_broadcasts')) {
-      return res.status(403).json({ error: 'إسناد الإذاعات للفرق مخصص لأصحاب صلاحية الإذاعة فقط' });
+    if (!hasPerm(actor, 'manage_broadcast_teams')) {
+      return res.status(403).json({ error: 'إسناد الإذاعات للفرق مخصص لأصحاب صلاحية إدارة فرق الإذاعة المدرسية فقط' });
     }
     const teamId = Number(req.params.id);
     const broadcastId = Number(req.body?.broadcastId);
@@ -8373,6 +9511,89 @@ app.post('/api/broadcast-teams/:id/assign-broadcast', requireAuth, async (req, r
   }
 });
 
+app.post('/api/broadcasts/:id/unassign-team', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const actor = req.user;
+    if (!hasPerm(actor, 'manage_broadcast_teams') && !hasPerm(actor, 'manage_broadcasts')) {
+      return res.status(403).json({ error: 'إلغاء إسناد الإذاعات مخصص لأصحاب صلاحية الإذاعة أو فرق الإذاعة فقط' });
+    }
+    const broadcastId = Number(req.params.id);
+    if (!Number.isInteger(broadcastId) || broadcastId <= 0) {
+      return res.status(400).json({ error: 'معرف الإذاعة غير صالح' });
+    }
+
+    let updatedBroadcast = null;
+    let removedCount = 0;
+
+    if (!isNeon) {
+      const db = readLocal();
+      const bIdx = (db.broadcasts || []).findIndex((b) => Number(b.id) === broadcastId);
+      if (bIdx === -1) return res.status(404).json({ error: 'الإذاعة المحددة غير موجودة' });
+      const targetBroadcast = db.broadcasts[bIdx];
+      if (targetBroadcast.status === 'aired') {
+        return res.status(400).json({ error: 'تم تنفيذ هذه الإذاعة بالفعل ولا يمكن إلغاء تكليفها' });
+      }
+      const prevLen = (db.broadcastParticipations || []).length;
+      db.broadcastParticipations = (db.broadcastParticipations || []).filter(
+        (p) => !(Number(p.broadcastId) === broadcastId && p.attendanceStatus === 'registered')
+      );
+      removedCount = prevLen - db.broadcastParticipations.length;
+      db.broadcasts[bIdx] = {
+        ...targetBroadcast,
+        teamId: null,
+        teamName: '',
+        presenters: '',
+      };
+      updatedBroadcast = db.broadcasts[bIdx];
+      writeLocal(db);
+    } else {
+      const p = getPool();
+      const existingRes = await p.query('SELECT * FROM broadcasts WHERE id=$1 LIMIT 1', [broadcastId]);
+      if (existingRes.rowCount === 0) {
+        return res.status(404).json({ error: 'الإذاعة المحددة غير موجودة' });
+      }
+      const existing = mapBroadcast(existingRes.rows[0]);
+      if (existing.status === 'aired') {
+        return res.status(400).json({ error: 'تم تنفيذ هذه الإذاعة بالفعل ولا يمكن إلغاء تكليفها' });
+      }
+      const delRes = await p.query(
+        "DELETE FROM broadcast_participations WHERE broadcast_id=$1 AND attendance_status='registered'",
+        [broadcastId]
+      );
+      removedCount = delRes.rowCount ?? 0;
+      const updRes = await p.query(
+        "UPDATE broadcasts SET team_id=NULL, team_name='', presenters='' WHERE id=$1 RETURNING *",
+        [broadcastId]
+      );
+      updatedBroadcast = updRes.rows[0] ? mapBroadcast(updRes.rows[0]) : {
+        ...existing,
+        teamId: null,
+        teamName: '',
+        presenters: '',
+      };
+    }
+
+    await recordAuditLog(actor, {
+      category: 'broadcasts',
+      action: 'broadcast.unassign_team',
+      actionLabel: 'إلغاء إسناد إذاعة عن الفرقة والطلاب',
+      targetType: 'broadcast',
+      targetId: updatedBroadcast.id,
+      targetName: updatedBroadcast.title,
+      details: `تم إلغاء التكليف عن ${removedCount} طالب وإزالة الربط بالفرقة`,
+    });
+    res.json({
+      broadcast: updatedBroadcast,
+      removedCount,
+      message: `تم إلغاء تكليف إذاعة «${updatedBroadcast.title}» عن الطلاب والفرقة بنجاح`,
+    });
+  } catch (err) {
+    console.error('Unassign broadcast from team error:', err);
+    res.status(500).json({ error: 'تعذر إلغاء إسناد الإذاعة' });
+  }
+});
+
 app.get(['/app.js', '/assets/app.js'], (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.sendFile(path.join(__dirname, 'app.js'));
@@ -8530,13 +9751,19 @@ httpServer.on('upgrade', async (request, socket, head) => {
       return;
     }
     const payload = jwt.verify(token, JWT_SECRET);
-    const rawUser = await findUserById(payload.userId);
+    const branch = normalizeSystemBranch(payload.branch);
+    if (branch === 'system') {
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    const rawUser = await findUserById(payload.userId, branch);
     if (!rawUser || !rawUser.isActive) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       socket.destroy();
       return;
     }
-    const user = sanitizeUser(rawUser);
+    const user = sanitizeUser(rawUser, null, null, branch);
 
     chatWss.handleUpgrade(request, socket, head, async (ws) => {
       const client = { ws, user, isAlive: true };
