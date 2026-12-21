@@ -27,8 +27,18 @@ const DB_FILE = path.join(__dirname, 'activity-db.json');
 
 const MANAGEMENT_ROLES = ['president', 'vice_president', 'teacher'];
 const ALLOWED_ROLES = ['president', 'vice_president', 'teacher', 'officer', 'broadcast_member', 'student', 'member'];
-const normalizeSystemBranch = (raw) => (raw === 'system' ? 'system' : 'activity');
-const SYSTEM_BRANCH_ALLOWED_PATH_RE = /^\/api\/(?:auth\/me|users(?:\/\d+)?|settings)\/?$/;
+const normalizeSystemBranch = (raw) =>
+  raw === 'system' ? 'system' : raw === 'clinic' ? 'clinic' : 'activity';
+const isSecondaryBranch = (branch) => branch === 'system' || branch === 'clinic';
+const BRANCH_LABELS = {
+  activity: 'فرع النشاط الطلابي',
+  system: 'فرع النظام',
+  clinic: 'العيادة الصحية',
+};
+const SYSTEM_BRANCH_ALLOWED_PATH_RE =
+  /^\/api\/(?:auth\/me|dashboard\/overview|users(?:\/\d+)?|settings|audit-logs|directives(?:\/\d+(?:\/ack)?)?|chat(?:\/(?:state|messages(?:\/\d+)?|clear|mute|settings|read))?|groups(?:\/(?:auto-divide|\d+(?:\/(?:assign-student|remove-student|missions(?:\/\d+)?|chat(?:\/\d+)?))?))?)\/?$/;
+const CLINIC_BRANCH_ALLOWED_PATH_RE =
+  /^\/api\/(?:auth\/me|dashboard\/overview|users(?:\/\d+)?|settings|audit-logs|directives(?:\/\d+(?:\/ack)?)?|submissions(?:\/\d+)?|complaints(?:\/\d+)?|chat(?:\/(?:state|messages(?:\/\d+)?|clear|mute|settings|read))?|groups(?:\/(?:auto-divide|\d+(?:\/(?:assign-student|remove-student|missions(?:\/\d+)?|chat(?:\/\d+)?))?))?)\/?$/;
 const DEFAULT_UNIT_DEFINITIONS = [
   { key: 'command', label: 'القيادة العليا' },
   { key: 'officers', label: 'الضباط' },
@@ -84,6 +94,33 @@ const EXEMPT_PERMISSIONS = [
   'manage_broadcast_teams',
   'manage_broadcast_attendance',
 ];
+const SYSTEM_BRANCH_PERMISSIONS = [
+  'manage_directory',
+  'manage_groups',
+  'moderate_chat',
+  'issue_directives',
+  'view_audit_logs',
+];
+const CLINIC_BRANCH_PERMISSIONS = [
+  'manage_directory',
+  'manage_groups',
+  'moderate_chat',
+  'issue_directives',
+  'view_audit_logs',
+  'review_submissions',
+];
+const getLocalDirectivesKey = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  if (b === 'system') return 'systemDirectives';
+  if (b === 'clinic') return 'clinicDirectives';
+  return 'directives';
+};
+const getPgDirectivesTable = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  if (b === 'system') return 'system_directives';
+  if (b === 'clinic') return 'clinic_directives';
+  return 'directives';
+};
 
 const isMgmt = (role, settings) => {
   if (role === 'president') return true;
@@ -371,9 +408,21 @@ const hasAllSixPerms = (user) => {
   if (isSupremePresident(user)) return true;
   return ALL_PERMISSIONS.every((p) => hasPerm(user, p));
 };
-const sanitizePermissions = (input) => {
+const canAccessDirectoryForBranch = (user, branch = 'activity') => {
+  if (!user) return false;
+  if (isSupremePresident(user)) return true;
+  if (isSecondaryBranch(branch)) return hasPerm(user, 'manage_directory');
+  return hasAllSixPerms(user);
+};
+const sanitizePermissions = (input, branch = 'activity') => {
   if (!Array.isArray(input)) return undefined;
-  return input.filter((p) => ALL_PERMISSIONS.includes(p));
+  const allowed =
+    branch === 'clinic'
+      ? CLINIC_BRANCH_PERMISSIONS
+      : branch === 'system'
+        ? SYSTEM_BRANCH_PERMISSIONS
+        : ALL_PERMISSIONS;
+  return Array.from(new Set(input.filter((p) => allowed.includes(p))));
 };
 
 const ALLOWED_BADGE_TONES = ['emerald', 'gold', 'sky', 'indigo', 'teal', 'rose'];
@@ -795,27 +844,43 @@ function createInitialData() {
     counters: {
       users: 2,
       systemUsers: 1,
+      clinicUsers: 1,
       activities: 2,
       tasks: 0,
       broadcasts: 1,
       discipline: 0,
       directives: 1,
+      systemDirectives: 0,
+      clinicDirectives: 0,
       submissions: 0,
       complaints: 0,
+      clinicSubmissions: 0,
+      clinicComplaints: 0,
       suggestions: 0,
       initiatives: 0,
       programReports: 0,
       certificates: 0,
       chatMessages: 0,
+      systemChatMessages: 0,
+      clinicChatMessages: 0,
       studentGroups: 0,
       groupMissions: 0,
       groupChatMessages: 0,
+      systemStudentGroups: 0,
+      systemGroupMissions: 0,
+      systemGroupChatMessages: 0,
+      clinicStudentGroups: 0,
+      clinicGroupMissions: 0,
+      clinicGroupChatMessages: 0,
       broadcastParticipations: 0,
       auditLogs: 0,
+      systemAuditLogs: 0,
+      clinicAuditLogs: 0,
       studentWarnings: 0,
       broadcastTeams: 0,
     },
     systemUsers: [{ ...sysSeed, id: 1, createdAt: now }],
+    clinicUsers: [{ ...sysSeed, id: 1, createdAt: now }],
     users: [
       {
         id: 1,
@@ -935,16 +1000,48 @@ function createInitialData() {
         createdAt: now,
       },
     ],
+    systemDirectives: [],
+    clinicDirectives: [],
     submissions: [],
     complaints: [],
+    clinicSubmissions: [],
+    clinicComplaints: [],
     suggestions: [],
     initiatives: [],
     programReports: [],
     certificates: [],
     chatMessages: [],
+    systemChatMessages: [],
+    clinicChatMessages: [],
+    chatMessageReads: [],
     chatSettings: {
       mutedAll: false,
       mutedByName: null,
+      mutedUserIds: [],
+      allowedUserIds: [],
+      imageMode: 'all',
+      allowedImageUserIds: [],
+      deniedImageUserIds: [],
+      updatedAt: now,
+    },
+    systemChatSettings: {
+      mutedAll: false,
+      mutedByName: null,
+      mutedUserIds: [],
+      allowedUserIds: [],
+      imageMode: 'all',
+      allowedImageUserIds: [],
+      deniedImageUserIds: [],
+      updatedAt: now,
+    },
+    clinicChatSettings: {
+      mutedAll: false,
+      mutedByName: null,
+      mutedUserIds: [],
+      allowedUserIds: [],
+      imageMode: 'all',
+      allowedImageUserIds: [],
+      deniedImageUserIds: [],
       updatedAt: now,
     },
     pushSubscriptions: [],
@@ -952,11 +1049,20 @@ function createInitialData() {
     studentGroups: [],
     groupMissions: [],
     groupChatMessages: [],
+    systemStudentGroups: [],
+    systemGroupMissions: [],
+    systemGroupChatMessages: [],
+    clinicStudentGroups: [],
+    clinicGroupMissions: [],
+    clinicGroupChatMessages: [],
     auditLogs: [],
+    systemAuditLogs: [],
+    clinicAuditLogs: [],
     studentWarnings: [],
     broadcastTeams: [],
     systemSettings: { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: now },
     systemBranchSettings: { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: now },
+    clinicBranchSettings: { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: now },
     permissionsV2Upgraded: true,
     permissionsV3Upgraded: true,
     broadcastCatalogV1Upgraded: true,
@@ -973,23 +1079,38 @@ function readLocal() {
   parsed.counters = {
     users: 0,
     systemUsers: 0,
+    clinicUsers: 0,
     activities: 0,
     tasks: 0,
     broadcasts: 0,
     discipline: 0,
     directives: 0,
+    systemDirectives: 0,
+    clinicDirectives: 0,
     submissions: 0,
     complaints: 0,
+    clinicSubmissions: 0,
+    clinicComplaints: 0,
     suggestions: 0,
     initiatives: 0,
     programReports: 0,
     certificates: 0,
     chatMessages: 0,
+    systemChatMessages: 0,
+    clinicChatMessages: 0,
     studentGroups: 0,
     groupMissions: 0,
     groupChatMessages: 0,
+    systemStudentGroups: 0,
+    systemGroupMissions: 0,
+    systemGroupChatMessages: 0,
+    clinicStudentGroups: 0,
+    clinicGroupMissions: 0,
+    clinicGroupChatMessages: 0,
     broadcastParticipations: 0,
     auditLogs: 0,
+    systemAuditLogs: 0,
+    clinicAuditLogs: 0,
     studentWarnings: 0,
     broadcastTeams: 0,
     ...(parsed.counters || {}),
@@ -1024,8 +1145,20 @@ function readLocal() {
     ...d,
     acknowledgedByIds: Array.isArray(d.acknowledgedByIds) ? d.acknowledgedByIds : [],
   }));
+  parsed.systemDirectives = (Array.isArray(parsed.systemDirectives) ? parsed.systemDirectives : []).map((d) => ({
+    issuedById: 1,
+    ...d,
+    acknowledgedByIds: Array.isArray(d.acknowledgedByIds) ? d.acknowledgedByIds : [],
+  }));
+  parsed.clinicDirectives = (Array.isArray(parsed.clinicDirectives) ? parsed.clinicDirectives : []).map((d) => ({
+    issuedById: 1,
+    ...d,
+    acknowledgedByIds: Array.isArray(d.acknowledgedByIds) ? d.acknowledgedByIds : [],
+  }));
   parsed.submissions = parsed.submissions || [];
   parsed.complaints = parsed.complaints || [];
+  parsed.clinicSubmissions = Array.isArray(parsed.clinicSubmissions) ? parsed.clinicSubmissions : [];
+  parsed.clinicComplaints = Array.isArray(parsed.clinicComplaints) ? parsed.clinicComplaints : [];
   parsed.suggestions = parsed.suggestions || [];
   parsed.initiatives = Array.isArray(parsed.initiatives) ? parsed.initiatives : [];
   parsed.programReports = (parsed.programReports || []).map((r) => {
@@ -1041,21 +1174,31 @@ function readLocal() {
   });
   parsed.certificates = parsed.certificates || [];
   parsed.chatMessages = Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [];
-  parsed.chatSettings = parsed.chatSettings || {
-    mutedAll: false,
-    mutedByName: null,
-    updatedAt: new Date().toISOString(),
-  };
+  parsed.systemChatMessages = Array.isArray(parsed.systemChatMessages) ? parsed.systemChatMessages : [];
+  parsed.clinicChatMessages = Array.isArray(parsed.clinicChatMessages) ? parsed.clinicChatMessages : [];
+  parsed.chatMessageReads = Array.isArray(parsed.chatMessageReads) ? parsed.chatMessageReads : [];
+  parsed.chatSettings = normalizeChatSettings(parsed.chatSettings);
+  parsed.systemChatSettings = normalizeChatSettings(parsed.systemChatSettings);
+  parsed.clinicChatSettings = normalizeChatSettings(parsed.clinicChatSettings);
   parsed.pushSubscriptions = Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : [];
   parsed.pushVapidKeys = parsed.pushVapidKeys || null;
   parsed.studentGroups = Array.isArray(parsed.studentGroups) ? parsed.studentGroups : [];
   parsed.groupMissions = Array.isArray(parsed.groupMissions) ? parsed.groupMissions : [];
   parsed.groupChatMessages = Array.isArray(parsed.groupChatMessages) ? parsed.groupChatMessages : [];
+  parsed.systemStudentGroups = Array.isArray(parsed.systemStudentGroups) ? parsed.systemStudentGroups : [];
+  parsed.systemGroupMissions = Array.isArray(parsed.systemGroupMissions) ? parsed.systemGroupMissions : [];
+  parsed.systemGroupChatMessages = Array.isArray(parsed.systemGroupChatMessages) ? parsed.systemGroupChatMessages : [];
+  parsed.clinicStudentGroups = Array.isArray(parsed.clinicStudentGroups) ? parsed.clinicStudentGroups : [];
+  parsed.clinicGroupMissions = Array.isArray(parsed.clinicGroupMissions) ? parsed.clinicGroupMissions : [];
+  parsed.clinicGroupChatMessages = Array.isArray(parsed.clinicGroupChatMessages) ? parsed.clinicGroupChatMessages : [];
   parsed.auditLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [];
+  parsed.systemAuditLogs = Array.isArray(parsed.systemAuditLogs) ? parsed.systemAuditLogs : [];
+  parsed.clinicAuditLogs = Array.isArray(parsed.clinicAuditLogs) ? parsed.clinicAuditLogs : [];
   parsed.studentWarnings = Array.isArray(parsed.studentWarnings) ? parsed.studentWarnings : [];
   parsed.broadcastTeams = Array.isArray(parsed.broadcastTeams) ? parsed.broadcastTeams : [];
   parsed.systemSettings = normalizeSystemSettings(parsed.systemSettings);
   parsed.systemBranchSettings = normalizeSystemSettings(parsed.systemBranchSettings || DEFAULT_SYSTEM_SETTINGS);
+  parsed.clinicBranchSettings = normalizeSystemSettings(parsed.clinicBranchSettings || DEFAULT_SYSTEM_SETTINGS);
 
   let dirty = false;
   if (!parsed.permissionsV2Upgraded) {
@@ -1189,6 +1332,37 @@ function readLocal() {
     }
   }
   parsed.systemUsers = systemUsers;
+
+  let clinicUsers = Array.isArray(parsed.clinicUsers)
+    ? parsed.clinicUsers.map((u) => ({ title: '', ...u, badges: parseBadgesJson(u.badges) }))
+    : [];
+  if (clinicUsers.length === 0) {
+    clinicUsers = [{ ...buildSystemBranchSeedUser(), id: 1, createdAt: new Date().toISOString() }];
+    parsed.counters.clinicUsers = Math.max(1, Number(parsed.counters.clinicUsers || 0));
+    dirty = true;
+  } else {
+    let hasPres = false;
+    for (const cu of clinicUsers) {
+      if (cu.username === 'president') {
+        hasPres = true;
+        if (!cu.loginCode) { cu.loginCode = '245662'; dirty = true; }
+        if (!cu.isActive) { cu.isActive = true; dirty = true; }
+        cu.permissions = [...ALL_PERMISSIONS];
+      }
+    }
+    if (!hasPres) {
+      const nextClinicId = clinicUsers.reduce((m, u) => Math.max(m, Number(u.id || 0)), 0) + 1;
+      clinicUsers.unshift({ ...buildSystemBranchSeedUser(), id: nextClinicId, createdAt: new Date().toISOString() });
+      parsed.counters.clinicUsers = Math.max(Number(parsed.counters.clinicUsers || 0), nextClinicId);
+      dirty = true;
+    }
+    const maxClinicId = clinicUsers.reduce((m, u) => Math.max(m, Number(u.id || 0)), 0);
+    if (Number(parsed.counters.clinicUsers || 0) < maxClinicId) {
+      parsed.counters.clinicUsers = maxClinicId;
+      dirty = true;
+    }
+  }
+  parsed.clinicUsers = clinicUsers;
   if (dirty) writeLocal(parsed);
   return parsed;
 }
@@ -1229,6 +1403,24 @@ async function ensureReady() {
         ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS badges_json TEXT NOT NULL DEFAULT '[]';
         CREATE TABLE IF NOT EXISTS system_users (
+          id SERIAL PRIMARY KEY,
+          member_code TEXT NOT NULL UNIQUE,
+          login_code TEXT NOT NULL DEFAULT '',
+          username TEXT NOT NULL UNIQUE,
+          full_name TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL,
+          unit TEXT NOT NULL,
+          title TEXT NOT NULL DEFAULT '',
+          phone TEXT NOT NULL DEFAULT '',
+          grade_or_dept TEXT NOT NULL DEFAULT '',
+          points INTEGER NOT NULL DEFAULT 0,
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          permissions JSONB,
+          badges_json TEXT NOT NULL DEFAULT '[]',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS clinic_users (
           id SERIAL PRIMARY KEY,
           member_code TEXT NOT NULL UNIQUE,
           login_code TEXT NOT NULL DEFAULT '',
@@ -1359,6 +1551,30 @@ async function ensureReady() {
         );
         ALTER TABLE directives ADD COLUMN IF NOT EXISTS issued_by_id INTEGER NOT NULL DEFAULT 1;
         ALTER TABLE directives ADD COLUMN IF NOT EXISTS acknowledged_by_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
+        CREATE TABLE IF NOT EXISTS system_directives (
+          id SERIAL PRIMARY KEY,
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          target_unit TEXT NOT NULL DEFAULT 'all',
+          priority TEXT NOT NULL DEFAULT 'normal',
+          issued_by_id INTEGER NOT NULL DEFAULT 1,
+          issued_by_name TEXT NOT NULL,
+          issued_by_role TEXT NOT NULL,
+          acknowledged_by_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS clinic_directives (
+          id SERIAL PRIMARY KEY,
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          target_unit TEXT NOT NULL DEFAULT 'all',
+          priority TEXT NOT NULL DEFAULT 'normal',
+          issued_by_id INTEGER NOT NULL DEFAULT 1,
+          issued_by_name TEXT NOT NULL,
+          issued_by_role TEXT NOT NULL,
+          acknowledged_by_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
         CREATE TABLE IF NOT EXISTS submissions (
           id SERIAL PRIMARY KEY,
           student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1377,6 +1593,32 @@ async function ensureReady() {
         CREATE TABLE IF NOT EXISTS complaints (
           id SERIAL PRIMARY KEY,
           reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          reporter_name TEXT NOT NULL,
+          target_student_name TEXT NOT NULL,
+          reason TEXT NOT NULL,
+          details TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'new',
+          admin_response TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS clinic_submissions (
+          id SERIAL PRIMARY KEY,
+          student_id INTEGER NOT NULL REFERENCES clinic_users(id) ON DELETE CASCADE,
+          student_name TEXT NOT NULL,
+          student_code TEXT NOT NULL,
+          unit TEXT NOT NULL,
+          title TEXT NOT NULL,
+          details TEXT NOT NULL DEFAULT '',
+          activity_date TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          awarded_points INTEGER NOT NULL DEFAULT 0,
+          admin_note TEXT NOT NULL DEFAULT '',
+          reviewed_by_name TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS clinic_complaints (
+          id SERIAL PRIMARY KEY,
+          reporter_id INTEGER NOT NULL REFERENCES clinic_users(id) ON DELETE CASCADE,
           reporter_name TEXT NOT NULL,
           target_student_name TEXT NOT NULL,
           reason TEXT NOT NULL,
@@ -1464,14 +1706,60 @@ async function ensureReady() {
           expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '2 days')
         );
         CREATE INDEX IF NOT EXISTS idx_chat_messages_expires_at ON chat_messages (expires_at);
+        CREATE TABLE IF NOT EXISTS system_chat_messages (
+          id SERIAL PRIMARY KEY,
+          sender_id INTEGER NOT NULL,
+          sender_name TEXT NOT NULL,
+          sender_role TEXT NOT NULL,
+          sender_unit TEXT NOT NULL,
+          sender_is_supreme BOOLEAN NOT NULL DEFAULT FALSE,
+          text_content TEXT NOT NULL DEFAULT '',
+          image_data TEXT,
+          reply_to JSONB,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '2 days')
+        );
+        CREATE INDEX IF NOT EXISTS idx_system_chat_messages_expires_at ON system_chat_messages (expires_at);
+        CREATE TABLE IF NOT EXISTS clinic_chat_messages (
+          id SERIAL PRIMARY KEY,
+          sender_id INTEGER NOT NULL,
+          sender_name TEXT NOT NULL,
+          sender_role TEXT NOT NULL,
+          sender_unit TEXT NOT NULL,
+          sender_is_supreme BOOLEAN NOT NULL DEFAULT FALSE,
+          text_content TEXT NOT NULL DEFAULT '',
+          image_data TEXT,
+          reply_to JSONB,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '2 days')
+        );
+        CREATE INDEX IF NOT EXISTS idx_clinic_chat_messages_expires_at ON clinic_chat_messages (expires_at);
+        CREATE TABLE IF NOT EXISTS chat_message_reads (
+          branch TEXT NOT NULL DEFAULT 'activity',
+          message_id INTEGER NOT NULL,
+          user_id INTEGER NOT NULL,
+          full_name TEXT NOT NULL DEFAULT '',
+          role TEXT NOT NULL DEFAULT 'student',
+          read_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (branch, message_id, user_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_chat_message_reads_branch_msg ON chat_message_reads (branch, message_id);
         CREATE TABLE IF NOT EXISTS chat_settings (
           id INTEGER PRIMARY KEY,
           muted_all BOOLEAN NOT NULL DEFAULT FALSE,
           muted_by_name TEXT,
+          moderation_json JSONB NOT NULL DEFAULT '{}'::jsonb,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
-        INSERT INTO chat_settings (id, muted_all, muted_by_name)
-        VALUES (1, FALSE, NULL)
+        ALTER TABLE chat_settings ADD COLUMN IF NOT EXISTS moderation_json JSONB NOT NULL DEFAULT '{}'::jsonb;
+        INSERT INTO chat_settings (id, muted_all, muted_by_name, moderation_json)
+        VALUES (1, FALSE, NULL, '{}'::jsonb)
+        ON CONFLICT (id) DO NOTHING;
+        INSERT INTO chat_settings (id, muted_all, muted_by_name, moderation_json)
+        VALUES (2, FALSE, NULL, '{}'::jsonb)
+        ON CONFLICT (id) DO NOTHING;
+        INSERT INTO chat_settings (id, muted_all, muted_by_name, moderation_json)
+        VALUES (3, FALSE, NULL, '{}'::jsonb)
         ON CONFLICT (id) DO NOTHING;
         CREATE TABLE IF NOT EXISTS push_subscriptions (
           id SERIAL PRIMARY KEY,
@@ -1530,6 +1818,86 @@ async function ensureReady() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         CREATE INDEX IF NOT EXISTS idx_group_chat_group_id ON group_chat_messages (group_id);
+        CREATE TABLE IF NOT EXISTS system_groups (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          color TEXT NOT NULL DEFAULT 'teal',
+          leader_id INTEGER,
+          member_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+          notes TEXT NOT NULL DEFAULT '',
+          created_by_id INTEGER NOT NULL DEFAULT 0,
+          created_by_name TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS system_group_missions (
+          id SERIAL PRIMARY KEY,
+          group_id INTEGER NOT NULL REFERENCES system_groups(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL DEFAULT 'mission',
+          title TEXT NOT NULL,
+          details TEXT NOT NULL DEFAULT '',
+          due_date TEXT NOT NULL DEFAULT '',
+          priority TEXT NOT NULL DEFAULT 'normal',
+          status TEXT NOT NULL DEFAULT 'pending',
+          created_by_id INTEGER NOT NULL DEFAULT 0,
+          created_by_name TEXT NOT NULL DEFAULT '',
+          updated_by_name TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_system_group_missions_group_id ON system_group_missions (group_id);
+        CREATE TABLE IF NOT EXISTS system_group_chat_messages (
+          id SERIAL PRIMARY KEY,
+          group_id INTEGER NOT NULL REFERENCES system_groups(id) ON DELETE CASCADE,
+          sender_id INTEGER NOT NULL,
+          sender_name TEXT NOT NULL,
+          sender_role TEXT NOT NULL,
+          sender_is_supreme BOOLEAN NOT NULL DEFAULT FALSE,
+          sender_is_leader BOOLEAN NOT NULL DEFAULT FALSE,
+          text_content TEXT NOT NULL DEFAULT '',
+          image_data TEXT,
+          reply_to JSONB,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_system_group_chat_group_id ON system_group_chat_messages (group_id);
+        CREATE TABLE IF NOT EXISTS clinic_groups (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          color TEXT NOT NULL DEFAULT 'rose',
+          leader_id INTEGER,
+          member_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+          notes TEXT NOT NULL DEFAULT '',
+          created_by_id INTEGER NOT NULL DEFAULT 0,
+          created_by_name TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS clinic_group_missions (
+          id SERIAL PRIMARY KEY,
+          group_id INTEGER NOT NULL REFERENCES clinic_groups(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL DEFAULT 'mission',
+          title TEXT NOT NULL,
+          details TEXT NOT NULL DEFAULT '',
+          due_date TEXT NOT NULL DEFAULT '',
+          priority TEXT NOT NULL DEFAULT 'normal',
+          status TEXT NOT NULL DEFAULT 'pending',
+          created_by_id INTEGER NOT NULL DEFAULT 0,
+          created_by_name TEXT NOT NULL DEFAULT '',
+          updated_by_name TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_clinic_group_missions_group_id ON clinic_group_missions (group_id);
+        CREATE TABLE IF NOT EXISTS clinic_group_chat_messages (
+          id SERIAL PRIMARY KEY,
+          group_id INTEGER NOT NULL REFERENCES clinic_groups(id) ON DELETE CASCADE,
+          sender_id INTEGER NOT NULL,
+          sender_name TEXT NOT NULL,
+          sender_role TEXT NOT NULL,
+          sender_is_supreme BOOLEAN NOT NULL DEFAULT FALSE,
+          sender_is_leader BOOLEAN NOT NULL DEFAULT FALSE,
+          text_content TEXT NOT NULL DEFAULT '',
+          image_data TEXT,
+          reply_to JSONB,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_clinic_group_chat_group_id ON clinic_group_chat_messages (group_id);
         CREATE TABLE IF NOT EXISTS audit_logs (
           id SERIAL PRIMARY KEY,
           actor_id INTEGER NOT NULL,
@@ -1545,6 +1913,36 @@ async function ensureReady() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         CREATE INDEX IF NOT EXISTS idx_audit_logs_category ON audit_logs (category);
+        CREATE TABLE IF NOT EXISTS system_audit_logs (
+          id SERIAL PRIMARY KEY,
+          actor_id INTEGER NOT NULL,
+          actor_name TEXT NOT NULL,
+          actor_role TEXT NOT NULL,
+          category TEXT NOT NULL,
+          action TEXT NOT NULL,
+          action_label TEXT NOT NULL,
+          target_type TEXT NOT NULL DEFAULT '',
+          target_id INTEGER,
+          target_name TEXT NOT NULL DEFAULT '',
+          details TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_system_audit_logs_category ON system_audit_logs (category);
+        CREATE TABLE IF NOT EXISTS clinic_audit_logs (
+          id SERIAL PRIMARY KEY,
+          actor_id INTEGER NOT NULL,
+          actor_name TEXT NOT NULL,
+          actor_role TEXT NOT NULL,
+          category TEXT NOT NULL,
+          action TEXT NOT NULL,
+          action_label TEXT NOT NULL,
+          target_type TEXT NOT NULL DEFAULT '',
+          target_id INTEGER,
+          target_name TEXT NOT NULL DEFAULT '',
+          details TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_clinic_audit_logs_category ON clinic_audit_logs (category);
         CREATE TABLE IF NOT EXISTS student_warnings (
           id SERIAL PRIMARY KEY,
           student_id INTEGER NOT NULL,
@@ -1682,6 +2080,65 @@ async function ensureReady() {
           }
           if (!row.is_active) {
             await p.query('UPDATE system_users SET is_active = TRUE WHERE id = $1', [row.id]);
+          }
+        }
+      }
+
+      // Seed isolated Health Clinic branch ('العيادة الصحية') with ONLY Founding President عبدالرحمن نسيم
+      const clinicUsersCountRes = await p.query('SELECT COUNT(*)::int AS cnt FROM clinic_users');
+      if (Number(clinicUsersCountRes.rows[0]?.cnt || 0) === 0) {
+        await p.query(
+          `INSERT INTO clinic_users (member_code, login_code, username, full_name, password_hash, role, unit, title, phone, grade_or_dept, points, is_active, permissions)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
+           ON CONFLICT (username) DO NOTHING`,
+          [
+            sysPresident.memberCode,
+            sysPresident.loginCode,
+            sysPresident.username,
+            sysPresident.fullName,
+            sysPresident.passwordHash,
+            sysPresident.role,
+            sysPresident.unit,
+            sysPresident.title,
+            sysPresident.phone,
+            sysPresident.gradeOrDept,
+            sysPresident.points,
+            sysPresident.isActive,
+            JSON.stringify(sysPresident.permissions || ALL_PERMISSIONS),
+          ]
+        );
+      } else {
+        const existingClinicPres = await p.query(
+          "SELECT id, login_code, is_active FROM clinic_users WHERE username = 'president' LIMIT 1"
+        );
+        if (existingClinicPres.rows.length === 0) {
+          await p.query(
+            `INSERT INTO clinic_users (member_code, login_code, username, full_name, password_hash, role, unit, title, phone, grade_or_dept, points, is_active, permissions)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
+             ON CONFLICT DO NOTHING`,
+            [
+              sysPresident.memberCode,
+              sysPresident.loginCode,
+              sysPresident.username,
+              sysPresident.fullName,
+              sysPresident.passwordHash,
+              sysPresident.role,
+              sysPresident.unit,
+              sysPresident.title,
+              sysPresident.phone,
+              sysPresident.gradeOrDept,
+              sysPresident.points,
+              sysPresident.isActive,
+              JSON.stringify(sysPresident.permissions || ALL_PERMISSIONS),
+            ]
+          );
+        } else {
+          const row = existingClinicPres.rows[0];
+          if (!row.login_code || !String(row.login_code).trim()) {
+            await p.query('UPDATE clinic_users SET login_code = $1 WHERE id = $2', [sysPresident.loginCode, row.id]);
+          }
+          if (!row.is_active) {
+            await p.query('UPDATE clinic_users SET is_active = TRUE WHERE id = $1', [row.id]);
           }
         }
       }
@@ -2204,13 +2661,21 @@ const mapProgramReport = (r) => ({
   createdAt: r.created_at ? new Date(r.created_at).toISOString() : undefined,
 });
 
-const getPgUsersTable = (branch = 'activity') =>
-  normalizeSystemBranch(branch) === 'system' ? 'system_users' : 'users';
+const getPgUsersTable = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinic_users' : b === 'system' ? 'system_users' : 'users';
+};
+const getLocalUsersKey = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinicUsers' : b === 'system' ? 'systemUsers' : 'users';
+};
 
 const sanitizeUser = (u, viewer = null, settings = null, branch = 'activity') => {
   const { passwordHash: _, ...rest } = u;
+  const resolvedBranch = normalizeSystemBranch(branch);
+  const secondary = isSecondaryBranch(resolvedBranch);
   const pointsRestricted =
-    normalizeSystemBranch(branch) === 'system' ||
+    secondary ||
     isExemptUnit(u) ||
     isBroadcastRestrictedMember(u, settings);
   const pub = {
@@ -2220,14 +2685,22 @@ const sanitizeUser = (u, viewer = null, settings = null, branch = 'activity') =>
     permissions:
       isSupremePresident(u)
         ? [...ALL_PERMISSIONS]
-        : isExemptUnit(u)
+        : !secondary && isExemptUnit(u)
           ? [...EXEMPT_PERMISSIONS]
-          : Array.isArray(u.permissions)
-            ? u.permissions
-            : DEFAULT_ROLE_PERMISSIONS[u.role] || [],
+          : (() => {
+              const rawPerms = Array.isArray(u.permissions)
+                ? u.permissions
+                : DEFAULT_ROLE_PERMISSIONS[u.role] || [];
+              if (resolvedBranch === 'clinic') {
+                return rawPerms.filter((p) => CLINIC_BRANCH_PERMISSIONS.includes(p));
+              }
+              return resolvedBranch === 'system'
+                ? rawPerms.filter((p) => SYSTEM_BRANCH_PERMISSIONS.includes(p))
+                : rawPerms;
+            })(),
   };
   if (!viewer) return pub;
-  const viewerAll = hasAllSixPerms(viewer);
+  const viewerAll = canAccessDirectoryForBranch(viewer, resolvedBranch);
   const targetIsSupreme = isSupremePresident(u);
   const canSeeCode =
     u.id === viewer.id ||
@@ -2247,7 +2720,7 @@ async function findUserByLoginCode(code, branch = 'activity') {
   const resolvedBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
     const db = readLocal();
-    const list = resolvedBranch === 'system' ? (db.systemUsers || []) : (db.users || []);
+    const list = db[getLocalUsersKey(resolvedBranch)] || [];
     return (
       list.find(
         (u) =>
@@ -2269,7 +2742,7 @@ async function findUserById(id, branch = 'activity') {
   const resolvedBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
     const db = readLocal();
-    const list = resolvedBranch === 'system' ? (db.systemUsers || []) : (db.users || []);
+    const list = db[getLocalUsersKey(resolvedBranch)] || [];
     return list.find((u) => u.id === Number(id)) || null;
   }
   const tableName = getPgUsersTable(resolvedBranch);
@@ -2285,10 +2758,13 @@ async function requireAuth(req, res, next) {
     const branch = normalizeSystemBranch(payload.branch);
     const u = await findUserById(payload.userId, branch);
     if (!u || !u.isActive) return res.status(401).json({ error: 'الجلسة منتهية أو الحساب موقوف' });
-    if (branch === 'system') {
+    if (isSecondaryBranch(branch)) {
       const fullPath = `${req.baseUrl || ''}${req.path || ''}`;
-      if (!SYSTEM_BRANCH_ALLOWED_PATH_RE.test(fullPath)) {
-        return res.status(403).json({ error: 'هذا القسم غير متاح في فرع النظام' });
+      const allowedRe = branch === 'clinic' ? CLINIC_BRANCH_ALLOWED_PATH_RE : SYSTEM_BRANCH_ALLOWED_PATH_RE;
+      if (!allowedRe.test(fullPath)) {
+        return res.status(403).json({
+          error: branch === 'clinic' ? 'هذا القسم غير متاح في فرع العيادة الصحية' : 'هذا القسم غير متاح في فرع النظام',
+        });
       }
     }
     const sysSettings = await getSystemSettingsSafe(branch);
@@ -2441,40 +2917,52 @@ app.post('/api/auth/login', async (req, res) => {
       });
     }
     if (!u.isActive) return res.status(403).json({ error: 'الحساب موقوف حالياً' });
-    const sysSettings =
-      branch === 'system' ? DEFAULT_SYSTEM_SETTINGS : await getSystemSettingsSafe('activity');
-    if (branch === 'activity') {
-      if (portalType === 'management' && !isMgmt(u.role, sysSettings)) {
-        const attempt = recordFailedLoginAttempt(clientKey);
-        if (attempt.locked) {
-          res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
-          return res.status(429).json({
-            error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
-            ...attempt,
-          });
-        }
-        return res.status(403).json({
-          error: `هذا الرمز مخصص لبوابة الأفراد (الطلاب) — المتبقي ${attempt.remainingAttempts} محاولات`,
+    const sysSettings = await getSystemSettingsSafe(branch);
+    if (portalType === 'management' && !isMgmt(u.role, sysSettings)) {
+      const attempt = recordFailedLoginAttempt(clientKey);
+      if (attempt.locked) {
+        res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
+        return res.status(429).json({
+          error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
           ...attempt,
         });
       }
-      if (portalType === 'member' && isMgmt(u.role, sysSettings)) {
-        const attempt = recordFailedLoginAttempt(clientKey);
-        if (attempt.locked) {
-          res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
-          return res.status(429).json({
-            error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
-            ...attempt,
-          });
-        }
-        return res.status(403).json({
-          error: `هذا الرمز مخصص للإدارة والمعلمين. يرجى اختيار "دخول الإدارة" — المتبقي ${attempt.remainingAttempts} محاولات`,
+      return res.status(403).json({
+        error: `هذا الرمز مخصص لبوابة الأفراد (الطلاب) — المتبقي ${attempt.remainingAttempts} محاولات`,
+        ...attempt,
+      });
+    }
+    if (portalType === 'member' && isMgmt(u.role, sysSettings)) {
+      const attempt = recordFailedLoginAttempt(clientKey);
+      if (attempt.locked) {
+        res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
+        return res.status(429).json({
+          error: `تم استنفاد جميع محاولات إدخال الرمز (${MAX_LOGIN_ATTEMPTS} محاولات). تم إيقاف المحاولات مؤقتاً لمدة ${formatArabicLockWait(attempt.retryAfterSeconds)}.`,
           ...attempt,
         });
       }
+      return res.status(403).json({
+        error: `هذا الرمز مخصص للإدارة والمعلمين. يرجى اختيار "دخول الإدارة" — المتبقي ${attempt.remainingAttempts} محاولات`,
+        ...attempt,
+      });
     }
     clearLoginAttempts(clientKey);
     const token = jwt.sign({ userId: u.id, username: u.username, role: u.role, branch }, JWT_SECRET, { expiresIn: '7d' });
+    const portalLabel = portalType === 'management' ? 'بوابة الإدارة' : 'بوابة الأفراد';
+    const branchLabel = BRANCH_LABELS[branch] || 'فرع النشاط الطلابي';
+    await recordAuditLog(
+      u,
+      {
+        category: 'auth',
+        action: 'auth.login',
+        actionLabel: 'تسجيل دخول إلى المنظومة',
+        targetType: 'user',
+        targetId: u.id,
+        targetName: u.fullName,
+        details: `الدخول عبر ${portalLabel} · ${branchLabel}`,
+      },
+      branch
+    );
     res.json({ token, branch, user: sanitizeUser(u, null, sysSettings, branch) });
   } catch {
     res.status(500).json({ error: 'تعذر تسجيل الدخول' });
@@ -2620,7 +3108,70 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
 app.get('/api/dashboard/overview', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
     const viewer = req.user;
+    if (isSecondaryBranch(branch)) {
+      const [users, sysSettings, groups, chatMessagesCount] = await Promise.all([
+        listAllUsersForGroups(branch),
+        getSystemSettingsSafe(branch),
+        listStudentGroupsDb(branch),
+        countChatMessages(branch),
+      ]);
+      const activeMembersCount = users.filter((u) => u.isActive && !isMgmt(u.role, sysSettings)).length;
+      const managementCount = users.filter((u) => u.isActive && isMgmt(u.role, sysSettings)).length;
+      let pendingSubmissionsCount = 0;
+      let openComplaintsCount = 0;
+      if (branch === 'clinic') {
+        if (!isNeon) {
+          const db = readLocal();
+          pendingSubmissionsCount = (db.clinicSubmissions || []).filter((s) => s.status === 'pending').length;
+          openComplaintsCount = (db.clinicComplaints || []).filter((c) => c.status !== 'resolved').length;
+        } else {
+          const p = getPool();
+          const [psRes, ocRes] = await Promise.all([
+            p.query("SELECT COUNT(*)::int AS cnt FROM clinic_submissions WHERE status='pending'"),
+            p.query("SELECT COUNT(*)::int AS cnt FROM clinic_complaints WHERE status <> 'resolved'"),
+          ]);
+          pendingSubmissionsCount = Number(psRes.rows[0]?.cnt || 0);
+          openComplaintsCount = Number(ocRes.rows[0]?.cnt || 0);
+        }
+      }
+      let recentDirectives = [];
+      if (!isNeon) {
+        const db = readLocal();
+        const dirKey = getLocalDirectivesKey(branch);
+        recentDirectives = (Array.isArray(db[dirKey]) ? db[dirKey] : []).slice(0, 5);
+      } else {
+        const dirTable = getPgDirectivesTable(branch);
+        const dirRes = await getPool().query(`SELECT * FROM ${dirTable} ORDER BY id DESC LIMIT 5`);
+        recentDirectives = dirRes.rows.map(mapDirective);
+      }
+      return res.json({
+        stats: {
+          totalUsers: users.length,
+          activeMembersCount,
+          managementCount,
+          groupsCount: groups.length,
+          chatMessagesCount,
+          onlineUsersCount: getOnlineChatUsers(branch).length,
+          activity1Count: 0,
+          activity2Count: 0,
+          broadcastsCount: 0,
+          pendingApprovalsCount: 0,
+          openTasksCount: 0,
+          pendingSubmissionsCount,
+          openComplaintsCount,
+          newSuggestionsCount: 0,
+          pendingInitiativesCount: 0,
+        },
+        pendingActivities: [],
+        pendingBroadcasts: [],
+        upcomingBroadcasts: [],
+        recentDirectives,
+        myTasks: [],
+        recentDiscipline: [],
+      });
+    }
     const canSeeBroadcasts = hasPerm(viewer, 'manage_broadcasts') || hasPerm(viewer, 'manage_broadcast_attendance');
     let users, activities, tasks, broadcasts, disciplineLogs, directives, submissions, complaints, suggestions, initiatives;
 
@@ -2708,10 +3259,13 @@ app.get('/api/users', requireAuth, async (req, res) => {
     const branch = req.authBranch || 'activity';
     const viewer = req.user;
     const sysSettings = await getSystemSettingsSafe(branch);
-    const viewerAllPerms = hasAllSixPerms(viewer);
+    const viewerAllPerms = canAccessDirectoryForBranch(viewer, branch);
     const canSeeUsers =
-      branch === 'system'
-        ? viewerAllPerms
+      isSecondaryBranch(branch)
+        ? viewerAllPerms ||
+          hasPerm(viewer, 'manage_groups') ||
+          hasPerm(viewer, 'moderate_chat') ||
+          (branch === 'clinic' && hasPerm(viewer, 'review_submissions'))
         : viewerAllPerms ||
           isMgmt(viewer.role, sysSettings) ||
           hasPerm(viewer, 'manage_activities') ||
@@ -2728,7 +3282,7 @@ app.get('/api/users', requireAuth, async (req, res) => {
 
     if (!isNeon) {
       const db = readLocal();
-      const sourceList = branch === 'system' ? (db.systemUsers || []) : (db.users || []);
+      const sourceList = db[getLocalUsersKey(branch)] || [];
       const visibleUsers = canSeeUsers ? sourceList : sourceList.filter((u) => u.id === viewer.id);
       return res.json({ users: visibleUsers.map((u) => sanitizeUser(u, viewer, sysSettings, branch)) });
     }
@@ -2748,8 +3302,8 @@ app.post('/api/users', requireAuth, async (req, res) => {
     await ensureReady();
     const branch = req.authBranch || 'activity';
     const actor = req.user;
-    if (!hasAllSixPerms(actor)) {
-      return res.status(403).json({ error: 'الوصول إلى الأفراد والصلاحيات يتطلب امتلاك كامل الصلاحيات الإدارية' });
+    if (!canAccessDirectoryForBranch(actor, branch)) {
+      return res.status(403).json({ error: 'الوصول إلى الأفراد والصلاحيات يتطلب صلاحية إدارة الأفراد والصلاحيات' });
     }
     const sysSettings = await getSystemSettingsSafe(branch);
     const allowedRoleKeys = new Set([
@@ -2763,14 +3317,14 @@ app.post('/api/users', requireAuth, async (req, res) => {
     const fallbackUnit = allowedUnitKeys.has('activity_1') ? 'activity_1' : (sysSettings.unitDefinitions[0]?.key || 'general');
     const rawUnit = unit || (targetRole === 'teacher' ? 'exempt' : fallbackUnit);
     const targetUnit = allowedUnitKeys.has(rawUnit) ? rawUnit : fallbackUnit;
-    if (targetUnit === 'exempt' && !EXEMPT_ALLOWED_ROLES.includes(targetRole)) {
+    if (!isSecondaryBranch(branch) && targetUnit === 'exempt' && !EXEMPT_ALLOWED_ROLES.includes(targetRole)) {
       return res.status(400).json({ error: 'قسم مستثنى يقبل صفتي طالب أو أستاذ فقط' });
     }
     if (targetRole === 'president' && !isSupremePresident(actor)) {
       return res.status(403).json({ error: 'منح رتبة رئيس النشاط مخصص للرئيس عبدالرحمن نسيم فقط' });
     }
     const broadcastPhoneOptional =
-      branch === 'system' || isBroadcastRestrictedMember({ role: targetRole, unit: targetUnit }, sysSettings);
+      isSecondaryBranch(branch) || isBroadcastRestrictedMember({ role: targetRole, unit: targetUnit }, sysSettings);
     const cleanPhone = String(phone || '').trim();
     if (!String(fullName || '').trim() || !String(loginCode || '').trim() || (!broadcastPhoneOptional && !cleanPhone)) {
       return res.status(400).json({
@@ -2789,11 +3343,16 @@ app.post('/api/users', requireAuth, async (req, res) => {
     const username = (reqUser && reqUser !== 'president') ? reqUser : `user_${cleanCode}`.toLowerCase();
     const hash = bcrypt.hashSync(cleanCode, 10);
     const parsedPerms =
-      targetUnit === 'exempt'
+      !isSecondaryBranch(branch) && targetUnit === 'exempt'
         ? [...EXEMPT_PERMISSIONS]
-        : sanitizePermissions(permissions) || (DEFAULT_ROLE_PERMISSIONS[targetRole] ?? (targetIsMgmt ? [...ALL_PERMISSIONS] : []));
+        : sanitizePermissions(permissions, branch) ||
+          (branch === 'clinic'
+            ? (targetIsMgmt ? [...CLINIC_BRANCH_PERMISSIONS] : [])
+            : branch === 'system'
+              ? (targetIsMgmt ? [...SYSTEM_BRANCH_PERMISSIONS] : [])
+              : (DEFAULT_ROLE_PERMISSIONS[targetRole] ?? (targetIsMgmt ? [...ALL_PERMISSIONS] : [])));
     const initialPoints =
-      branch === 'system'
+      isSecondaryBranch(branch)
         ? 0
         : targetIsMgmt && !broadcastPhoneOptional && targetUnit !== 'exempt'
           ? 90
@@ -2801,14 +3360,14 @@ app.post('/api/users', requireAuth, async (req, res) => {
 
     if (!isNeon) {
       const db = readLocal();
-      const targetList = branch === 'system' ? (db.systemUsers = db.systemUsers || []) : db.users;
+      const usersKey = getLocalUsersKey(branch);
+      const targetList = (db[usersKey] = db[usersKey] || []);
       if (targetList.some((u) => normalizeLoginCode(u.loginCode) === cleanCode)) {
         return res.status(400).json({ error: 'رمز الدخول مستخدم مسبقاً' });
       }
-      const counterKey = branch === 'system' ? 'systemUsers' : 'users';
-      db.counters[counterKey] = (db.counters[counterKey] || 0) + 1;
+      db.counters[usersKey] = (db.counters[usersKey] || 0) + 1;
       const created = {
-        id: db.counters[counterKey],
+        id: db.counters[usersKey],
         memberCode: code,
         loginCode: cleanCode,
         username,
@@ -2827,8 +3386,9 @@ app.post('/api/users', requireAuth, async (req, res) => {
       };
       targetList.push(created);
       writeLocal(db);
-      if (branch === 'activity') {
-        await recordAuditLog(actor, {
+      await recordAuditLog(
+        actor,
+        {
           category: 'users',
           action: 'user.create',
           actionLabel: 'إضافة حساب جديد',
@@ -2836,8 +3396,9 @@ app.post('/api/users', requireAuth, async (req, res) => {
           targetId: created.id,
           targetName: created.fullName,
           details: `الرتبة: ${created.role} · القسم: ${created.unit}`,
-        });
-      }
+        },
+        branch
+      );
       return res.status(201).json({ user: sanitizeUser(created, null, sysSettings, branch) });
     }
 
@@ -2855,8 +3416,9 @@ app.post('/api/users', requireAuth, async (req, res) => {
       ]
     );
     const createdUser = sanitizeUser(mapUser(r.rows[0]), null, sysSettings, branch);
-    if (branch === 'activity') {
-      await recordAuditLog(actor, {
+    await recordAuditLog(
+      actor,
+      {
         category: 'users',
         action: 'user.create',
         actionLabel: 'إضافة حساب جديد',
@@ -2864,8 +3426,9 @@ app.post('/api/users', requireAuth, async (req, res) => {
         targetId: createdUser.id,
         targetName: createdUser.fullName,
         details: `الرتبة: ${createdUser.role} · القسم: ${createdUser.unit}`,
-      });
-    }
+      },
+      branch
+    );
     res.status(201).json({ user: createdUser });
   } catch (e) {
     res.status(400).json({ error: e.message || 'تعذر إضافة الحساب' });
@@ -2877,8 +3440,8 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
     await ensureReady();
     const branch = req.authBranch || 'activity';
     const actor = req.user;
-    if (!hasAllSixPerms(actor)) {
-      return res.status(403).json({ error: 'تعديل الأفراد والصلاحيات يتطلب امتلاك كامل الصلاحيات الإدارية' });
+    if (!canAccessDirectoryForBranch(actor, branch)) {
+      return res.status(403).json({ error: 'تعديل الأفراد والصلاحيات يتطلب صلاحية إدارة الأفراد والصلاحيات' });
     }
 
     const id = Number(req.params.id);
@@ -2929,22 +3492,22 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
     }
     const effectiveRole = !targetIsSupreme && role !== undefined ? role : target.role;
     const effectiveUnit = !targetIsSupreme && unit !== undefined ? unit : target.unit;
-    if (!targetIsSupreme && effectiveUnit === 'exempt' && !EXEMPT_ALLOWED_ROLES.includes(effectiveRole)) {
+    if (!isSecondaryBranch(branch) && !targetIsSupreme && effectiveUnit === 'exempt' && !EXEMPT_ALLOWED_ROLES.includes(effectiveRole)) {
       return res.status(400).json({ error: 'قسم مستثنى يقبل صفتي طالب أو أستاذ فقط' });
     }
     const broadcastPhoneOptional =
-      branch === 'system' || isBroadcastRestrictedMember({ role: effectiveRole, unit: effectiveUnit }, sysSettings);
+      isSecondaryBranch(branch) || isBroadcastRestrictedMember({ role: effectiveRole, unit: effectiveUnit }, sysSettings);
     if (phone !== undefined && !String(phone).trim() && !broadcastPhoneOptional) {
       return res.status(400).json({ error: 'رقم الجوال مطلوب' });
     }
 
     const parsedPerms = targetIsSupreme
       ? [...ALL_PERMISSIONS]
-      : effectiveUnit === 'exempt'
+      : !isSecondaryBranch(branch) && effectiveUnit === 'exempt'
         ? [...EXEMPT_PERMISSIONS]
-        : sanitizePermissions(permissions);
+        : sanitizePermissions(permissions, branch);
     const pointsRestrictedTarget =
-      branch === 'system' ||
+      isSecondaryBranch(branch) ||
       (!targetIsSupreme &&
         (isExemptUnit({ unit: effectiveUnit }) ||
           isBroadcastRestrictedMember({ role: effectiveRole, unit: effectiveUnit }, sysSettings)));
@@ -2956,7 +3519,8 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
 
     if (!isNeon) {
       const db = readLocal();
-      const targetList = branch === 'system' ? (db.systemUsers = db.systemUsers || []) : db.users;
+      const usersKey = getLocalUsersKey(branch);
+      const targetList = (db[usersKey] = db[usersKey] || []);
       const idx = targetList.findIndex((u) => u.id === id);
       if (idx === -1) return res.status(404).json({ error: 'المستخدم غير موجود' });
       const u = targetList[idx];
@@ -2975,22 +3539,26 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
         u.permissions = [...ALL_PERMISSIONS];
       }
       writeLocal(db);
-      if (branch === 'activity') {
+      {
         const changed = [];
-        if (safePoints !== undefined && safePoints !== target.points) changed.push(`النقاط: ${target.points} -> ${safePoints}`);
+        if (!isSecondaryBranch(branch) && safePoints !== undefined && safePoints !== target.points) changed.push(`النقاط: ${target.points} -> ${safePoints}`);
         if (role !== undefined && role !== target.role) changed.push(`الرتبة: ${target.role} -> ${role}`);
         if (parsedPerms !== undefined) changed.push('تحديث الصلاحيات');
         if (isActive !== undefined && Boolean(isActive) !== target.isActive) changed.push(isActive ? 'تفعيل الحساب' : 'تعطيل الحساب');
         if (cleanCode !== undefined && cleanCode !== target.loginCode) changed.push('تغيير رمز الدخول');
-        await recordAuditLog(actor, {
-          category: 'users',
-          action: 'user.update',
-          actionLabel: 'تعديل بيانات أو صلاحيات حساب',
-          targetType: 'user',
-          targetId: u.id,
-          targetName: u.fullName,
-          details: changed.length > 0 ? changed.join(' · ') : 'تحديث البيانات الأساسية',
-        });
+        await recordAuditLog(
+          actor,
+          {
+            category: 'users',
+            action: 'user.update',
+            actionLabel: 'تعديل بيانات أو صلاحيات حساب',
+            targetType: 'user',
+            targetId: u.id,
+            targetName: u.fullName,
+            details: changed.length > 0 ? changed.join(' · ') : 'تحديث البيانات الأساسية',
+          },
+          branch
+        );
       }
       return res.json({ user: sanitizeUser(u, null, sysSettings, branch) });
     }
@@ -3024,22 +3592,26 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
       ]
     );
     const updatedUser = sanitizeUser(mapUser(r.rows[0]), null, sysSettings, branch);
-    if (branch === 'activity') {
+    {
       const changed = [];
-      if (safePoints !== undefined && safePoints !== target.points) changed.push(`النقاط: ${target.points} -> ${safePoints}`);
+      if (!isSecondaryBranch(branch) && safePoints !== undefined && safePoints !== target.points) changed.push(`النقاط: ${target.points} -> ${safePoints}`);
       if (role !== undefined && role !== target.role) changed.push(`الرتبة: ${target.role} -> ${role}`);
       if (parsedPerms !== undefined) changed.push('تحديث الصلاحيات');
       if (isActive !== undefined && Boolean(isActive) !== target.isActive) changed.push(isActive ? 'تفعيل الحساب' : 'تعطيل الحساب');
       if (cleanCode !== undefined && cleanCode !== target.loginCode) changed.push('تغيير رمز الدخول');
-      await recordAuditLog(actor, {
-        category: 'users',
-        action: 'user.update',
-        actionLabel: 'تعديل بيانات أو صلاحيات حساب',
-        targetType: 'user',
-        targetId: updatedUser.id,
-        targetName: updatedUser.fullName,
-        details: changed.length > 0 ? changed.join(' · ') : 'تحديث البيانات الأساسية',
-      });
+      await recordAuditLog(
+        actor,
+        {
+          category: 'users',
+          action: 'user.update',
+          actionLabel: 'تعديل بيانات أو صلاحيات حساب',
+          targetType: 'user',
+          targetId: updatedUser.id,
+          targetName: updatedUser.fullName,
+          details: changed.length > 0 ? changed.join(' · ') : 'تحديث البيانات الأساسية',
+        },
+        branch
+      );
     }
     res.json({ user: updatedUser });
   } catch {
@@ -3052,7 +3624,7 @@ app.delete('/api/users/:id', requireAuth, async (req, res) => {
     const branch = req.authBranch || 'activity';
     const actor = req.user;
     const actorIsSupreme = isSupremePresident(actor);
-    if (!hasAllSixPerms(actor) || (!actorIsSupreme && actor.role !== 'president')) {
+    if (!canAccessDirectoryForBranch(actor, branch) || (!actorIsSupreme && actor.role !== 'president')) {
       return res.status(403).json({ error: 'الحذف مخصص لرئيس النشاط المكتمل الصلاحيات فقط' });
     }
     const id = Number(req.params.id);
@@ -3067,64 +3639,87 @@ app.delete('/api/users/:id', requireAuth, async (req, res) => {
     }
     if (!isNeon) {
       const db = readLocal();
-      if (branch === 'system') {
-        db.systemUsers = (db.systemUsers || []).filter((u) => u.id !== id);
-      } else {
-        db.users = db.users.filter((u) => u.id !== id);
-      }
+      const usersKey = getLocalUsersKey(branch);
+      db[usersKey] = (db[usersKey] || []).filter((u) => u.id !== id);
       writeLocal(db);
     } else {
       const tableName = getPgUsersTable(branch);
       await getPool().query(`DELETE FROM ${tableName} WHERE id=$1`, [id]);
     }
-    if (branch === 'activity') {
-      await recordAuditLog(actor, {
+    await recordAuditLog(
+      actor,
+      {
         category: 'users',
         action: 'user.delete',
         actionLabel: 'حذف حساب مستخدم',
         targetType: 'user',
         targetId: target.id,
         targetName: target.fullName,
-        details: `الرمز: ${target.memberCode} · الرتبة: ${target.role} · النقاط: ${target.points}`,
-      });
-    }
+        details:
+          isSecondaryBranch(branch)
+            ? `الرمز: ${target.memberCode} · الرتبة: ${target.role}`
+            : `الرمز: ${target.memberCode} · الرتبة: ${target.role} · النقاط: ${target.points}`,
+      },
+      branch
+    );
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف الحساب' });
   }
 });
 
+const getLocalSubmissionsKey = (branch = 'activity') =>
+  normalizeSystemBranch(branch) === 'clinic' ? 'clinicSubmissions' : 'submissions';
+const getPgSubmissionsTable = (branch = 'activity') =>
+  normalizeSystemBranch(branch) === 'clinic' ? 'clinic_submissions' : 'submissions';
+const getLocalComplaintsKey = (branch = 'activity') =>
+  normalizeSystemBranch(branch) === 'clinic' ? 'clinicComplaints' : 'complaints';
+const getPgComplaintsTable = (branch = 'activity') =>
+  normalizeSystemBranch(branch) === 'clinic' ? 'clinic_complaints' : 'complaints';
+
 app.get('/api/submissions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
+    const isClinic = branch === 'clinic';
     const u = req.user;
-    const sysSettings = await getSystemSettingsSafe();
-    const canReviewSubs =
-      hasPerm(u, 'review_submissions') ||
-      hasPerm(u, 'manage_reports') ||
-      hasPerm(u, 'view_monitoring');
-    if (!canReviewSubs && (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings))) {
+    const sysSettings = await getSystemSettingsSafe(branch);
+    const canReviewSubs = isClinic
+      ? hasPerm(u, 'review_submissions')
+      : hasPerm(u, 'review_submissions') ||
+        hasPerm(u, 'manage_reports') ||
+        hasPerm(u, 'view_monitoring');
+    if (!isClinic && !canReviewSubs && (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings))) {
       return res.json({ submissions: [] });
     }
     if (!isNeon) {
       const db = readLocal();
+      const subs = db[getLocalSubmissionsKey(branch)] || [];
+      if (isClinic) {
+        return res.json({ submissions: canReviewSubs ? subs : subs.filter((s) => s.studentId === u.id) });
+      }
       const restrictedIds = new Set(
         (db.users || [])
           .filter((x) => isExemptUnit(x) || isBroadcastRestrictedMember(x, sysSettings))
           .map((x) => x.id)
       );
       const list = canReviewSubs
-        ? db.submissions.filter((s) => !restrictedIds.has(s.studentId))
-        : db.submissions.filter((s) => s.studentId === u.id);
+        ? subs.filter((s) => !restrictedIds.has(s.studentId))
+        : subs.filter((s) => s.studentId === u.id);
       return res.json({ submissions: list });
     }
     const p = getPool();
+    const subTable = getPgSubmissionsTable(branch);
     if (!canReviewSubs) {
-      const r = await p.query('SELECT * FROM submissions WHERE student_id=$1 ORDER BY id DESC', [u.id]);
+      const r = await p.query(`SELECT * FROM ${subTable} WHERE student_id=$1 ORDER BY id DESC`, [u.id]);
+      return res.json({ submissions: r.rows.map(mapSubmission) });
+    }
+    if (isClinic) {
+      const r = await p.query(`SELECT * FROM ${subTable} ORDER BY id DESC`);
       return res.json({ submissions: r.rows.map(mapSubmission) });
     }
     const [r, uRes] = await Promise.all([
-      p.query('SELECT * FROM submissions ORDER BY id DESC'),
+      p.query(`SELECT * FROM ${subTable} ORDER BY id DESC`),
       p.query('SELECT id, role, unit FROM users'),
     ]);
     const restrictedIds = new Set(
@@ -3134,45 +3729,76 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
     );
     res.json({ submissions: r.rows.map(mapSubmission).filter((s) => !restrictedIds.has(s.studentId)) });
   } catch {
-    res.status(500).json({ error: 'تعذر جلب تقديمات الطلاب' });
+    res.status(500).json({ error: 'تعذر جلب تقديمات الإنجازات' });
   }
 });
 
 app.post('/api/submissions', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
+    const isClinic = branch === 'clinic';
     const u = req.user;
-    const sysSettings = await getSystemSettingsSafe();
-    if (isExemptUnit(u)) {
+    const sysSettings = await getSystemSettingsSafe(branch);
+    if (isClinic && isMgmt(u.role, sysSettings)) {
+      return res.status(403).json({ error: 'تقديم الإنجازات متاح للأفراد والطلاب فقط وليس للإدارة' });
+    }
+    if (!isClinic && isExemptUnit(u)) {
       return res.status(403).json({ error: 'حسابات قسم المستثنى غير مصرح لها بتقديم الإنجازات' });
     }
-    if (isBroadcastRestrictedMember(u, sysSettings)) {
+    if (!isClinic && isBroadcastRestrictedMember(u, sysSettings)) {
       return res.status(403).json({ error: 'حسابات لجنة أو رتبة الإذاعة المدرسية غير مصرح لها بتقديم الإنجازات' });
     }
     const { title, details, unit, activityDate: rawActivityDate } = req.body || {};
     if (!String(title || '').trim()) return res.status(400).json({ error: 'يرجى كتابة عنوان الإنجاز' });
     const activityDate = String(rawActivityDate || '').trim() || new Date().toISOString().slice(0, 10);
-    const subUnit = unit || u.unit || 'activity_1';
+    const subUnit = unit || u.unit || (isClinic ? 'general' : 'activity_1');
 
     if (!isNeon) {
       const db = readLocal();
-      db.counters.submissions += 1;
+      const key = getLocalSubmissionsKey(branch);
+      db.counters[key] = (db.counters[key] || 0) + 1;
+      db[key] = Array.isArray(db[key]) ? db[key] : [];
       const item = {
-        id: db.counters.submissions, studentId: u.id, studentName: u.fullName, studentCode: u.memberCode,
+        id: db.counters[key], studentId: u.id, studentName: u.fullName, studentCode: u.memberCode,
         unit: subUnit, title: title.trim(), details: String(details || '').trim(), activityDate,
         status: 'pending', awardedPoints: 0, adminNote: '', reviewedByName: null,
         createdAt: new Date().toISOString(),
       };
-      db.submissions.unshift(item);
+      db[key].unshift(item);
       writeLocal(db);
+      if (isClinic) {
+        await recordAuditLog(u, {
+          category: 'submissions',
+          action: 'submission.create',
+          actionLabel: 'تقديم إنجاز في العيادة الصحية',
+          targetType: 'submission',
+          targetId: item.id,
+          targetName: item.title,
+          details: item.details ? item.details.slice(0, 120) : `تاريخ التنفيذ: ${activityDate}`,
+        }, branch);
+      }
       return res.status(201).json({ submission: item });
     }
+    const subTable = getPgSubmissionsTable(branch);
     const r = await getPool().query(
-      `INSERT INTO submissions (student_id, student_name, student_code, unit, title, details, activity_date)
+      `INSERT INTO ${subTable} (student_id, student_name, student_code, unit, title, details, activity_date)
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
       [u.id, u.fullName, u.memberCode, subUnit, title.trim(), String(details || '').trim(), activityDate]
     );
-    res.status(201).json({ submission: mapSubmission(r.rows[0]) });
+    const created = mapSubmission(r.rows[0]);
+    if (isClinic) {
+      await recordAuditLog(u, {
+        category: 'submissions',
+        action: 'submission.create',
+        actionLabel: 'تقديم إنجاز في العيادة الصحية',
+        targetType: 'submission',
+        targetId: created.id,
+        targetName: created.title,
+        details: created.details ? created.details.slice(0, 120) : `تاريخ التنفيذ: ${activityDate}`,
+      }, branch);
+    }
+    res.status(201).json({ submission: created });
   } catch {
     res.status(500).json({ error: 'تعذر إرسال الإنجاز' });
   }
@@ -3180,6 +3806,8 @@ app.post('/api/submissions', requireAuth, async (req, res) => {
 
 app.patch('/api/submissions/:id', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
+    const isClinic = branch === 'clinic';
     if (!hasPerm(req.user, 'review_submissions')) {
       return res.status(403).json({ error: 'ليس لديك صلاحية اعتماد الإنجازات' });
     }
@@ -3189,12 +3817,14 @@ app.patch('/api/submissions/:id', requireAuth, async (req, res) => {
     if (decision !== 'approved' && decision !== 'rejected') {
       return res.status(400).json({ error: 'يرجى اختيار قبول أو رفض' });
     }
-    const pts = decision === 'approved' ? Math.max(0, Number(awardedPoints || 0)) : 0;
+    const pts = isClinic ? 0 : (decision === 'approved' ? Math.max(0, Number(awardedPoints || 0)) : 0);
     const note = String(adminNote || '').trim();
 
     if (!isNeon) {
       const db = readLocal();
-      const sub = db.submissions.find((s) => s.id === id);
+      const key = getLocalSubmissionsKey(branch);
+      const list = Array.isArray(db[key]) ? db[key] : [];
+      const sub = list.find((s) => s.id === id);
       if (!sub) return res.status(404).json({ error: 'التقديم غير موجود' });
       const prevPts = sub.status === 'approved' ? Number(sub.awardedPoints || 0) : 0;
       const diff = pts - prevPts;
@@ -3202,43 +3832,50 @@ app.patch('/api/submissions/:id', requireAuth, async (req, res) => {
       sub.awardedPoints = pts;
       sub.adminNote = note;
       sub.reviewedByName = req.user.fullName;
-      const st = db.users.find((u) => u.id === sub.studentId);
-      if (st) st.points = Math.max(0, Number(st.points || 0) + diff);
+      if (!isClinic) {
+        const st = db.users.find((u) => u.id === sub.studentId);
+        if (st) st.points = Math.max(0, Number(st.points || 0) + diff);
+      }
       writeLocal(db);
       await recordAuditLog(req.user, {
         category: 'submissions',
         action: 'submission.review',
-        actionLabel: decision === 'approved' ? 'اعتماد إنجاز طالب' : 'رفض إنجاز طالب',
+        actionLabel: decision === 'approved'
+          ? (isClinic ? 'اعتماد إنجاز في العيادة الصحية' : 'اعتماد إنجاز طالب')
+          : (isClinic ? 'رفض إنجاز في العيادة الصحية' : 'رفض إنجاز طالب'),
         targetType: 'submission',
         targetId: sub.id,
         targetName: `${sub.studentName} — ${sub.title}`,
-        details: `${decision === 'approved' ? `النقاط الممنوحة: +${pts}` : 'مرفوض'}${note ? ` · ${note}` : ''}`,
-      });
+        details: `${decision === 'approved' ? (isClinic ? 'معتمد' : `النقاط الممنوحة: +${pts}`) : 'مرفوض'}${note ? ` · ${note}` : ''}`,
+      }, branch);
       return res.json({ submission: sub });
     }
 
     const p = getPool();
-    const prevR = await p.query('SELECT * FROM submissions WHERE id=$1', [id]);
+    const subTable = getPgSubmissionsTable(branch);
+    const prevR = await p.query(`SELECT * FROM ${subTable} WHERE id=$1`, [id]);
     if (prevR.rowCount === 0) return res.status(404).json({ error: 'التقديم غير موجود' });
     const prev = prevR.rows[0];
     const diff = pts - (prev.status === 'approved' ? Number(prev.awarded_points || 0) : 0);
     const r = await p.query(
-      'UPDATE submissions SET status=$1, awarded_points=$2, admin_note=$3, reviewed_by_name=$4 WHERE id=$5 RETURNING *',
+      `UPDATE ${subTable} SET status=$1, awarded_points=$2, admin_note=$3, reviewed_by_name=$4 WHERE id=$5 RETURNING *`,
       [decision, pts, note, req.user.fullName, id]
     );
-    if (diff !== 0) {
+    if (!isClinic && diff !== 0) {
       await p.query('UPDATE users SET points = GREATEST(0, points + $1) WHERE id=$2', [diff, prev.student_id]);
     }
     const reviewed = mapSubmission(r.rows[0]);
     await recordAuditLog(req.user, {
       category: 'submissions',
       action: 'submission.review',
-      actionLabel: decision === 'approved' ? 'اعتماد إنجاز طالب' : 'رفض إنجاز طالب',
+      actionLabel: decision === 'approved'
+        ? (isClinic ? 'اعتماد إنجاز في العيادة الصحية' : 'اعتماد إنجاز طالب')
+        : (isClinic ? 'رفض إنجاز في العيادة الصحية' : 'رفض إنجاز طالب'),
       targetType: 'submission',
       targetId: reviewed.id,
       targetName: `${reviewed.studentName} — ${reviewed.title}`,
-      details: `${decision === 'approved' ? `النقاط الممنوحة: +${pts}` : 'مرفوض'}${note ? ` · ${note}` : ''}`,
-    });
+      details: `${decision === 'approved' ? (isClinic ? 'معتمد' : `النقاط الممنوحة: +${pts}`) : 'مرفوض'}${note ? ` · ${note}` : ''}`,
+    }, branch);
     res.json({ submission: reviewed });
   } catch {
     res.status(500).json({ error: 'تعذر مراجعة الإنجاز' });
@@ -3248,20 +3885,24 @@ app.patch('/api/submissions/:id', requireAuth, async (req, res) => {
 app.get('/api/complaints', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
+    const isClinic = branch === 'clinic';
     const u = req.user;
-    const sysSettings = await getSystemSettingsSafe();
+    const sysSettings = await getSystemSettingsSafe(branch);
     const canReview = hasPerm(u, 'review_submissions');
-    if (!canReview && (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings))) {
+    if (!isClinic && !canReview && (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings))) {
       return res.json({ complaints: [] });
     }
     if (!isNeon) {
       const db = readLocal();
-      const list = canReview ? db.complaints : db.complaints.filter((c) => c.reporterId === u.id);
+      const all = db[getLocalComplaintsKey(branch)] || [];
+      const list = canReview ? all : all.filter((c) => c.reporterId === u.id);
       return res.json({ complaints: list });
     }
+    const table = getPgComplaintsTable(branch);
     const r = canReview
-      ? await getPool().query('SELECT * FROM complaints ORDER BY id DESC')
-      : await getPool().query('SELECT * FROM complaints WHERE reporter_id=$1 ORDER BY id DESC', [u.id]);
+      ? await getPool().query(`SELECT * FROM ${table} ORDER BY id DESC`)
+      : await getPool().query(`SELECT * FROM ${table} WHERE reporter_id=$1 ORDER BY id DESC`, [u.id]);
     res.json({ complaints: r.rows.map(mapComplaint) });
   } catch {
     res.status(500).json({ error: 'تعذر جلب الشكاوى' });
@@ -3271,37 +3912,68 @@ app.get('/api/complaints', requireAuth, async (req, res) => {
 app.post('/api/complaints', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
+    const isClinic = branch === 'clinic';
     const u = req.user;
-    const sysSettings = await getSystemSettingsSafe();
-    if (isExemptUnit(u)) {
+    const sysSettings = await getSystemSettingsSafe(branch);
+    if (isClinic && isMgmt(u.role, sysSettings)) {
+      return res.status(403).json({ error: 'تقديم الشكاوي متاح للأفراد والطلاب فقط وليس للإدارة' });
+    }
+    if (!isClinic && isExemptUnit(u)) {
       return res.status(403).json({ error: 'حسابات قسم المستثنى غير مصرح لها بتقديم الشكاوى' });
     }
-    if (isBroadcastRestrictedMember(u, sysSettings)) {
+    if (!isClinic && isBroadcastRestrictedMember(u, sysSettings)) {
       return res.status(403).json({ error: 'حسابات لجنة أو رتبة الإذاعة المدرسية غير مصرح لها بتقديم الشكاوى' });
     }
     const { targetStudentName, reason, details } = req.body || {};
     if (!String(targetStudentName || '').trim() || !String(reason || '').trim()) {
-      return res.status(400).json({ error: 'يرجى كتابة اسم الطالب والسبب' });
+      return res.status(400).json({ error: 'يرجى كتابة الطرف المعني والسبب' });
     }
     if (!isNeon) {
       const db = readLocal();
-      db.counters.complaints += 1;
+      const key = getLocalComplaintsKey(branch);
+      db.counters[key] = (db.counters[key] || 0) + 1;
+      db[key] = Array.isArray(db[key]) ? db[key] : [];
       const item = {
-        id: db.counters.complaints, reporterId: u.id, reporterName: u.fullName,
+        id: db.counters[key], reporterId: u.id, reporterName: u.fullName,
         targetStudentName: targetStudentName.trim(), reason: reason.trim(),
         details: String(details || '').trim(), status: 'new', adminResponse: '',
         createdAt: new Date().toISOString(),
       };
-      db.complaints.unshift(item);
+      db[key].unshift(item);
       writeLocal(db);
+      if (isClinic) {
+        await recordAuditLog(u, {
+          category: 'submissions',
+          action: 'complaint.create',
+          actionLabel: 'رفع شكوى في العيادة الصحية',
+          targetType: 'complaint',
+          targetId: item.id,
+          targetName: item.targetStudentName,
+          details: item.reason,
+        }, branch);
+      }
       return res.status(201).json({ complaint: item });
     }
+    const table = getPgComplaintsTable(branch);
     const r = await getPool().query(
-      `INSERT INTO complaints (reporter_id, reporter_name, target_student_name, reason, details)
+      `INSERT INTO ${table} (reporter_id, reporter_name, target_student_name, reason, details)
        VALUES ($1,$2,$3,$4,$5) RETURNING *`,
       [u.id, u.fullName, targetStudentName.trim(), reason.trim(), String(details || '').trim()]
     );
-    res.status(201).json({ complaint: mapComplaint(r.rows[0]) });
+    const created = mapComplaint(r.rows[0]);
+    if (isClinic) {
+      await recordAuditLog(u, {
+        category: 'submissions',
+        action: 'complaint.create',
+        actionLabel: 'رفع شكوى في العيادة الصحية',
+        targetType: 'complaint',
+        targetId: created.id,
+        targetName: created.targetStudentName,
+        details: created.reason,
+      }, branch);
+    }
+    res.status(201).json({ complaint: created });
   } catch {
     res.status(500).json({ error: 'تعذر إرسال الشكوى' });
   }
@@ -3309,27 +3981,56 @@ app.post('/api/complaints', requireAuth, async (req, res) => {
 
 app.patch('/api/complaints/:id', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
+    const isClinic = branch === 'clinic';
     if (!hasPerm(req.user, 'review_submissions')) {
       return res.status(403).json({ error: 'ليس لديك صلاحية مراجعة الشكاوى' });
     }
     await ensureReady();
     const id = Number(req.params.id);
     const { status, adminResponse } = req.body || {};
+    const nextStatus = status || 'resolved';
+    const cleanResponse = String(adminResponse || '').trim();
     if (!isNeon) {
       const db = readLocal();
-      const item = db.complaints.find((c) => c.id === id);
+      const list = Array.isArray(db[getLocalComplaintsKey(branch)]) ? db[getLocalComplaintsKey(branch)] : [];
+      const item = list.find((c) => c.id === id);
       if (!item) return res.status(404).json({ error: 'الشكوى غير موجودة' });
-      item.status = status || 'resolved';
-      item.adminResponse = String(adminResponse || '').trim();
+      item.status = nextStatus;
+      item.adminResponse = cleanResponse;
       writeLocal(db);
+      if (isClinic) {
+        await recordAuditLog(req.user, {
+          category: 'submissions',
+          action: 'complaint.update',
+          actionLabel: 'تحديث حالة شكوى في العيادة الصحية',
+          targetType: 'complaint',
+          targetId: item.id,
+          targetName: item.targetStudentName,
+          details: `الحالة: ${nextStatus}${cleanResponse ? ` · ${cleanResponse}` : ''}`,
+        }, branch);
+      }
       return res.json({ complaint: item });
     }
+    const table = getPgComplaintsTable(branch);
     const r = await getPool().query(
-      'UPDATE complaints SET status=$1, admin_response=$2 WHERE id=$3 RETURNING *',
-      [status || 'resolved', String(adminResponse || '').trim(), id]
+      `UPDATE ${table} SET status=$1, admin_response=$2 WHERE id=$3 RETURNING *`,
+      [nextStatus, cleanResponse, id]
     );
     if (r.rowCount === 0) return res.status(404).json({ error: 'الشكوى غير موجودة' });
-    res.json({ complaint: mapComplaint(r.rows[0]) });
+    const updated = mapComplaint(r.rows[0]);
+    if (isClinic) {
+      await recordAuditLog(req.user, {
+        category: 'submissions',
+        action: 'complaint.update',
+        actionLabel: 'تحديث حالة شكوى في العيادة الصحية',
+        targetType: 'complaint',
+        targetId: updated.id,
+        targetName: updated.targetStudentName,
+        details: `الحالة: ${nextStatus}${cleanResponse ? ` · ${cleanResponse}` : ''}`,
+      }, branch);
+    }
+    res.json({ complaint: updated });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث الشكوى' });
   }
@@ -3750,17 +4451,24 @@ function mapAuditLogRow(r) {
   };
 }
 
-async function recordAuditLog(actor, entry) {
+const getLocalAuditKey = (branch) =>
+  branch === 'clinic' ? 'clinicAuditLogs' : branch === 'system' ? 'systemAuditLogs' : 'auditLogs';
+const getPgAuditTable = (branch) =>
+  branch === 'clinic' ? 'clinic_audit_logs' : branch === 'system' ? 'system_audit_logs' : 'audit_logs';
+
+async function recordAuditLog(actor, entry, branch = 'activity') {
   if (!actor) return;
+  const normBranch = normalizeSystemBranch(branch);
   try {
     await ensureReady();
     if (!isNeon) {
       const db = readLocal();
+      const key = getLocalAuditKey(normBranch);
       db.counters = db.counters || {};
-      db.counters.auditLogs = (db.counters.auditLogs || 0) + 1;
-      db.auditLogs = Array.isArray(db.auditLogs) ? db.auditLogs : [];
+      db.counters[key] = (db.counters[key] || 0) + 1;
+      db[key] = Array.isArray(db[key]) ? db[key] : [];
       const item = {
-        id: db.counters.auditLogs,
+        id: db.counters[key],
         actorId: actor.id,
         actorName: actor.fullName,
         actorRole: actor.role,
@@ -3773,15 +4481,16 @@ async function recordAuditLog(actor, entry) {
         details: entry.details || '',
         createdAt: new Date().toISOString(),
       };
-      db.auditLogs.unshift(item);
-      if (db.auditLogs.length > 2000) {
-        db.auditLogs = db.auditLogs.slice(0, 2000);
+      db[key].unshift(item);
+      if (db[key].length > 2000) {
+        db[key] = db[key].slice(0, 2000);
       }
       writeLocal(db);
       return;
     }
+    const table = getPgAuditTable(normBranch);
     await getPool().query(
-      `INSERT INTO audit_logs (actor_id, actor_name, actor_role, category, action, action_label, target_type, target_id, target_name, details)
+      `INSERT INTO ${table} (actor_id, actor_name, actor_role, category, action, action_label, target_type, target_id, target_name, details)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
       [
         actor.id,
@@ -3803,8 +4512,9 @@ async function recordAuditLog(actor, entry) {
 
 app.get('/api/audit-logs', requireAuth, async (req, res) => {
   try {
+    const branch = normalizeSystemBranch(req.authBranch);
     if (!canViewAuditLogs(req.user)) {
-      return res.status(403).json({ error: 'الاطلاع على سجل التدقيق الإداري مخصص للرئيس والمعلم فقط' });
+      return res.status(403).json({ error: 'الاطلاع على سجل التدقيق الإداري مخصص للرئيس ومن يملك الصلاحية فقط' });
     }
     await ensureReady();
     const limitParam = Number(req.query.limit || 300);
@@ -3815,9 +4525,11 @@ app.get('/api/audit-logs', requireAuth, async (req, res) => {
 
     let logs = [];
     if (!isNeon) {
-      logs = (readLocal().auditLogs || []).slice(0, safeLimit);
+      const key = getLocalAuditKey(branch);
+      logs = (readLocal()[key] || []).slice(0, safeLimit);
     } else {
-      const r = await getPool().query('SELECT * FROM audit_logs ORDER BY id DESC LIMIT $1', [safeLimit]);
+      const table = getPgAuditTable(branch);
+      const r = await getPool().query(`SELECT * FROM ${table} ORDER BY id DESC LIMIT $1`, [safeLimit]);
       logs = r.rows.map(mapAuditLogRow);
     }
 
@@ -3846,10 +4558,14 @@ async function getSystemSettingsSafe(branch = 'activity') {
   if (!isNeon) {
     const db = readLocal();
     return normalizeSystemSettings(
-      normBranch === 'system' ? db.systemBranchSettings : db.systemSettings
+      normBranch === 'clinic'
+        ? db.clinicBranchSettings
+        : normBranch === 'system'
+          ? db.systemBranchSettings
+          : db.systemSettings
     );
   }
-  const rowId = normBranch === 'system' ? 2 : 1;
+  const rowId = normBranch === 'clinic' ? 3 : normBranch === 'system' ? 2 : 1;
   const r = await getPool().query('SELECT data, updated_by_name, updated_at FROM system_settings WHERE id = $1 LIMIT 1', [rowId]);
   if (!r.rows[0]) return { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: new Date().toISOString() };
   const row = r.rows[0];
@@ -3875,14 +4591,16 @@ app.put('/api/settings', requireAuth, async (req, res) => {
   try {
     const branch = normalizeSystemBranch(req.authBranch);
     const actor = req.user;
-    if (branch === 'system') {
+    if (isSecondaryBranch(branch)) {
+      const label = BRANCH_LABELS[branch] || 'فرع النظام';
+      const rowId = branch === 'clinic' ? 3 : 2;
       if (!isSupremePresident(actor)) {
         return res.status(403).json({
-          error: 'إعدادات فرع النظام (الرتب والأقسام والتعديل) مخصصة للرئيس المؤسس عبدالرحمن نسيم فقط',
+          error: `إعدادات ${label} (الرتب والأقسام والتعديل) مخصصة للرئيس المؤسس عبدالرحمن نسيم فقط`,
         });
       }
       const body = req.body || {};
-      const current = await getSystemSettingsSafe('system');
+      const current = await getSystemSettingsSafe(branch);
       const patch = {};
       if (Array.isArray(body.unitDefinitions)) {
         patch.unitDefinitions = body.unitDefinitions;
@@ -3899,19 +4617,36 @@ app.put('/api/settings', requireAuth, async (req, res) => {
       });
       if (!isNeon) {
         const db = readLocal();
-        db.systemBranchSettings = merged;
+        if (branch === 'clinic') {
+          db.clinicBranchSettings = merged;
+        } else {
+          db.systemBranchSettings = merged;
+        }
         writeLocal(db);
       } else {
         await getPool().query(
           `INSERT INTO system_settings (id, data, updated_by_name, updated_at)
-           VALUES (2, $1::jsonb, $2, NOW())
+           VALUES ($3, $1::jsonb, $2, NOW())
            ON CONFLICT (id) DO UPDATE
            SET data = EXCLUDED.data,
                updated_by_name = EXCLUDED.updated_by_name,
                updated_at = NOW()`,
-          [JSON.stringify(merged), actor.fullName]
+          [JSON.stringify(merged), actor.fullName, rowId]
         );
       }
+      await recordAuditLog(
+        actor,
+        {
+          category: 'settings',
+          action: 'settings.update',
+          actionLabel: `تحديث إعدادات ${label}`,
+          targetType: 'settings',
+          targetId: rowId,
+          targetName: `إعدادات ${label}`,
+          details: 'تحديث تعريفات الرتب والأقسام',
+        },
+        branch
+      );
       return res.json({ settings: merged });
     }
 
@@ -6196,13 +6931,17 @@ app.delete('/api/discipline/:id', requireAuth, async (req, res) => {
   }
 });
 
-app.get('/api/directives', requireAuth, async (_req, res) => {
+app.get('/api/directives', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
     if (!isNeon) {
-      return res.json({ directives: readLocal().directives });
+      const key = getLocalDirectivesKey(branch);
+      const list = readLocal()[key];
+      return res.json({ directives: Array.isArray(list) ? list : [] });
     }
-    const r = await getPool().query('SELECT * FROM directives ORDER BY id DESC');
+    const table = getPgDirectivesTable(branch);
+    const r = await getPool().query(`SELECT * FROM ${table} ORDER BY id DESC`);
     res.json({ directives: r.rows.map(mapDirective) });
   } catch {
     res.status(500).json({ error: 'تعذر جلب التوجيهات' });
@@ -6215,19 +6954,25 @@ app.post('/api/directives', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'ليس لديك صلاحية إصدار التوجيهات' });
     }
     await ensureReady();
+    const branch = req.authBranch || 'activity';
     const { title, content, targetUnit, priority } = req.body || {};
-    if (!title || !content) return res.status(400).json({ error: 'يرجى كتابة العنوان والنص' });
+    if (!String(title || '').trim() || !String(content || '').trim()) {
+      return res.status(400).json({ error: 'يرجى كتابة العنوان والنص' });
+    }
     const safeUnit = targetUnit || 'all';
+    const safePriority = priority === 'urgent' ? 'urgent' : 'normal';
     const ack = [req.user.id];
     if (!isNeon) {
       const db = readLocal();
-      db.counters.directives += 1;
+      const key = getLocalDirectivesKey(branch);
+      db.counters[key] = (db.counters[key] || 0) + 1;
+      db[key] = Array.isArray(db[key]) ? db[key] : [];
       const item = {
-        id: db.counters.directives, title: title.trim(), content: content.trim(), targetUnit: safeUnit,
-        priority: priority || 'normal', issuedById: req.user.id, issuedByName: req.user.fullName,
+        id: db.counters[key], title: String(title).trim(), content: String(content).trim(), targetUnit: safeUnit,
+        priority: safePriority, issuedById: req.user.id, issuedByName: req.user.fullName,
         issuedByRole: req.user.role, acknowledgedByIds: ack, createdAt: new Date().toISOString(),
       };
-      db.directives.unshift(item);
+      db[key].unshift(item);
       writeLocal(db);
       await recordAuditLog(req.user, {
         category: 'directives',
@@ -6237,13 +6982,14 @@ app.post('/api/directives', requireAuth, async (req, res) => {
         targetId: item.id,
         targetName: item.title,
         details: `الفئة: ${item.targetUnit} · الأولوية: ${item.priority}`,
-      });
+      }, branch);
       return res.status(201).json({ directive: item });
     }
+    const table = getPgDirectivesTable(branch);
     const r = await getPool().query(
-      `INSERT INTO directives (title, content, target_unit, priority, issued_by_id, issued_by_name, issued_by_role, acknowledged_by_ids)
+      `INSERT INTO ${table} (title, content, target_unit, priority, issued_by_id, issued_by_name, issued_by_role, acknowledged_by_ids)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING *`,
-      [title.trim(), content.trim(), safeUnit, priority || 'normal', req.user.id, req.user.fullName, req.user.role, JSON.stringify(ack)]
+      [String(title).trim(), String(content).trim(), safeUnit, safePriority, req.user.id, req.user.fullName, req.user.role, JSON.stringify(ack)]
     );
     const createdDir = mapDirective(r.rows[0]);
     await recordAuditLog(req.user, {
@@ -6254,7 +7000,7 @@ app.post('/api/directives', requireAuth, async (req, res) => {
       targetId: createdDir.id,
       targetName: createdDir.title,
       details: `الفئة: ${createdDir.targetUnit} · الأولوية: ${createdDir.priority}`,
-    });
+    }, branch);
     res.status(201).json({ directive: createdDir });
   } catch {
     res.status(500).json({ error: 'تعذر نشر التوجيه' });
@@ -6264,11 +7010,14 @@ app.post('/api/directives', requireAuth, async (req, res) => {
 app.post('/api/directives/:id/ack', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
     const id = Number(req.params.id);
     const uid = req.user.id;
     if (!isNeon) {
       const db = readLocal();
-      const dir = db.directives.find((d) => d.id === id);
+      const key = getLocalDirectivesKey(branch);
+      const list = Array.isArray(db[key]) ? db[key] : [];
+      const dir = list.find((d) => d.id === id);
       if (!dir) return res.status(404).json({ error: 'التوجيه غير موجود' });
       dir.acknowledgedByIds = Array.isArray(dir.acknowledgedByIds) ? dir.acknowledgedByIds : [];
       if (!dir.acknowledgedByIds.includes(uid)) dir.acknowledgedByIds.push(uid);
@@ -6276,11 +7025,12 @@ app.post('/api/directives/:id/ack', requireAuth, async (req, res) => {
       return res.json({ directive: dir });
     }
     const p = getPool();
-    const curR = await p.query('SELECT * FROM directives WHERE id=$1', [id]);
+    const table = getPgDirectivesTable(branch);
+    const curR = await p.query(`SELECT * FROM ${table} WHERE id=$1`, [id]);
     if (curR.rowCount === 0) return res.status(404).json({ error: 'التوجيه غير موجود' });
     const mapped = mapDirective(curR.rows[0]);
     const nextAck = mapped.acknowledgedByIds.includes(uid) ? mapped.acknowledgedByIds : [...mapped.acknowledgedByIds, uid];
-    const r = await p.query('UPDATE directives SET acknowledged_by_ids=$1::jsonb WHERE id=$2 RETURNING *', [JSON.stringify(nextAck), id]);
+    const r = await p.query(`UPDATE ${table} SET acknowledged_by_ids=$1::jsonb WHERE id=$2 RETURNING *`, [JSON.stringify(nextAck), id]);
     res.json({ directive: mapDirective(r.rows[0]) });
   } catch {
     res.status(500).json({ error: 'تعذر تأكيد الاطلاع' });
@@ -6293,11 +7043,14 @@ app.delete('/api/directives/:id', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'ليس لديك صلاحية حذف التوجيهات' });
     }
     await ensureReady();
+    const branch = req.authBranch || 'activity';
     const id = Number(req.params.id);
     if (!isNeon) {
       const db = readLocal();
-      const existing = db.directives.find((d) => d.id === id);
-      db.directives = db.directives.filter((d) => d.id !== id);
+      const key = getLocalDirectivesKey(branch);
+      const list = Array.isArray(db[key]) ? db[key] : [];
+      const existing = list.find((d) => d.id === id);
+      db[key] = list.filter((d) => d.id !== id);
       writeLocal(db);
       await recordAuditLog(req.user, {
         category: 'directives',
@@ -6307,11 +7060,12 @@ app.delete('/api/directives/:id', requireAuth, async (req, res) => {
         targetId: id,
         targetName: existing ? existing.title : `توجيه #${id}`,
         details: 'تم حذف التوجيه من السجل',
-      });
+      }, branch);
       return res.json({ ok: true });
     }
-    const existing = await getPool().query('SELECT title FROM directives WHERE id=$1 LIMIT 1', [id]);
-    await getPool().query('DELETE FROM directives WHERE id=$1', [id]);
+    const table = getPgDirectivesTable(branch);
+    const existing = await getPool().query(`SELECT title FROM ${table} WHERE id=$1 LIMIT 1`, [id]);
+    await getPool().query(`DELETE FROM ${table} WHERE id=$1`, [id]);
     await recordAuditLog(req.user, {
       category: 'directives',
       action: 'directive.delete',
@@ -6320,7 +7074,7 @@ app.delete('/api/directives/:id', requireAuth, async (req, res) => {
       targetId: id,
       targetName: existing.rows[0] ? existing.rows[0].title : `توجيه #${id}`,
       details: 'تم حذف التوجيه من السجل',
-    });
+    }, branch);
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف التوجيه' });
@@ -6937,78 +7691,298 @@ const mapPgChatMessage = (r) => {
   };
 };
 
-const mapPgChatSettings = (r) => ({
-  mutedAll: Boolean(r?.muted_all),
-  mutedByName: r?.muted_by_name || null,
-  updatedAt: r?.updated_at ? new Date(r.updated_at).toISOString() : new Date().toISOString(),
-});
+const normalizeIdList = (raw) => {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(new Set(raw.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0)));
+};
 
-async function purgeExpiredChatMessages() {
+const normalizeChatSettings = (raw) => {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  return {
+    mutedAll: Boolean(s.mutedAll),
+    mutedByName: s.mutedByName ? String(s.mutedByName) : null,
+    mutedUserIds: normalizeIdList(s.mutedUserIds),
+    allowedUserIds: normalizeIdList(s.allowedUserIds),
+    imageMode: s.imageMode === 'selected' ? 'selected' : 'all',
+    allowedImageUserIds: normalizeIdList(s.allowedImageUserIds),
+    deniedImageUserIds: normalizeIdList(s.deniedImageUserIds),
+    updatedAt: s.updatedAt ? String(s.updatedAt) : new Date().toISOString(),
+  };
+};
+
+const mapPgChatSettings = (r) => {
+  let mod = {};
+  if (r?.moderation_json) {
+    try {
+      mod = typeof r.moderation_json === 'string' ? JSON.parse(r.moderation_json) : r.moderation_json;
+    } catch { mod = {}; }
+  }
+  return normalizeChatSettings({
+    mutedAll: Boolean(r?.muted_all),
+    mutedByName: r?.muted_by_name || null,
+    mutedUserIds: mod?.mutedUserIds,
+    allowedUserIds: mod?.allowedUserIds,
+    imageMode: mod?.imageMode,
+    allowedImageUserIds: mod?.allowedImageUserIds,
+    deniedImageUserIds: mod?.deniedImageUserIds,
+    updatedAt: r?.updated_at ? new Date(r.updated_at).toISOString() : new Date().toISOString(),
+  });
+};
+
+const getPgChatTable = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinic_chat_messages' : b === 'system' ? 'system_chat_messages' : 'chat_messages';
+};
+const getPgChatSettingsId = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 3 : b === 'system' ? 2 : 1;
+};
+const getLocalChatKey = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinicChatMessages' : b === 'system' ? 'systemChatMessages' : 'chatMessages';
+};
+const getLocalChatSettingsKey = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinicChatSettings' : b === 'system' ? 'systemChatSettings' : 'chatSettings';
+};
+
+async function purgeExpiredChatMessages(branch = 'activity') {
   await ensureReady();
+  const resolvedBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
     const db = readLocal();
+    const key = getLocalChatKey(resolvedBranch);
+    const list = Array.isArray(db[key]) ? db[key] : [];
     const nowMs = Date.now();
-    const prevLen = db.chatMessages.length;
-    db.chatMessages = db.chatMessages.filter((m) => {
+    const removedIds = new Set();
+    const kept = list.filter((m) => {
       const expMs = Date.parse(m.expiresAt || '');
       const createdMs = Date.parse(m.createdAt || '');
-      if (Number.isFinite(expMs)) return expMs > nowMs;
-      if (Number.isFinite(createdMs)) return nowMs - createdMs < CHAT_RETENTION_MS;
-      return true;
+      const keep = Number.isFinite(expMs)
+        ? expMs > nowMs
+        : Number.isFinite(createdMs)
+          ? nowMs - createdMs < CHAT_RETENTION_MS
+          : true;
+      if (!keep) removedIds.add(Number(m.id));
+      return keep;
     });
-    const removed = prevLen - db.chatMessages.length;
-    if (removed > 0) writeLocal(db);
+    const removed = removedIds.size;
+    if (removed > 0) {
+      db[key] = kept;
+      db.chatMessageReads = (db.chatMessageReads || []).filter(
+        (r) => !(r.branch === resolvedBranch && removedIds.has(Number(r.messageId)))
+      );
+      writeLocal(db);
+    }
     return removed;
   }
+  const table = getPgChatTable(resolvedBranch);
   const r = await getPool().query(
-    "DELETE FROM chat_messages WHERE expires_at <= NOW() OR created_at <= NOW() - INTERVAL '2 days'"
+    `DELETE FROM ${table} WHERE expires_at <= NOW() OR created_at <= NOW() - INTERVAL '2 days' RETURNING id`
   );
-  return r.rowCount ?? 0;
+  const ids = (r.rows || []).map((row) => Number(row.id)).filter((n) => Number.isInteger(n) && n > 0);
+  if (ids.length > 0) {
+    await getPool().query(
+      'DELETE FROM chat_message_reads WHERE branch = $1 AND message_id = ANY($2::int[])',
+      [resolvedBranch, ids]
+    );
+  }
+  return ids.length;
 }
 
-async function getChatSettings() {
+async function getChatSettings(branch = 'activity') {
   await ensureReady();
-  if (!isNeon) return readLocal().chatSettings;
-  const r = await getPool().query('SELECT * FROM chat_settings WHERE id = 1 LIMIT 1');
+  const resolvedBranch = normalizeSystemBranch(branch);
+  if (!isNeon) return normalizeChatSettings(readLocal()[getLocalChatSettingsKey(resolvedBranch)]);
+  const r = await getPool().query('SELECT * FROM chat_settings WHERE id = $1 LIMIT 1', [getPgChatSettingsId(resolvedBranch)]);
   return mapPgChatSettings(r.rows[0]);
 }
 
-async function setChatMute(mutedAll, actorName) {
+async function updateChatSettings(patch, actorName, branch = 'activity') {
   await ensureReady();
-  const mutedByName = mutedAll ? actorName : null;
+  const resolvedBranch = normalizeSystemBranch(branch);
+  const current = await getChatSettings(resolvedBranch);
+  const nextMutedAll = patch.mutedAll !== undefined ? Boolean(patch.mutedAll) : current.mutedAll;
+  const nextMutedByName = nextMutedAll
+    ? (patch.mutedAll !== undefined ? actorName : (current.mutedByName || actorName))
+    : null;
+  const next = normalizeChatSettings({
+    mutedAll: nextMutedAll,
+    mutedByName: nextMutedByName,
+    mutedUserIds: patch.mutedUserIds !== undefined ? patch.mutedUserIds : current.mutedUserIds,
+    allowedUserIds: patch.allowedUserIds !== undefined ? patch.allowedUserIds : current.allowedUserIds,
+    imageMode: patch.imageMode !== undefined ? patch.imageMode : current.imageMode,
+    allowedImageUserIds: patch.allowedImageUserIds !== undefined ? patch.allowedImageUserIds : current.allowedImageUserIds,
+    deniedImageUserIds: patch.deniedImageUserIds !== undefined ? patch.deniedImageUserIds : current.deniedImageUserIds,
+    updatedAt: new Date().toISOString(),
+  });
   if (!isNeon) {
     const db = readLocal();
-    db.chatSettings = { mutedAll, mutedByName, updatedAt: new Date().toISOString() };
+    db[getLocalChatSettingsKey(resolvedBranch)] = next;
     writeLocal(db);
-    return db.chatSettings;
+    return next;
   }
+  const modJson = JSON.stringify({
+    mutedUserIds: next.mutedUserIds,
+    allowedUserIds: next.allowedUserIds,
+    imageMode: next.imageMode,
+    allowedImageUserIds: next.allowedImageUserIds,
+    deniedImageUserIds: next.deniedImageUserIds,
+  });
   const r = await getPool().query(
-    `INSERT INTO chat_settings (id, muted_all, muted_by_name, updated_at)
-     VALUES (1, $1, $2, NOW())
-     ON CONFLICT (id) DO UPDATE SET muted_all = $1, muted_by_name = $2, updated_at = NOW()
+    `INSERT INTO chat_settings (id, muted_all, muted_by_name, moderation_json, updated_at)
+     VALUES ($1, $2, $3, $4::jsonb, NOW())
+     ON CONFLICT (id) DO UPDATE SET
+       muted_all = $2,
+       muted_by_name = $3,
+       moderation_json = $4::jsonb,
+       updated_at = NOW()
      RETURNING *`,
-    [mutedAll, mutedByName]
+    [getPgChatSettingsId(resolvedBranch), next.mutedAll, next.mutedByName, modJson]
   );
   return mapPgChatSettings(r.rows[0]);
 }
 
-async function listChatMessages(limit = 150) {
-  await purgeExpiredChatMessages();
+async function setChatMute(mutedAll, actorName, branch = 'activity') {
+  return updateChatSettings({ mutedAll }, actorName, branch);
+}
+
+async function getChatReadsForMessages(branch, messageIds) {
+  const byMsg = new Map();
+  const cleanIds = normalizeIdList(messageIds);
+  if (cleanIds.length === 0) return byMsg;
+  const idSet = new Set(cleanIds);
+  const resolvedBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
-    return readLocal().chatMessages.slice(-limit);
+    const reads = readLocal().chatMessageReads || [];
+    for (const r of reads) {
+      if (r.branch !== resolvedBranch || !idSet.has(Number(r.messageId))) continue;
+      const list = byMsg.get(Number(r.messageId)) || [];
+      list.push({
+        userId: Number(r.userId),
+        fullName: String(r.fullName || ''),
+        role: String(r.role || 'student'),
+        readAt: String(r.readAt || ''),
+      });
+      byMsg.set(Number(r.messageId), list);
+    }
+    return byMsg;
   }
   const r = await getPool().query(
-    'SELECT * FROM (SELECT * FROM chat_messages ORDER BY id DESC LIMIT $1) sub ORDER BY id ASC',
-    [limit]
+    `SELECT message_id, user_id, full_name, role, read_at
+     FROM chat_message_reads
+     WHERE branch = $1 AND message_id = ANY($2::int[])
+     ORDER BY read_at ASC`,
+    [resolvedBranch, cleanIds]
   );
-  return r.rows.map(mapPgChatMessage);
+  for (const row of r.rows) {
+    const mid = Number(row.message_id);
+    const list = byMsg.get(mid) || [];
+    list.push({
+      userId: Number(row.user_id),
+      fullName: String(row.full_name || ''),
+      role: String(row.role || 'student'),
+      readAt: row.read_at ? new Date(row.read_at).toISOString() : new Date().toISOString(),
+    });
+    byMsg.set(mid, list);
+  }
+  return byMsg;
+}
+
+async function markChatMessagesRead(branch, messageIds, reader) {
+  await ensureReady();
+  const resolvedBranch = normalizeSystemBranch(branch);
+  const cleanIds = normalizeIdList(messageIds);
+  const nowIso = new Date().toISOString();
+  if (cleanIds.length === 0) return { newlyReadIds: [], readAt: nowIso };
+  if (!isNeon) {
+    const db = readLocal();
+    const msgKey = getLocalChatKey(resolvedBranch);
+    const validIds = new Set((db[msgKey] || []).map((m) => Number(m.id)));
+    db.chatMessageReads = Array.isArray(db.chatMessageReads) ? db.chatMessageReads : [];
+    const existingKeys = new Set(
+      db.chatMessageReads
+        .filter((r) => r.branch === resolvedBranch && Number(r.userId) === Number(reader.id))
+        .map((r) => Number(r.messageId))
+    );
+    const newlyReadIds = [];
+    for (const mid of cleanIds) {
+      if (!validIds.has(mid) || existingKeys.has(mid)) continue;
+      db.chatMessageReads.push({
+        branch: resolvedBranch,
+        messageId: mid,
+        userId: Number(reader.id),
+        fullName: String(reader.fullName || ''),
+        role: String(reader.role || 'student'),
+        readAt: nowIso,
+      });
+      existingKeys.add(mid);
+      newlyReadIds.push(mid);
+    }
+    if (newlyReadIds.length > 0) writeLocal(db);
+    return { newlyReadIds, readAt: nowIso };
+  }
+  const table = getPgChatTable(resolvedBranch);
+  const validRes = await getPool().query(
+    `SELECT id FROM ${table} WHERE id = ANY($1::int[])`,
+    [cleanIds]
+  );
+  const validIds = (validRes.rows || []).map((row) => Number(row.id));
+  const newlyReadIds = [];
+  for (const mid of validIds) {
+    const ins = await getPool().query(
+      `INSERT INTO chat_message_reads (branch, message_id, user_id, full_name, role, read_at)
+       VALUES ($1, $2, $3, $4, $5, NOW())
+       ON CONFLICT (branch, message_id, user_id) DO NOTHING
+       RETURNING message_id`,
+      [resolvedBranch, mid, Number(reader.id), String(reader.fullName || ''), String(reader.role || 'student')]
+    );
+    if ((ins.rowCount ?? 0) > 0) newlyReadIds.push(mid);
+  }
+  return { newlyReadIds, readAt: nowIso };
+}
+
+async function countChatMessages(branch = 'activity') {
+  await ensureReady();
+  const resolvedBranch = normalizeSystemBranch(branch);
+  if (!isNeon) {
+    const list = readLocal()[getLocalChatKey(resolvedBranch)];
+    return Array.isArray(list) ? list.length : 0;
+  }
+  const r = await getPool().query(`SELECT COUNT(*)::int AS cnt FROM ${getPgChatTable(resolvedBranch)}`);
+  return Number(r.rows[0]?.cnt || 0);
+}
+
+async function listChatMessages(limit = 150, branch = 'activity', includeReads = false) {
+  const resolvedBranch = normalizeSystemBranch(branch);
+  await purgeExpiredChatMessages(resolvedBranch);
+  let messages;
+  if (!isNeon) {
+    const list = readLocal()[getLocalChatKey(resolvedBranch)];
+    messages = (Array.isArray(list) ? list : []).slice(-limit);
+  } else {
+    const table = getPgChatTable(resolvedBranch);
+    const r = await getPool().query(
+      `SELECT * FROM (SELECT * FROM ${table} ORDER BY id DESC LIMIT $1) sub ORDER BY id ASC`,
+      [limit]
+    );
+    messages = r.rows.map(mapPgChatMessage);
+  }
+  if (!includeReads) return messages;
+  const readsByMsg = await getChatReadsForMessages(resolvedBranch, messages.map((m) => m.id));
+  return messages.map((m) => ({
+    ...m,
+    readBy: readsByMsg.get(m.id) || [],
+  }));
 }
 
 const chatClients = new Set();
 
-function getOnlineChatUsers() {
+function getOnlineChatUsers(branch = 'activity') {
+  const resolvedBranch = normalizeSystemBranch(branch);
   const byId = new Map();
   for (const c of chatClients) {
+    if (c.branch !== resolvedBranch) continue;
     if (c.ws.readyState !== WebSocket.OPEN) continue;
     if (!byId.has(c.user.id)) {
       byId.set(c.user.id, {
@@ -7033,39 +8007,106 @@ function getOnlineChatUsers() {
   });
 }
 
-function broadcastChatEvent(payload) {
+function broadcastChatEvent(payload, branch = 'activity') {
+  const resolvedBranch = normalizeSystemBranch(branch);
   const raw = JSON.stringify(payload);
   for (const c of chatClients) {
+    if (c.branch !== resolvedBranch) continue;
     if (c.ws.readyState === WebSocket.OPEN) {
       try { c.ws.send(raw); } catch { /* ignore */ }
     }
   }
 }
 
-function broadcastChatPresence() {
-  broadcastChatEvent({ type: 'chat:presence', onlineUsers: getOnlineChatUsers() });
-}
-
-function broadcastGroupChatEvent(group, payload) {
+function broadcastChatModeratorsEvent(payload, branch = 'activity') {
+  const resolvedBranch = normalizeSystemBranch(branch);
   const raw = JSON.stringify(payload);
   for (const c of chatClients) {
+    if (c.branch !== resolvedBranch) continue;
+    if (c.ws.readyState !== WebSocket.OPEN) continue;
+    if (!canModerateChat(c.user)) continue;
+    try { c.ws.send(raw); } catch { /* ignore */ }
+  }
+}
+
+function broadcastChatPresence(branch = 'activity') {
+  const resolvedBranch = normalizeSystemBranch(branch);
+  broadcastChatEvent({ type: 'chat:presence', onlineUsers: getOnlineChatUsers(resolvedBranch) }, resolvedBranch);
+}
+
+function broadcastGroupChatEvent(group, payload, branch = 'activity') {
+  const resolvedBranch = normalizeSystemBranch(branch);
+  const raw = JSON.stringify(payload);
+  for (const c of chatClients) {
+    if (c.branch !== resolvedBranch) continue;
     if (c.ws.readyState !== WebSocket.OPEN) continue;
     if (!canAccessGroup(c.user, group)) continue;
     try { c.ws.send(raw); } catch { /* ignore */ }
   }
 }
 
+function canUserTalkServer(user, settings) {
+  if (canModerateChat(user)) return { allowed: true };
+  if (settings.mutedAll) {
+    if ((settings.allowedUserIds || []).includes(user.id)) return { allowed: true };
+    return { allowed: false, reason: 'الدردشة مكتومة حالياً ومسموحة لأعضاء محددين فقط' };
+  }
+  if ((settings.mutedUserIds || []).includes(user.id)) {
+    return { allowed: false, reason: 'تم كتمك من الكتابة في الدردشة العامة حالياً من قِبل الإدارة' };
+  }
+  return { allowed: true };
+}
+
+function canUserSendChatImagesServer(user, settings) {
+  if (canModerateChat(user)) return { allowed: true };
+  if (settings.imageMode === 'selected') {
+    if ((settings.allowedImageUserIds || []).includes(user.id)) return { allowed: true };
+    return { allowed: false, reason: 'إرسال الصور مخصص لأعضاء محددين فقط من قِبل الإدارة' };
+  }
+  if ((settings.deniedImageUserIds || []).includes(user.id)) {
+    return { allowed: false, reason: 'تم إيقاف صلاحية إرسال الصور لحسابك في الدردشة العامة' };
+  }
+  return { allowed: true };
+}
+
+async function buildChatMembersSummary(branch = 'activity') {
+  const users = await listAllUsersForGroups(branch);
+  return users
+    .filter((u) => u.isActive)
+    .map((u) => ({
+      id: u.id,
+      fullName: u.fullName,
+      role: u.role,
+      unit: u.unit,
+      isSupreme: isSupremePresident(u),
+      isModerator: canModerateChat(u),
+      isActive: u.isActive,
+    }))
+    .sort((a, b) => {
+      if (a.isSupreme !== b.isSupreme) return a.isSupreme ? -1 : 1;
+      if (a.isModerator !== b.isModerator) return a.isModerator ? -1 : 1;
+      return a.fullName.localeCompare(b.fullName, 'ar');
+    });
+}
+
 app.get('/api/chat/state', requireAuth, async (req, res) => {
   try {
-    if (isExemptUnit(req.user)) {
+    const branch = req.authBranch || 'activity';
+    if (branch === 'activity' && isExemptUnit(req.user)) {
       return res.status(403).json({ error: 'الدردشة العامة غير متاحة لحسابات قسم مستثنى' });
     }
-    const [messages, settings] = await Promise.all([listChatMessages(150), getChatSettings()]);
+    const isMod = canModerateChat(req.user);
+    const [messages, settings, chatMembers] = await Promise.all([
+      listChatMessages(150, branch, isMod),
+      getChatSettings(branch),
+      isMod ? buildChatMembersSummary(branch) : Promise.resolve(undefined),
+    ]);
     res.json({
       messages,
       settings,
-      onlineUsers: getOnlineChatUsers(),
+      onlineUsers: getOnlineChatUsers(branch),
       retentionHours: CHAT_RETENTION_HOURS,
+      ...(isMod ? { chatMembers } : {}),
     });
   } catch {
     res.status(500).json({ error: 'تعذر تحميل بيانات الدردشة' });
@@ -7074,20 +8115,25 @@ app.get('/api/chat/state', requireAuth, async (req, res) => {
 
 app.post('/api/chat/messages', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const user = req.user;
-    if (isExemptUnit(user)) {
-      return res.status(403).json({ error: 'الدردشة العامة غير متاحة لحسابات قسم مستثنى' });
+    if (branch === 'activity') {
+      if (isExemptUnit(user)) {
+        return res.status(403).json({ error: 'الدردشة العامة غير متاحة لحسابات قسم مستثنى' });
+      }
+      const sysSettingsChat = await getSystemSettingsSafe('activity');
+      if (isBroadcastRestrictedMember(user, sysSettingsChat)) {
+        return res.status(403).json({ error: 'الدردشة العامة غير متاحة لحسابات لجنة أو رتبة الإذاعة المدرسية' });
+      }
     }
-    const sysSettingsChat = await getSystemSettingsSafe();
-    if (isBroadcastRestrictedMember(user, sysSettingsChat)) {
-      return res.status(403).json({ error: 'الدردشة العامة غير متاحة لحسابات لجنة أو رتبة الإذاعة المدرسية' });
-    }
-    const settings = await getChatSettings();
-    if (settings.mutedAll && !canModerateChat(user)) {
+    const settings = await getChatSettings(branch);
+    const talkCheck = canUserTalkServer(user, settings);
+    if (!talkCheck.allowed) {
       return res.status(403).json({
-        error: settings.mutedByName
-          ? `الدردشة مكتومة حالياً من قِبل ${settings.mutedByName}`
-          : 'الدردشة مكتومة حالياً من قِبل القيادة',
+        error:
+          settings.mutedAll && settings.mutedByName
+            ? `${talkCheck.reason} (بواسطة ${settings.mutedByName})`
+            : talkCheck.reason,
       });
     }
 
@@ -7095,6 +8141,10 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
     const text = String(body.text || '').trim().slice(0, 1500);
     let imageData = null;
     if (typeof body.imageData === 'string' && body.imageData.trim()) {
+      const imageCheck = canUserSendChatImagesServer(user, settings);
+      if (!imageCheck.allowed) {
+        return res.status(403).json({ error: imageCheck.reason });
+      }
       const candidate = body.imageData.trim();
       if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(candidate)) {
         return res.status(400).json({ error: 'صيغة الصورة غير مدعومة (يرجى رفع PNG أو JPG أو WebP)' });
@@ -7118,14 +8168,16 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
       };
     }
 
-    await purgeExpiredChatMessages();
+    await purgeExpiredChatMessages(branch);
     let message;
     if (!isNeon) {
       const db = readLocal();
-      db.counters.chatMessages += 1;
+      const counterKey = getLocalChatKey(branch);
+      db[counterKey] = Array.isArray(db[counterKey]) ? db[counterKey] : [];
+      db.counters[counterKey] = (db.counters[counterKey] || 0) + 1;
       const nowMs = Date.now();
       message = {
-        id: db.counters.chatMessages,
+        id: db.counters[counterKey],
         senderId: user.id,
         senderName: user.fullName,
         senderRole: user.role,
@@ -7137,11 +8189,12 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
         createdAt: new Date(nowMs).toISOString(),
         expiresAt: new Date(nowMs + CHAT_RETENTION_MS).toISOString(),
       };
-      db.chatMessages.push(message);
+      db[counterKey].push(message);
       writeLocal(db);
     } else {
+      const table = getPgChatTable(branch);
       const r = await getPool().query(
-        `INSERT INTO chat_messages
+        `INSERT INTO ${table}
           (sender_id, sender_name, sender_role, sender_unit, sender_is_supreme, text_content, image_data, reply_to, created_at, expires_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb, NOW(), NOW() + INTERVAL '2 days') RETURNING *`,
         [
@@ -7158,9 +8211,18 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
       message = mapPgChatMessage(r.rows[0]);
     }
 
-    broadcastChatEvent({ type: 'chat:message:created', message });
-    void sendPushNotificationForChatMessage(message);
-    res.status(201).json({ message });
+    const modMessage = { ...message, readBy: [] };
+    const plainSerialized = JSON.stringify({ type: 'chat:message:created', message });
+    const modSerialized = JSON.stringify({ type: 'chat:message:created', message: modMessage });
+    for (const c of chatClients) {
+      if (c.branch !== branch) continue;
+      if (c.ws.readyState !== WebSocket.OPEN) continue;
+      try { c.ws.send(canModerateChat(c.user) ? modSerialized : plainSerialized); } catch { /* ignore */ }
+    }
+    if (branch === 'activity') {
+      void sendPushNotificationForChatMessage(message);
+    }
+    res.status(201).json({ message: canModerateChat(user) ? modMessage : message });
   } catch {
     res.status(500).json({ error: 'تعذر إرسال الرسالة' });
   }
@@ -7430,13 +8492,15 @@ app.post('/api/remove-subscription', requireAuth, async (req, res) => {
 app.delete('/api/chat/messages/:id', requireAuth, async (req, res) => {
   try {
     await ensureReady();
+    const branch = req.authBranch || 'activity';
     const id = Number(req.params.id);
     if (!Number.isFinite(id)) return res.status(400).json({ error: 'معرف الرسالة غير صالح' });
     let existing = null;
     if (!isNeon) {
-      existing = readLocal().chatMessages.find((m) => m.id === id) || null;
+      const key = getLocalChatKey(branch);
+      existing = (readLocal()[key] || []).find((m) => m.id === id) || null;
     } else {
-      const r = await getPool().query('SELECT * FROM chat_messages WHERE id = $1 LIMIT 1', [id]);
+      const r = await getPool().query(`SELECT * FROM ${getPgChatTable(branch)} WHERE id = $1 LIMIT 1`, [id]);
       existing = r.rows[0] ? mapPgChatMessage(r.rows[0]) : null;
     }
     if (!existing) return res.status(404).json({ error: 'الرسالة غير موجودة أو انتهت صلاحيتها' });
@@ -7445,23 +8509,32 @@ app.delete('/api/chat/messages/:id', requireAuth, async (req, res) => {
     }
     if (!isNeon) {
       const db = readLocal();
-      db.chatMessages = db.chatMessages.filter((m) => m.id !== id);
+      const key = getLocalChatKey(branch);
+      db[key] = (db[key] || []).filter((m) => m.id !== id);
+      db.chatMessageReads = (db.chatMessageReads || []).filter(
+        (r) => !(r.branch === branch && Number(r.messageId) === id)
+      );
       writeLocal(db);
     } else {
-      await getPool().query('DELETE FROM chat_messages WHERE id = $1', [id]);
+      await getPool().query(`DELETE FROM ${getPgChatTable(branch)} WHERE id = $1`, [id]);
+      await getPool().query('DELETE FROM chat_message_reads WHERE branch = $1 AND message_id = $2', [branch, id]);
     }
     if (existing.senderId !== req.user.id) {
-      await recordAuditLog(req.user, {
-        category: 'chat',
-        action: 'chat.delete',
-        actionLabel: 'حذف رسالة في الدردشة العامة',
-        targetType: 'user',
-        targetId: existing.senderId,
-        targetName: existing.senderName,
-        details: existing.text ? `نص الرسالة: ${existing.text.slice(0, 80)}` : 'رسالة تحتوي على صورة',
-      });
+      await recordAuditLog(
+        req.user,
+        {
+          category: 'chat',
+          action: 'chat.delete',
+          actionLabel: 'حذف رسالة في الدردشة العامة',
+          targetType: 'user',
+          targetId: existing.senderId,
+          targetName: existing.senderName,
+          details: existing.text ? `نص الرسالة: ${existing.text.slice(0, 80)}` : 'رسالة تحتوي على صورة',
+        },
+        branch
+      );
     }
-    broadcastChatEvent({ type: 'chat:message:deleted', id });
+    broadcastChatEvent({ type: 'chat:message:deleted', id }, branch);
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر حذف الرسالة' });
@@ -7470,27 +8543,34 @@ app.delete('/api/chat/messages/:id', requireAuth, async (req, res) => {
 
 app.post('/api/chat/clear', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     if (!canModerateChat(req.user)) {
       return res.status(403).json({ error: 'مسح الدردشة مخصص لأصحاب صلاحية الإشراف على الدردشة فقط' });
     }
     await ensureReady();
     if (!isNeon) {
       const db = readLocal();
-      db.chatMessages = [];
+      db[getLocalChatKey(branch)] = [];
+      db.chatMessageReads = (db.chatMessageReads || []).filter((r) => r.branch !== branch);
       writeLocal(db);
     } else {
-      await getPool().query('DELETE FROM chat_messages');
+      await getPool().query(`DELETE FROM ${getPgChatTable(branch)}`);
+      await getPool().query('DELETE FROM chat_message_reads WHERE branch = $1', [branch]);
     }
-    await recordAuditLog(req.user, {
-      category: 'chat',
-      action: 'chat.clear',
-      actionLabel: 'مسح الدردشة العامة بالكامل',
-      targetType: 'chat',
-      targetId: null,
-      targetName: 'الدردشة العامة',
-      details: 'تم تنظيف جميع رسائل الدردشة العامة',
-    });
-    broadcastChatEvent({ type: 'chat:cleared', clearedByName: req.user.fullName });
+    await recordAuditLog(
+      req.user,
+      {
+        category: 'chat',
+        action: 'chat.clear',
+        actionLabel: 'مسح الدردشة العامة بالكامل',
+        targetType: 'chat',
+        targetId: null,
+        targetName: 'الدردشة العامة',
+        details: 'تم تنظيف جميع رسائل الدردشة العامة',
+      },
+      branch
+    );
+    broadcastChatEvent({ type: 'chat:cleared', clearedByName: req.user.fullName }, branch);
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'تعذر مسح المحادثة' });
@@ -7499,24 +8579,109 @@ app.post('/api/chat/clear', requireAuth, async (req, res) => {
 
 app.patch('/api/chat/mute', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     if (!canModerateChat(req.user)) {
       return res.status(403).json({ error: 'التحكم بإسكات الدردشة مخصص لأصحاب صلاحية الإشراف على الدردشة فقط' });
     }
     const mutedAll = Boolean(req.body?.mutedAll);
-    const settings = await setChatMute(mutedAll, req.user.fullName);
-    await recordAuditLog(req.user, {
-      category: 'chat',
-      action: 'chat.mute',
-      actionLabel: mutedAll ? 'كتم الدردشة العامة' : 'إلغاء كتم الدردشة العامة',
-      targetType: 'chat',
-      targetId: null,
-      targetName: 'الدردشة العامة',
-      details: mutedAll ? 'تم تفعيل وضع الكتم للطلاب' : 'تمت إعادة فتح الدردشة للجميع',
-    });
-    broadcastChatEvent({ type: 'chat:mute:updated', settings });
+    const settings = await setChatMute(mutedAll, req.user.fullName, branch);
+    await recordAuditLog(
+      req.user,
+      {
+        category: 'chat',
+        action: 'chat.mute',
+        actionLabel: mutedAll ? 'كتم الدردشة العامة' : 'إلغاء كتم الدردشة العامة',
+        targetType: 'chat',
+        targetId: null,
+        targetName: 'الدردشة العامة',
+        details: mutedAll ? 'تم تفعيل وضع الكتم العام' : 'تمت إعادة فتح الدردشة للجميع',
+      },
+      branch
+    );
+    broadcastChatEvent({ type: 'chat:mute:updated', settings }, branch);
     res.json({ settings });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث حالة إسكات الدردشة' });
+  }
+});
+
+app.patch('/api/chat/settings', requireAuth, async (req, res) => {
+  try {
+    const branch = req.authBranch || 'activity';
+    if (!canModerateChat(req.user)) {
+      return res.status(403).json({ error: 'التحكم في صلاحيات الدردشة مخصص للرؤساء والمشرفين على الدردشة فقط' });
+    }
+    const body = req.body || {};
+    const users = await listAllUsersForGroups(branch);
+    const validIds = new Set(users.map((u) => u.id));
+    const filterIds = (raw) => normalizeIdList(raw).filter((id) => validIds.has(id));
+    const patch = {};
+    if (body.mutedAll !== undefined) patch.mutedAll = Boolean(body.mutedAll);
+    if (body.mutedUserIds !== undefined) patch.mutedUserIds = filterIds(body.mutedUserIds);
+    if (body.allowedUserIds !== undefined) patch.allowedUserIds = filterIds(body.allowedUserIds);
+    if (body.imageMode !== undefined) patch.imageMode = body.imageMode === 'selected' ? 'selected' : 'all';
+    if (body.allowedImageUserIds !== undefined) patch.allowedImageUserIds = filterIds(body.allowedImageUserIds);
+    if (body.deniedImageUserIds !== undefined) patch.deniedImageUserIds = filterIds(body.deniedImageUserIds);
+    const settings = await updateChatSettings(patch, req.user.fullName, branch);
+    const detailParts = [];
+    if (body.mutedAll !== undefined) detailParts.push(settings.mutedAll ? 'كتم عام مفعّل' : 'الكلام متاح للجميع');
+    if (body.mutedUserIds !== undefined) detailParts.push(`مكتومون: ${settings.mutedUserIds.length}`);
+    if (body.allowedUserIds !== undefined) detailParts.push(`مسموح لهم بالكلام: ${settings.allowedUserIds.length}`);
+    if (body.imageMode !== undefined) detailParts.push(settings.imageMode === 'selected' ? 'الصور لمحددين فقط' : 'الصور للجميع');
+    if (body.allowedImageUserIds !== undefined || body.deniedImageUserIds !== undefined) {
+      detailParts.push(`صلاحيات صور: +${settings.allowedImageUserIds.length} / -${settings.deniedImageUserIds.length}`);
+    }
+    await recordAuditLog(
+      req.user,
+      {
+        category: 'chat',
+        action: 'chat.settings',
+        actionLabel: 'تحديث صلاحيات وإعدادات الدردشة',
+        targetType: 'chat',
+        targetId: null,
+        targetName: 'الدردشة العامة',
+        details: detailParts.join(' · ') || 'تحديث إعدادات الدردشة',
+      },
+      branch
+    );
+    broadcastChatEvent({ type: 'chat:settings:updated', settings }, branch);
+    res.json({ settings });
+  } catch {
+    res.status(500).json({ error: 'تعذر تحديث إعدادات الدردشة' });
+  }
+});
+
+app.post('/api/chat/read', requireAuth, async (req, res) => {
+  try {
+    const branch = req.authBranch || 'activity';
+    if (branch === 'activity' && isExemptUnit(req.user)) {
+      return res.json({ ok: true, newlyReadIds: [] });
+    }
+    const messageIds = normalizeIdList(req.body?.messageIds).slice(0, 150);
+    if (messageIds.length === 0) return res.json({ ok: true, newlyReadIds: [] });
+    const { newlyReadIds, readAt } = await markChatMessagesRead(branch, messageIds, {
+      id: req.user.id,
+      fullName: req.user.fullName,
+      role: req.user.role,
+    });
+    if (newlyReadIds.length > 0) {
+      broadcastChatModeratorsEvent(
+        {
+          type: 'chat:read',
+          messageIds: newlyReadIds,
+          reader: {
+            userId: req.user.id,
+            fullName: req.user.fullName,
+            role: req.user.role,
+            readAt,
+          },
+        },
+        branch
+      );
+    }
+    res.json({ ok: true, newlyReadIds });
+  } catch {
+    res.status(500).json({ error: 'تعذر تسجيل قراءة الرسائل' });
   }
 });
 
@@ -7563,30 +8728,59 @@ const mapPgStudentGroup = (r) => ({
   createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
 });
 
-async function listAllUsersForGroups() {
+const getPgGroupsTable = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinic_groups' : b === 'system' ? 'system_groups' : 'student_groups';
+};
+const getPgGroupMissionsTable = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinic_group_missions' : b === 'system' ? 'system_group_missions' : 'group_missions';
+};
+const getPgGroupChatTable = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinic_group_chat_messages' : b === 'system' ? 'system_group_chat_messages' : 'group_chat_messages';
+};
+const getLocalGroupsKey = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinicStudentGroups' : b === 'system' ? 'systemStudentGroups' : 'studentGroups';
+};
+const getLocalGroupMissionsKey = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinicGroupMissions' : b === 'system' ? 'systemGroupMissions' : 'groupMissions';
+};
+const getLocalGroupChatKey = (branch = 'activity') => {
+  const b = normalizeSystemBranch(branch);
+  return b === 'clinic' ? 'clinicGroupChatMessages' : b === 'system' ? 'systemGroupChatMessages' : 'groupChatMessages';
+};
+
+async function listAllUsersForGroups(branch = 'activity') {
   await ensureReady();
+  const resolvedBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
-    return readLocal().users || [];
+    const db = readLocal();
+    return db[getLocalUsersKey(resolvedBranch)] || [];
   }
-  const r = await getPool().query('SELECT * FROM users ORDER BY id ASC');
+  const r = await getPool().query(`SELECT * FROM ${getPgUsersTable(resolvedBranch)} ORDER BY id ASC`);
   return r.rows.map(mapUser);
 }
 
-async function listStudentGroupsDb() {
+async function listStudentGroupsDb(branch = 'activity') {
   await ensureReady();
+  const resolvedBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
-    return readLocal().studentGroups || [];
+    return readLocal()[getLocalGroupsKey(resolvedBranch)] || [];
   }
-  const r = await getPool().query('SELECT * FROM student_groups ORDER BY id ASC');
+  const r = await getPool().query(`SELECT * FROM ${getPgGroupsTable(resolvedBranch)} ORDER BY id ASC`);
   return r.rows.map(mapPgStudentGroup);
 }
 
 app.get('/api/groups', requireAuth, async (req, res) => {
   try {
-    if (isExemptUnit(req.user)) {
+    const branch = req.authBranch || 'activity';
+    if (branch === 'activity' && isExemptUnit(req.user)) {
       return res.json({ groups: [], studentsRoster: [] });
     }
-    const [groups, allUsers] = await Promise.all([listStudentGroupsDb(), listAllUsersForGroups()]);
+    const [groups, allUsers] = await Promise.all([listStudentGroupsDb(branch), listAllUsersForGroups(branch)]);
     const studentsRoster = allUsers.map((u) => ({
       id: u.id,
       fullName: u.fullName,
@@ -7594,27 +8788,28 @@ app.get('/api/groups', requireAuth, async (req, res) => {
       role: u.role,
       unit: u.unit,
       gradeOrDept: u.gradeOrDept || '',
-      points: Number(u.points || 0),
+      points: isSecondaryBranch(branch) ? 0 : Number(u.points || 0),
       isActive: Boolean(u.isActive),
     }));
     res.json({ groups, studentsRoster });
   } catch (err) {
     console.error('List groups error:', err);
-    res.status(500).json({ error: 'تعذر جلب مجموعات الطلاب' });
+    res.status(500).json({ error: 'تعذر جلب المجموعات' });
   }
 });
 
 app.post('/api/groups', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     if (!canManageGroups(actor)) {
-      return res.status(403).json({ error: 'إدارة وتقسيم مجموعات الطلاب مخصصة للإدارة وأصحاب الصلاحية' });
+      return res.status(403).json({ error: 'إدارة وتقسيم المجموعات مخصصة للإدارة وأصحاب الصلاحية' });
     }
     const body = req.body || {};
     const name = String(body.name || '').trim().slice(0, 80);
     if (!name) return res.status(400).json({ error: 'يرجى إدخال اسم المجموعة' });
 
-    const allUsers = await listAllUsersForGroups();
+    const allUsers = await listAllUsersForGroups(branch);
     const validIds = new Set(allUsers.map((u) => u.id));
     const memberIdsRaw = parseCleanGroupIdArray(body.memberIds).filter((uid) => validIds.has(uid));
     const rawLeader =
@@ -7630,16 +8825,18 @@ app.post('/api/groups', requireAuth, async (req, res) => {
     await ensureReady();
     if (!isNeon) {
       const db = readLocal();
+      const gKey = getLocalGroupsKey(branch);
+      db[gKey] = Array.isArray(db[gKey]) ? db[gKey] : [];
       if (claimed.size > 0) {
-        db.studentGroups = db.studentGroups.map((g) => ({
+        db[gKey] = db[gKey].map((g) => ({
           ...g,
           memberIds: g.memberIds.filter((uid) => !claimed.has(uid)),
           leaderId: g.leaderId !== null && claimed.has(g.leaderId) ? null : g.leaderId,
         }));
       }
-      db.counters.studentGroups += 1;
+      db.counters[gKey] = (db.counters[gKey] || 0) + 1;
       const group = {
-        id: db.counters.studentGroups,
+        id: db.counters[gKey],
         name,
         color,
         leaderId: norm.leaderId,
@@ -7649,29 +8846,34 @@ app.post('/api/groups', requireAuth, async (req, res) => {
         createdByName: actor.fullName,
         createdAt: new Date().toISOString(),
       };
-      db.studentGroups.push(group);
+      db[gKey].push(group);
       writeLocal(db);
-      await recordAuditLog(actor, {
-        category: 'groups',
-        action: 'group.create',
-        actionLabel: 'إنشاء مجموعة طلابية',
-        targetType: 'group',
-        targetId: group.id,
-        targetName: name,
-        details: `عدد الأعضاء: ${norm.memberIds.length}`,
-      });
-      return res.status(201).json({ group, groups: db.studentGroups });
+      await recordAuditLog(
+        actor,
+        {
+          category: 'groups',
+          action: 'group.create',
+          actionLabel: 'إنشاء مجموعة',
+          targetType: 'group',
+          targetId: group.id,
+          targetName: name,
+          details: `عدد الأعضاء: ${norm.memberIds.length}`,
+        },
+        branch
+      );
+      return res.status(201).json({ group, groups: db[gKey] });
     }
 
     const p = getPool();
+    const gTable = getPgGroupsTable(branch);
     if (claimed.size > 0) {
-      const existing = await p.query('SELECT * FROM student_groups');
+      const existing = await p.query(`SELECT * FROM ${gTable}`);
       for (const row of existing.rows) {
         const g = mapPgStudentGroup(row);
         const filtered = g.memberIds.filter((uid) => !claimed.has(uid));
         const nextLeader = g.leaderId !== null && claimed.has(g.leaderId) ? null : g.leaderId;
         if (filtered.length !== g.memberIds.length || nextLeader !== g.leaderId) {
-          await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+          await p.query(`UPDATE ${gTable} SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3`, [
             JSON.stringify(filtered),
             nextLeader,
             g.id,
@@ -7680,21 +8882,25 @@ app.post('/api/groups', requireAuth, async (req, res) => {
       }
     }
     const inserted = await p.query(
-      `INSERT INTO student_groups (name, color, leader_id, member_ids, notes, created_by_id, created_by_name)
+      `INSERT INTO ${gTable} (name, color, leader_id, member_ids, notes, created_by_id, created_by_name)
        VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7) RETURNING *`,
       [name, color, norm.leaderId, JSON.stringify(norm.memberIds), notes, actor.id, actor.fullName]
     );
     const group = mapPgStudentGroup(inserted.rows[0]);
-    const groups = await listStudentGroupsDb();
-    await recordAuditLog(actor, {
-      category: 'groups',
-      action: 'group.create',
-      actionLabel: 'إنشاء مجموعة طلابية',
-      targetType: 'group',
-      targetId: group.id,
-      targetName: name,
-      details: `عدد الأعضاء: ${norm.memberIds.length}`,
-    });
+    const groups = await listStudentGroupsDb(branch);
+    await recordAuditLog(
+      actor,
+      {
+        category: 'groups',
+        action: 'group.create',
+        actionLabel: 'إنشاء مجموعة',
+        targetType: 'group',
+        targetId: group.id,
+        targetName: name,
+        details: `عدد الأعضاء: ${norm.memberIds.length}`,
+      },
+      branch
+    );
     res.status(201).json({ group, groups });
   } catch (err) {
     console.error('Create group error:', err);
@@ -7704,16 +8910,17 @@ app.post('/api/groups', requireAuth, async (req, res) => {
 
 app.post('/api/groups/auto-divide', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     if (!canManageGroups(actor)) {
-      return res.status(403).json({ error: 'تقسيم الطلاب لمجموعات مخصص للإدارة وأصحاب الصلاحية' });
+      return res.status(403).json({ error: 'تقسيم المجموعات مخصص للإدارة وأصحاب الصلاحية' });
     }
     const body = req.body || {};
     if (!Array.isArray(body.groups) || body.groups.length === 0 || body.groups.length > 30) {
       return res.status(400).json({ error: 'يرجى توفير مجموعة واحدة على الأقل للتقسيم (الحد الأقصى 30 مجموعة)' });
     }
 
-    const allUsers = await listAllUsersForGroups();
+    const allUsers = await listAllUsersForGroups(branch);
     const validIds = new Set(allUsers.map((u) => u.id));
     const assignedGlobally = new Set();
     const cleanBatch = body.groups.map((g, idx) => {
@@ -7750,12 +8957,16 @@ app.post('/api/groups/auto-divide', requireAuth, async (req, res) => {
     const replaceExisting = Boolean(body.replaceExisting);
     if (!isNeon) {
       const db = readLocal();
+      const gKey = getLocalGroupsKey(branch);
+      const mKey = getLocalGroupMissionsKey(branch);
+      const cKey = getLocalGroupChatKey(branch);
+      db[gKey] = Array.isArray(db[gKey]) ? db[gKey] : [];
       if (replaceExisting) {
-        db.studentGroups = [];
-        db.groupMissions = [];
-        db.groupChatMessages = [];
+        db[gKey] = [];
+        db[mKey] = [];
+        db[cKey] = [];
       } else if (assignedGlobally.size > 0) {
-        db.studentGroups = db.studentGroups.map((g) => ({
+        db[gKey] = db[gKey].map((g) => ({
           ...g,
           memberIds: g.memberIds.filter((uid) => !assignedGlobally.has(uid)),
           leaderId: g.leaderId !== null && assignedGlobally.has(g.leaderId) ? null : g.leaderId,
@@ -7763,9 +8974,9 @@ app.post('/api/groups/auto-divide', requireAuth, async (req, res) => {
       }
       const now = new Date().toISOString();
       for (const g of cleanBatch) {
-        db.counters.studentGroups += 1;
-        db.studentGroups.push({
-          id: db.counters.studentGroups,
+        db.counters[gKey] = (db.counters[gKey] || 0) + 1;
+        db[gKey].push({
+          id: db.counters[gKey],
           name: g.name,
           color: g.color,
           leaderId: g.leaderId,
@@ -7777,29 +8988,34 @@ app.post('/api/groups/auto-divide', requireAuth, async (req, res) => {
         });
       }
       writeLocal(db);
-      await recordAuditLog(actor, {
-        category: 'groups',
-        action: 'group.auto_divide',
-        actionLabel: 'تقسيم تلقائي للمجموعات',
-        targetType: 'group',
-        targetId: null,
-        targetName: `${cleanBatch.length} مجموعات`,
-        details: replaceExisting ? 'استبدال المجموعات السابقة' : 'إضافة مجموعات جديدة',
-      });
-      return res.status(201).json({ groups: db.studentGroups });
+      await recordAuditLog(
+        actor,
+        {
+          category: 'groups',
+          action: 'group.auto_divide',
+          actionLabel: 'تقسيم تلقائي للمجموعات',
+          targetType: 'group',
+          targetId: null,
+          targetName: `${cleanBatch.length} مجموعات`,
+          details: replaceExisting ? 'استبدال المجموعات السابقة' : 'إضافة مجموعات جديدة',
+        },
+        branch
+      );
+      return res.status(201).json({ groups: db[gKey] });
     }
 
     const p = getPool();
+    const gTable = getPgGroupsTable(branch);
     if (replaceExisting) {
-      await p.query('DELETE FROM student_groups');
+      await p.query(`DELETE FROM ${gTable}`);
     } else if (assignedGlobally.size > 0) {
-      const existing = await p.query('SELECT * FROM student_groups');
+      const existing = await p.query(`SELECT * FROM ${gTable}`);
       for (const row of existing.rows) {
         const g = mapPgStudentGroup(row);
         const filtered = g.memberIds.filter((uid) => !assignedGlobally.has(uid));
         const nextLeader = g.leaderId !== null && assignedGlobally.has(g.leaderId) ? null : g.leaderId;
         if (filtered.length !== g.memberIds.length || nextLeader !== g.leaderId) {
-          await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+          await p.query(`UPDATE ${gTable} SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3`, [
             JSON.stringify(filtered),
             nextLeader,
             g.id,
@@ -7809,21 +9025,25 @@ app.post('/api/groups/auto-divide', requireAuth, async (req, res) => {
     }
     for (const g of cleanBatch) {
       await p.query(
-        `INSERT INTO student_groups (name, color, leader_id, member_ids, notes, created_by_id, created_by_name)
+        `INSERT INTO ${gTable} (name, color, leader_id, member_ids, notes, created_by_id, created_by_name)
          VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7)`,
         [g.name, g.color, g.leaderId, JSON.stringify(g.memberIds), g.notes, actor.id, actor.fullName]
       );
     }
-    const groups = await listStudentGroupsDb();
-    await recordAuditLog(actor, {
-      category: 'groups',
-      action: 'group.auto_divide',
-      actionLabel: 'تقسيم تلقائي للمجموعات',
-      targetType: 'group',
-      targetId: null,
-      targetName: `${cleanBatch.length} مجموعات`,
-      details: replaceExisting ? 'استبدال المجموعات السابقة' : 'إضافة مجموعات جديدة',
-    });
+    const groups = await listStudentGroupsDb(branch);
+    await recordAuditLog(
+      actor,
+      {
+        category: 'groups',
+        action: 'group.auto_divide',
+        actionLabel: 'تقسيم تلقائي للمجموعات',
+        targetType: 'group',
+        targetId: null,
+        targetName: `${cleanBatch.length} مجموعات`,
+        details: replaceExisting ? 'استبدال المجموعات السابقة' : 'إضافة مجموعات جديدة',
+      },
+      branch
+    );
     res.status(201).json({ groups });
   } catch (err) {
     console.error('Auto-divide groups error:', err);
@@ -7833,16 +9053,17 @@ app.post('/api/groups/auto-divide', requireAuth, async (req, res) => {
 
 app.patch('/api/groups/:id', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     if (!canManageGroups(actor)) {
-      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل مجموعات الطلاب' });
+      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل المجموعات' });
     }
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
     }
     const body = req.body || {};
-    const allUsers = await listAllUsersForGroups();
+    const allUsers = await listAllUsersForGroups(branch);
     const validIds = new Set(allUsers.map((u) => u.id));
 
     let cleanName;
@@ -7857,7 +9078,7 @@ app.patch('/api/groups/:id', requireAuth, async (req, res) => {
         cleanLeader = null;
       } else {
         const lid = Number(body.leaderId);
-        if (!validIds.has(lid)) return res.status(400).json({ error: 'الطالب المختار كقائد غير موجود' });
+        if (!validIds.has(lid)) return res.status(400).json({ error: 'العضو المختار كقائد غير موجود' });
         cleanLeader = lid;
       }
     }
@@ -7869,9 +9090,11 @@ app.patch('/api/groups/:id', requireAuth, async (req, res) => {
     await ensureReady();
     if (!isNeon) {
       const db = readLocal();
-      const idx = db.studentGroups.findIndex((g) => g.id === id);
+      const gKey = getLocalGroupsKey(branch);
+      db[gKey] = Array.isArray(db[gKey]) ? db[gKey] : [];
+      const idx = db[gKey].findIndex((g) => g.id === id);
       if (idx === -1) return res.status(404).json({ error: 'المجموعة غير موجودة' });
-      const current = db.studentGroups[idx];
+      const current = db[gKey][idx];
       const nextMembersRaw = cleanMembers !== undefined ? cleanMembers : current.memberIds;
       let nextLeaderRaw = cleanLeader !== undefined ? cleanLeader : current.leaderId;
       if (cleanMembers !== undefined && cleanLeader === undefined && nextLeaderRaw !== null) {
@@ -7879,7 +9102,7 @@ app.patch('/api/groups/:id', requireAuth, async (req, res) => {
       }
       const norm = normalizeGroupMembersAndLeader(nextMembersRaw, nextLeaderRaw);
       const claimed = new Set(norm.memberIds);
-      db.studentGroups = db.studentGroups.map((g, i) => {
+      db[gKey] = db[gKey].map((g, i) => {
         if (i === idx) {
           return {
             ...g,
@@ -7897,11 +9120,12 @@ app.patch('/api/groups/:id', requireAuth, async (req, res) => {
         };
       });
       writeLocal(db);
-      return res.json({ group: db.studentGroups[idx], groups: db.studentGroups });
+      return res.json({ group: db[gKey][idx], groups: db[gKey] });
     }
 
     const p = getPool();
-    const existingRes = await p.query('SELECT * FROM student_groups WHERE id = $1 LIMIT 1', [id]);
+    const gTable = getPgGroupsTable(branch);
+    const existingRes = await p.query(`SELECT * FROM ${gTable} WHERE id = $1 LIMIT 1`, [id]);
     if (!existingRes.rows[0]) return res.status(404).json({ error: 'المجموعة غير موجودة' });
     const current = mapPgStudentGroup(existingRes.rows[0]);
     const nextMembersRaw = cleanMembers !== undefined ? cleanMembers : current.memberIds;
@@ -7912,13 +9136,13 @@ app.patch('/api/groups/:id', requireAuth, async (req, res) => {
     const norm = normalizeGroupMembersAndLeader(nextMembersRaw, nextLeaderRaw);
     const claimed = new Set(norm.memberIds);
     if (claimed.size > 0) {
-      const others = await p.query('SELECT * FROM student_groups WHERE id <> $1', [id]);
+      const others = await p.query(`SELECT * FROM ${gTable} WHERE id <> $1`, [id]);
       for (const row of others.rows) {
         const g = mapPgStudentGroup(row);
         const filtered = g.memberIds.filter((uid) => !claimed.has(uid));
         const nextLeader = g.leaderId !== null && claimed.has(g.leaderId) ? null : g.leaderId;
         if (filtered.length !== g.memberIds.length || nextLeader !== g.leaderId) {
-          await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+          await p.query(`UPDATE ${gTable} SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3`, [
             JSON.stringify(filtered),
             nextLeader,
             g.id,
@@ -7927,7 +9151,7 @@ app.patch('/api/groups/:id', requireAuth, async (req, res) => {
       }
     }
     const updatedRes = await p.query(
-      `UPDATE student_groups SET name=$1, color=$2, leader_id=$3, member_ids=$4::jsonb, notes=$5
+      `UPDATE ${gTable} SET name=$1, color=$2, leader_id=$3, member_ids=$4::jsonb, notes=$5
        WHERE id=$6 RETURNING *`,
       [
         cleanName !== undefined ? cleanName : current.name,
@@ -7939,7 +9163,7 @@ app.patch('/api/groups/:id', requireAuth, async (req, res) => {
       ]
     );
     const group = mapPgStudentGroup(updatedRes.rows[0]);
-    const groups = await listStudentGroupsDb();
+    const groups = await listStudentGroupsDb(branch);
     res.json({ group, groups });
   } catch (err) {
     console.error('Update group error:', err);
@@ -7949,26 +9173,29 @@ app.patch('/api/groups/:id', requireAuth, async (req, res) => {
 
 app.post('/api/groups/:id/assign-student', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     if (!canManageGroups(actor)) {
-      return res.status(403).json({ error: 'ليس لديك صلاحية نقل أو تعيين الطلاب في المجموعات' });
+      return res.status(403).json({ error: 'ليس لديك صلاحية نقل أو تعيين الأعضاء في المجموعات' });
     }
     const groupId = Number(req.params.id);
     const studentId = Number(req.body?.studentId);
     const makeLeader = Boolean(req.body?.makeLeader);
     if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(studentId) || studentId <= 0) {
-      return res.status(400).json({ error: 'بيانات المجموعة أو الطالب غير صالحة' });
+      return res.status(400).json({ error: 'بيانات المجموعة أو العضو غير صالحة' });
     }
-    const targetUser = await findUserById(studentId);
-    if (!targetUser) return res.status(404).json({ error: 'الطالب غير موجود' });
+    const targetUser = await findUserById(studentId, branch);
+    if (!targetUser) return res.status(404).json({ error: 'العضو غير موجود' });
 
     await ensureReady();
     if (!isNeon) {
       const db = readLocal();
-      if (!db.studentGroups.some((g) => g.id === groupId)) {
+      const gKey = getLocalGroupsKey(branch);
+      db[gKey] = Array.isArray(db[gKey]) ? db[gKey] : [];
+      if (!db[gKey].some((g) => g.id === groupId)) {
         return res.status(404).json({ error: 'المجموعة غير موجودة' });
       }
-      db.studentGroups = db.studentGroups.map((g) => {
+      db[gKey] = db[gKey].map((g) => {
         if (g.id === groupId) {
           const nextMembers = g.memberIds.includes(studentId) ? g.memberIds : [...g.memberIds, studentId];
           return { ...g, memberIds: nextMembers, leaderId: makeLeader ? studentId : g.leaderId };
@@ -7980,19 +9207,20 @@ app.post('/api/groups/:id/assign-student', requireAuth, async (req, res) => {
         };
       });
       writeLocal(db);
-      return res.json({ groups: db.studentGroups });
+      return res.json({ groups: db[gKey] });
     }
 
     const p = getPool();
-    const targetRes = await p.query('SELECT * FROM student_groups WHERE id = $1 LIMIT 1', [groupId]);
+    const gTable = getPgGroupsTable(branch);
+    const targetRes = await p.query(`SELECT * FROM ${gTable} WHERE id = $1 LIMIT 1`, [groupId]);
     if (!targetRes.rows[0]) return res.status(404).json({ error: 'المجموعة غير موجودة' });
-    const allRes = await p.query('SELECT * FROM student_groups');
+    const allRes = await p.query(`SELECT * FROM ${gTable}`);
     for (const row of allRes.rows) {
       const g = mapPgStudentGroup(row);
       if (g.id === groupId) {
         const nextMembers = g.memberIds.includes(studentId) ? g.memberIds : [...g.memberIds, studentId];
         const nextLeader = makeLeader ? studentId : g.leaderId;
-        await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+        await p.query(`UPDATE ${gTable} SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3`, [
           JSON.stringify(nextMembers),
           nextLeader,
           g.id,
@@ -8000,69 +9228,74 @@ app.post('/api/groups/:id/assign-student', requireAuth, async (req, res) => {
       } else if (g.memberIds.includes(studentId) || g.leaderId === studentId) {
         const filtered = g.memberIds.filter((uid) => uid !== studentId);
         const nextLeader = g.leaderId === studentId ? null : g.leaderId;
-        await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+        await p.query(`UPDATE ${gTable} SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3`, [
           JSON.stringify(filtered),
           nextLeader,
           g.id,
         ]);
       }
     }
-    const groups = await listStudentGroupsDb();
+    const groups = await listStudentGroupsDb(branch);
     res.json({ groups });
   } catch (err) {
     console.error('Assign student to group error:', err);
-    res.status(500).json({ error: 'تعذر إضافة الطالب للمجموعة' });
+    res.status(500).json({ error: 'تعذر إضافة العضو للمجموعة' });
   }
 });
 
 app.post('/api/groups/:id/remove-student', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     if (!canManageGroups(actor)) {
-      return res.status(403).json({ error: 'ليس لديك صلاحية إزالة الطلاب من المجموعات' });
+      return res.status(403).json({ error: 'ليس لديك صلاحية إزالة الأعضاء من المجموعات' });
     }
     const groupId = Number(req.params.id);
     const studentId = Number(req.body?.studentId);
     if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(studentId) || studentId <= 0) {
-      return res.status(400).json({ error: 'بيانات المجموعة أو الطالب غير صالحة' });
+      return res.status(400).json({ error: 'بيانات المجموعة أو العضو غير صالحة' });
     }
 
     await ensureReady();
     if (!isNeon) {
       const db = readLocal();
-      const idx = db.studentGroups.findIndex((g) => g.id === groupId);
+      const gKey = getLocalGroupsKey(branch);
+      db[gKey] = Array.isArray(db[gKey]) ? db[gKey] : [];
+      const idx = db[gKey].findIndex((g) => g.id === groupId);
       if (idx === -1) return res.status(404).json({ error: 'المجموعة غير موجودة' });
-      const g = db.studentGroups[idx];
-      db.studentGroups[idx] = {
+      const g = db[gKey][idx];
+      db[gKey][idx] = {
         ...g,
         memberIds: g.memberIds.filter((uid) => uid !== studentId),
         leaderId: g.leaderId === studentId ? null : g.leaderId,
       };
       writeLocal(db);
-      return res.json({ groups: db.studentGroups });
+      return res.json({ groups: db[gKey] });
     }
 
     const p = getPool();
-    const targetRes = await p.query('SELECT * FROM student_groups WHERE id = $1 LIMIT 1', [groupId]);
+    const gTable = getPgGroupsTable(branch);
+    const targetRes = await p.query(`SELECT * FROM ${gTable} WHERE id = $1 LIMIT 1`, [groupId]);
     if (!targetRes.rows[0]) return res.status(404).json({ error: 'المجموعة غير موجودة' });
     const g = mapPgStudentGroup(targetRes.rows[0]);
     const filtered = g.memberIds.filter((uid) => uid !== studentId);
     const nextLeader = g.leaderId === studentId ? null : g.leaderId;
-    await p.query('UPDATE student_groups SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3', [
+    await p.query(`UPDATE ${gTable} SET member_ids = $1::jsonb, leader_id = $2 WHERE id = $3`, [
       JSON.stringify(filtered),
       nextLeader,
       groupId,
     ]);
-    const groups = await listStudentGroupsDb();
+    const groups = await listStudentGroupsDb(branch);
     res.json({ groups });
   } catch (err) {
     console.error('Remove student from group error:', err);
-    res.status(500).json({ error: 'تعذر إزالة الطالب من المجموعة' });
+    res.status(500).json({ error: 'تعذر إزالة العضو من المجموعة' });
   }
 });
 
 app.delete('/api/groups/:id', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     if (!canManageGroups(actor)) {
       return res.status(403).json({ error: 'ليس لديك صلاحية حذف المجموعات' });
@@ -8075,38 +9308,51 @@ app.delete('/api/groups/:id', requireAuth, async (req, res) => {
     await ensureReady();
     if (!isNeon) {
       const db = readLocal();
-      const target = db.studentGroups.find((g) => g.id === id);
-      const prev = db.studentGroups.length;
-      db.studentGroups = db.studentGroups.filter((g) => g.id !== id);
-      if (db.studentGroups.length === prev) return res.status(404).json({ error: 'المجموعة غير موجودة' });
-      db.groupMissions = (db.groupMissions || []).filter((m) => m.groupId !== id);
-      db.groupChatMessages = (db.groupChatMessages || []).filter((c) => c.groupId !== id);
+      const gKey = getLocalGroupsKey(branch);
+      const mKey = getLocalGroupMissionsKey(branch);
+      const cKey = getLocalGroupChatKey(branch);
+      db[gKey] = Array.isArray(db[gKey]) ? db[gKey] : [];
+      const target = db[gKey].find((g) => g.id === id);
+      const prev = db[gKey].length;
+      db[gKey] = db[gKey].filter((g) => g.id !== id);
+      if (db[gKey].length === prev) return res.status(404).json({ error: 'المجموعة غير موجودة' });
+      db[mKey] = (db[mKey] || []).filter((m) => m.groupId !== id);
+      db[cKey] = (db[cKey] || []).filter((c) => c.groupId !== id);
       writeLocal(db);
-      await recordAuditLog(actor, {
-        category: 'groups',
-        action: 'group.delete',
-        actionLabel: 'حذف مجموعة طلابية',
-        targetType: 'group',
-        targetId: id,
-        targetName: target ? target.name : `مجموعة #${id}`,
-        details: target ? `عدد الأعضاء قبل الحذف: ${target.memberIds.length}` : 'تم حذف المجموعة',
-      });
-      return res.json({ ok: true, groups: db.studentGroups });
+      await recordAuditLog(
+        actor,
+        {
+          category: 'groups',
+          action: 'group.delete',
+          actionLabel: 'حذف مجموعة',
+          targetType: 'group',
+          targetId: id,
+          targetName: target ? target.name : `مجموعة #${id}`,
+          details: target ? `عدد الأعضاء قبل الحذف: ${target.memberIds.length}` : 'تم حذف المجموعة',
+        },
+        branch
+      );
+      return res.json({ ok: true, groups: db[gKey] });
     }
 
-    const existing = await getPool().query('SELECT name, member_ids FROM student_groups WHERE id = $1 LIMIT 1', [id]);
-    const r = await getPool().query('DELETE FROM student_groups WHERE id = $1', [id]);
+    const gTable = getPgGroupsTable(branch);
+    const existing = await getPool().query(`SELECT name, member_ids FROM ${gTable} WHERE id = $1 LIMIT 1`, [id]);
+    const r = await getPool().query(`DELETE FROM ${gTable} WHERE id = $1`, [id]);
     if ((r.rowCount ?? 0) === 0) return res.status(404).json({ error: 'المجموعة غير موجودة' });
-    const groups = await listStudentGroupsDb();
-    await recordAuditLog(actor, {
-      category: 'groups',
-      action: 'group.delete',
-      actionLabel: 'حذف مجموعة طلابية',
-      targetType: 'group',
-      targetId: id,
-      targetName: existing.rows[0] ? existing.rows[0].name : `مجموعة #${id}`,
-      details: 'تم حذف المجموعة',
-    });
+    const groups = await listStudentGroupsDb(branch);
+    await recordAuditLog(
+      actor,
+      {
+        category: 'groups',
+        action: 'group.delete',
+        actionLabel: 'حذف مجموعة',
+        targetType: 'group',
+        targetId: id,
+        targetName: existing.rows[0] ? existing.rows[0].name : `مجموعة #${id}`,
+        details: 'تم حذف المجموعة',
+      },
+      branch
+    );
     res.json({ ok: true, groups });
   } catch (err) {
     console.error('Delete group error:', err);
@@ -8159,33 +9405,35 @@ const mapPgGroupChatMessage = (r) => {
   };
 };
 
-async function findStudentGroupByIdDb(id) {
+async function findStudentGroupByIdDb(id, branch = 'activity') {
   await ensureReady();
+  const resolvedBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
-    return (readLocal().studentGroups || []).find((g) => g.id === id) || null;
+    return (readLocal()[getLocalGroupsKey(resolvedBranch)] || []).find((g) => g.id === id) || null;
   }
-  const r = await getPool().query('SELECT * FROM student_groups WHERE id = $1 LIMIT 1', [id]);
+  const r = await getPool().query(`SELECT * FROM ${getPgGroupsTable(resolvedBranch)} WHERE id = $1 LIMIT 1`, [id]);
   return r.rows[0] ? mapPgStudentGroup(r.rows[0]) : null;
 }
 
 app.get('/api/groups/:id/missions', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const groupId = Number(req.params.id);
     if (!Number.isInteger(groupId) || groupId <= 0) {
       return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
     }
-    const group = await findStudentGroupByIdDb(groupId);
+    const group = await findStudentGroupByIdDb(groupId, branch);
     if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
     if (!canAccessGroup(req.user, group)) {
-      return res.status(403).json({ error: 'هذا القسم متاح لإدارة النشاط وأعضاء هذه المجموعة فقط' });
+      return res.status(403).json({ error: 'هذا القسم متاح للإدارة وأعضاء هذه المجموعة فقط' });
     }
     if (!isNeon) {
-      const missions = (readLocal().groupMissions || [])
+      const missions = (readLocal()[getLocalGroupMissionsKey(branch)] || [])
         .filter((m) => m.groupId === groupId)
         .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
       return res.json({ missions });
     }
-    const r = await getPool().query('SELECT * FROM group_missions WHERE group_id = $1 ORDER BY id DESC', [groupId]);
+    const r = await getPool().query(`SELECT * FROM ${getPgGroupMissionsTable(branch)} WHERE group_id = $1 ORDER BY id DESC`, [groupId]);
     res.json({ missions: r.rows.map(mapPgGroupMission) });
   } catch (err) {
     console.error('List group missions error:', err);
@@ -8195,15 +9443,16 @@ app.get('/api/groups/:id/missions', requireAuth, async (req, res) => {
 
 app.post('/api/groups/:id/missions', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     if (!canManageGroups(actor)) {
-      return res.status(403).json({ error: 'إرسال المهام والمبادرات للمجموعات مخصص لإدارة النشاط فقط' });
+      return res.status(403).json({ error: 'إرسال المهام والمبادرات للمجموعات مخصص للإدارة فقط' });
     }
     const groupId = Number(req.params.id);
     if (!Number.isInteger(groupId) || groupId <= 0) {
       return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
     }
-    const group = await findStudentGroupByIdDb(groupId);
+    const group = await findStudentGroupByIdDb(groupId, branch);
     if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
 
     const body = req.body || {};
@@ -8217,9 +9466,11 @@ app.post('/api/groups/:id/missions', requireAuth, async (req, res) => {
     let mission;
     if (!isNeon) {
       const db = readLocal();
-      db.counters.groupMissions = (db.counters.groupMissions || 0) + 1;
+      const mKey = getLocalGroupMissionsKey(branch);
+      db[mKey] = Array.isArray(db[mKey]) ? db[mKey] : [];
+      db.counters[mKey] = (db.counters[mKey] || 0) + 1;
       mission = {
-        id: db.counters.groupMissions,
+        id: db.counters[mKey],
         groupId,
         kind,
         title,
@@ -8232,17 +9483,17 @@ app.post('/api/groups/:id/missions', requireAuth, async (req, res) => {
         updatedByName: '',
         createdAt: new Date().toISOString(),
       };
-      db.groupMissions.push(mission);
+      db[mKey].push(mission);
       writeLocal(db);
     } else {
       const r = await getPool().query(
-        `INSERT INTO group_missions (group_id, kind, title, details, due_date, priority, status, created_by_id, created_by_name, updated_by_name)
+        `INSERT INTO ${getPgGroupMissionsTable(branch)} (group_id, kind, title, details, due_date, priority, status, created_by_id, created_by_name, updated_by_name)
          VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8,'') RETURNING *`,
         [groupId, kind, title, details, dueDate, priority, actor.id, actor.fullName]
       );
       mission = mapPgGroupMission(r.rows[0]);
     }
-    broadcastGroupChatEvent(group, { type: 'groupMission:created', groupId, mission });
+    broadcastGroupChatEvent(group, { type: 'groupMission:created', groupId, mission }, branch);
     res.status(201).json({ mission });
   } catch (err) {
     console.error('Create group mission error:', err);
@@ -8252,16 +9503,17 @@ app.post('/api/groups/:id/missions', requireAuth, async (req, res) => {
 
 app.patch('/api/groups/:id/missions/:missionId', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     const groupId = Number(req.params.id);
     const missionId = Number(req.params.missionId);
     if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(missionId) || missionId <= 0) {
       return res.status(400).json({ error: 'معرف المجموعة أو المهمة غير صالح' });
     }
-    const group = await findStudentGroupByIdDb(groupId);
+    const group = await findStudentGroupByIdDb(groupId, branch);
     if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
     if (!canManageGroups(actor) && group.leaderId !== actor.id) {
-      return res.status(403).json({ error: 'تحديث حالة التنفيذ متاح لقائد المجموعة أو إدارة النشاط فقط' });
+      return res.status(403).json({ error: 'تحديث حالة التنفيذ متاح لقائد المجموعة أو الإدارة فقط' });
     }
     const status = String(req.body?.status || '');
     if (!['pending', 'in_progress', 'completed'].includes(status)) {
@@ -8271,20 +9523,22 @@ app.patch('/api/groups/:id/missions/:missionId', requireAuth, async (req, res) =
     let mission = null;
     if (!isNeon) {
       const db = readLocal();
-      const idx = (db.groupMissions || []).findIndex((m) => m.id === missionId && m.groupId === groupId);
+      const mKey = getLocalGroupMissionsKey(branch);
+      db[mKey] = Array.isArray(db[mKey]) ? db[mKey] : [];
+      const idx = db[mKey].findIndex((m) => m.id === missionId && m.groupId === groupId);
       if (idx === -1) return res.status(404).json({ error: 'المهمة أو المبادرة غير موجودة' });
-      db.groupMissions[idx] = { ...db.groupMissions[idx], status, updatedByName: actor.fullName };
-      mission = db.groupMissions[idx];
+      db[mKey][idx] = { ...db[mKey][idx], status, updatedByName: actor.fullName };
+      mission = db[mKey][idx];
       writeLocal(db);
     } else {
       const r = await getPool().query(
-        'UPDATE group_missions SET status = $1, updated_by_name = $2 WHERE id = $3 AND group_id = $4 RETURNING *',
+        `UPDATE ${getPgGroupMissionsTable(branch)} SET status = $1, updated_by_name = $2 WHERE id = $3 AND group_id = $4 RETURNING *`,
         [status, actor.fullName, missionId, groupId]
       );
       if (!r.rows[0]) return res.status(404).json({ error: 'المهمة أو المبادرة غير موجودة' });
       mission = mapPgGroupMission(r.rows[0]);
     }
-    broadcastGroupChatEvent(group, { type: 'groupMission:updated', groupId, mission });
+    broadcastGroupChatEvent(group, { type: 'groupMission:updated', groupId, mission }, branch);
     res.json({ mission });
   } catch (err) {
     console.error('Update group mission error:', err);
@@ -8294,28 +9548,31 @@ app.patch('/api/groups/:id/missions/:missionId', requireAuth, async (req, res) =
 
 app.delete('/api/groups/:id/missions/:missionId', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     if (!canManageGroups(actor)) {
-      return res.status(403).json({ error: 'حذف مهام ومبادرات المجموعة مخصص لإدارة النشاط فقط' });
+      return res.status(403).json({ error: 'حذف مهام ومبادرات المجموعة مخصص للإدارة فقط' });
     }
     const groupId = Number(req.params.id);
     const missionId = Number(req.params.missionId);
     if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(missionId) || missionId <= 0) {
       return res.status(400).json({ error: 'معرف المجموعة أو المهمة غير صالح' });
     }
-    const group = await findStudentGroupByIdDb(groupId);
+    const group = await findStudentGroupByIdDb(groupId, branch);
     if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
     if (!isNeon) {
       const db = readLocal();
-      const prev = (db.groupMissions || []).length;
-      db.groupMissions = (db.groupMissions || []).filter((m) => !(m.id === missionId && m.groupId === groupId));
-      if (db.groupMissions.length === prev) return res.status(404).json({ error: 'المهمة أو المبادرة غير موجودة' });
+      const mKey = getLocalGroupMissionsKey(branch);
+      db[mKey] = Array.isArray(db[mKey]) ? db[mKey] : [];
+      const prev = db[mKey].length;
+      db[mKey] = db[mKey].filter((m) => !(m.id === missionId && m.groupId === groupId));
+      if (db[mKey].length === prev) return res.status(404).json({ error: 'المهمة أو المبادرة غير موجودة' });
       writeLocal(db);
     } else {
-      const r = await getPool().query('DELETE FROM group_missions WHERE id = $1 AND group_id = $2', [missionId, groupId]);
+      const r = await getPool().query(`DELETE FROM ${getPgGroupMissionsTable(branch)} WHERE id = $1 AND group_id = $2`, [missionId, groupId]);
       if ((r.rowCount ?? 0) === 0) return res.status(404).json({ error: 'المهمة أو المبادرة غير موجودة' });
     }
-    broadcastGroupChatEvent(group, { type: 'groupMission:deleted', groupId, missionId });
+    broadcastGroupChatEvent(group, { type: 'groupMission:deleted', groupId, missionId }, branch);
     res.json({ ok: true });
   } catch (err) {
     console.error('Delete group mission error:', err);
@@ -8325,24 +9582,25 @@ app.delete('/api/groups/:id/missions/:missionId', requireAuth, async (req, res) 
 
 app.get('/api/groups/:id/chat', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const groupId = Number(req.params.id);
     if (!Number.isInteger(groupId) || groupId <= 0) {
       return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
     }
-    const group = await findStudentGroupByIdDb(groupId);
+    const group = await findStudentGroupByIdDb(groupId, branch);
     if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
     if (!canAccessGroup(req.user, group)) {
-      return res.status(403).json({ error: 'دردشة المجموعة خاصة بأعضائها وقائدها وإدارة النشاط فقط' });
+      return res.status(403).json({ error: 'دردشة المجموعة خاصة بأعضائها وقائدها والإدارة فقط' });
     }
     if (!isNeon) {
-      const messages = (readLocal().groupChatMessages || [])
+      const messages = (readLocal()[getLocalGroupChatKey(branch)] || [])
         .filter((m) => m.groupId === groupId)
         .sort((a, b) => a.id - b.id)
         .slice(-150);
       return res.json({ messages });
     }
     const r = await getPool().query(
-      'SELECT * FROM (SELECT * FROM group_chat_messages WHERE group_id = $1 ORDER BY id DESC LIMIT 150) sub ORDER BY id ASC',
+      `SELECT * FROM (SELECT * FROM ${getPgGroupChatTable(branch)} WHERE group_id = $1 ORDER BY id DESC LIMIT 150) sub ORDER BY id ASC`,
       [groupId]
     );
     res.json({ messages: r.rows.map(mapPgGroupChatMessage) });
@@ -8354,15 +9612,16 @@ app.get('/api/groups/:id/chat', requireAuth, async (req, res) => {
 
 app.post('/api/groups/:id/chat', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     const groupId = Number(req.params.id);
     if (!Number.isInteger(groupId) || groupId <= 0) {
       return res.status(400).json({ error: 'معرف المجموعة غير صالح' });
     }
-    const group = await findStudentGroupByIdDb(groupId);
+    const group = await findStudentGroupByIdDb(groupId, branch);
     if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
     if (!canAccessGroup(actor, group)) {
-      return res.status(403).json({ error: 'دردشة المجموعة خاصة بأعضائها وقائدها وإدارة النشاط فقط' });
+      return res.status(403).json({ error: 'دردشة المجموعة خاصة بأعضائها وقائدها والإدارة فقط' });
     }
 
     const body = req.body || {};
@@ -8394,9 +9653,11 @@ app.post('/api/groups/:id/chat', requireAuth, async (req, res) => {
     let message;
     if (!isNeon) {
       const db = readLocal();
-      db.counters.groupChatMessages = (db.counters.groupChatMessages || 0) + 1;
+      const cKey = getLocalGroupChatKey(branch);
+      db[cKey] = Array.isArray(db[cKey]) ? db[cKey] : [];
+      db.counters[cKey] = (db.counters[cKey] || 0) + 1;
       message = {
-        id: db.counters.groupChatMessages,
+        id: db.counters[cKey],
         groupId,
         senderId: actor.id,
         senderName: actor.fullName,
@@ -8408,20 +9669,20 @@ app.post('/api/groups/:id/chat', requireAuth, async (req, res) => {
         replyTo,
         createdAt: new Date().toISOString(),
       };
-      db.groupChatMessages.push(message);
-      if (db.groupChatMessages.length > 1500) {
-        db.groupChatMessages = db.groupChatMessages.slice(-1500);
+      db[cKey].push(message);
+      if (db[cKey].length > 1500) {
+        db[cKey] = db[cKey].slice(-1500);
       }
       writeLocal(db);
     } else {
       const r = await getPool().query(
-        `INSERT INTO group_chat_messages (group_id, sender_id, sender_name, sender_role, sender_is_supreme, sender_is_leader, text_content, image_data, reply_to)
+        `INSERT INTO ${getPgGroupChatTable(branch)} (group_id, sender_id, sender_name, sender_role, sender_is_supreme, sender_is_leader, text_content, image_data, reply_to)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) RETURNING *`,
         [groupId, actor.id, actor.fullName, actor.role, isSupremePresident(actor), group.leaderId === actor.id, text, imageData, replyTo ? JSON.stringify(replyTo) : null]
       );
       message = mapPgGroupChatMessage(r.rows[0]);
     }
-    broadcastGroupChatEvent(group, { type: 'groupChat:message:created', groupId, message });
+    broadcastGroupChatEvent(group, { type: 'groupChat:message:created', groupId, message }, branch);
     res.status(201).json({ message });
   } catch (err) {
     console.error('Send group chat error:', err);
@@ -8431,20 +9692,21 @@ app.post('/api/groups/:id/chat', requireAuth, async (req, res) => {
 
 app.delete('/api/groups/:id/chat/:msgId', requireAuth, async (req, res) => {
   try {
+    const branch = req.authBranch || 'activity';
     const actor = req.user;
     const groupId = Number(req.params.id);
     const msgId = Number(req.params.msgId);
     if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(msgId) || msgId <= 0) {
       return res.status(400).json({ error: 'معرف المجموعة أو الرسالة غير صالح' });
     }
-    const group = await findStudentGroupByIdDb(groupId);
+    const group = await findStudentGroupByIdDb(groupId, branch);
     if (!group) return res.status(404).json({ error: 'المجموعة غير موجودة' });
 
     let existing = null;
     if (!isNeon) {
-      existing = (readLocal().groupChatMessages || []).find((m) => m.id === msgId && m.groupId === groupId) || null;
+      existing = (readLocal()[getLocalGroupChatKey(branch)] || []).find((m) => m.id === msgId && m.groupId === groupId) || null;
     } else {
-      const r = await getPool().query('SELECT * FROM group_chat_messages WHERE id = $1 AND group_id = $2 LIMIT 1', [msgId, groupId]);
+      const r = await getPool().query(`SELECT * FROM ${getPgGroupChatTable(branch)} WHERE id = $1 AND group_id = $2 LIMIT 1`, [msgId, groupId]);
       existing = r.rows[0] ? mapPgGroupChatMessage(r.rows[0]) : null;
     }
     if (!existing) return res.status(404).json({ error: 'الرسالة غير موجودة' });
@@ -8453,12 +9715,13 @@ app.delete('/api/groups/:id/chat/:msgId', requireAuth, async (req, res) => {
     }
     if (!isNeon) {
       const db = readLocal();
-      db.groupChatMessages = (db.groupChatMessages || []).filter((m) => !(m.id === msgId && m.groupId === groupId));
+      const cKey = getLocalGroupChatKey(branch);
+      db[cKey] = (db[cKey] || []).filter((m) => !(m.id === msgId && m.groupId === groupId));
       writeLocal(db);
     } else {
-      await getPool().query('DELETE FROM group_chat_messages WHERE id = $1 AND group_id = $2', [msgId, groupId]);
+      await getPool().query(`DELETE FROM ${getPgGroupChatTable(branch)} WHERE id = $1 AND group_id = $2`, [msgId, groupId]);
     }
-    broadcastGroupChatEvent(group, { type: 'groupChat:message:deleted', groupId, msgId });
+    broadcastGroupChatEvent(group, { type: 'groupChat:message:deleted', groupId, msgId }, branch);
     res.json({ ok: true });
   } catch (err) {
     console.error('Delete group chat error:', err);
@@ -9752,39 +11015,39 @@ httpServer.on('upgrade', async (request, socket, head) => {
     }
     const payload = jwt.verify(token, JWT_SECRET);
     const branch = normalizeSystemBranch(payload.branch);
-    if (branch === 'system') {
-      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
-      socket.destroy();
-      return;
-    }
     const rawUser = await findUserById(payload.userId, branch);
     if (!rawUser || !rawUser.isActive) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       socket.destroy();
       return;
     }
-    const user = sanitizeUser(rawUser, null, null, branch);
+    const sysSettings = await getSystemSettingsSafe(branch);
+    const user = sanitizeUser(rawUser, null, sysSettings, branch);
 
     chatWss.handleUpgrade(request, socket, head, async (ws) => {
-      const client = { ws, user, isAlive: true };
+      const client = { ws, user, branch, isAlive: true };
       chatClients.add(client);
 
       ws.on('pong', () => { client.isAlive = true; });
-      ws.on('close', () => { chatClients.delete(client); broadcastChatPresence(); });
-      ws.on('error', () => { chatClients.delete(client); broadcastChatPresence(); });
+      ws.on('close', () => { chatClients.delete(client); broadcastChatPresence(branch); });
+      ws.on('error', () => { chatClients.delete(client); broadcastChatPresence(branch); });
 
       try {
-        const [messages, settings] = await Promise.all([listChatMessages(150), getChatSettings()]);
+        const isMod = canModerateChat(user);
+        const [messages, settings] = await Promise.all([
+          listChatMessages(150, branch, isMod),
+          getChatSettings(branch),
+        ]);
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({
             type: 'chat:init',
             messages,
             settings,
-            onlineUsers: getOnlineChatUsers(),
+            onlineUsers: getOnlineChatUsers(branch),
             retentionHours: CHAT_RETENTION_HOURS,
           }));
         }
-        broadcastChatPresence();
+        broadcastChatPresence(branch);
       } catch { /* ignore */ }
     });
   } catch {
@@ -9794,27 +11057,40 @@ httpServer.on('upgrade', async (request, socket, head) => {
 });
 
 const wsHeartbeat = setInterval(() => {
-  let changed = false;
+  const changedBranches = new Set();
   for (const c of chatClients) {
     if (!c.isAlive) {
       chatClients.delete(c);
       c.ws.terminate();
-      changed = true;
+      changedBranches.add(c.branch);
       continue;
     }
     c.isAlive = false;
-    try { c.ws.ping(); } catch { chatClients.delete(c); changed = true; }
+    try { c.ws.ping(); } catch { chatClients.delete(c); changedBranches.add(c.branch); }
   }
-  if (changed) broadcastChatPresence();
+  for (const b of changedBranches) {
+    broadcastChatPresence(b);
+  }
 }, 30_000);
 wsHeartbeat.unref?.();
 
 const chatPurgeTimer = setInterval(async () => {
   try {
-    const removed = await purgeExpiredChatMessages();
-    if (removed > 0 && chatClients.size > 0) {
-      const messages = await listChatMessages(150);
-      broadcastChatEvent({ type: 'chat:purged', removedCount: removed, messages });
+    for (const branch of ['activity', 'system']) {
+      const removed = await purgeExpiredChatMessages(branch);
+      if (removed > 0 && chatClients.size > 0) {
+        const [plainMessages, modMessages] = await Promise.all([
+          listChatMessages(150, branch, false),
+          listChatMessages(150, branch, true),
+        ]);
+        const plainSerialized = JSON.stringify({ type: 'chat:purged', removedCount: removed, messages: plainMessages });
+        const modSerialized = JSON.stringify({ type: 'chat:purged', removedCount: removed, messages: modMessages });
+        for (const c of chatClients) {
+          if (c.branch !== branch) continue;
+          if (c.ws.readyState !== WebSocket.OPEN) continue;
+          try { c.ws.send(canModerateChat(c.user) ? modSerialized : plainSerialized); } catch { /* ignore */ }
+        }
+      }
     }
   } catch { /* ignore */ }
 }, 15 * 60 * 1000);

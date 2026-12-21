@@ -11579,6 +11579,19 @@ var ArrowLeftRight = createLucideIcon("arrow-left-right", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ArrowLeft = createLucideIcon("arrow-left", [["path", {
+	d: "m12 19-7-7 7-7",
+	key: "1l729n"
+}], ["path", {
+	d: "M19 12H5",
+	key: "x3x0zl"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var ArrowRight = createLucideIcon("arrow-right", [["path", {
 	d: "M5 12h14",
 	key: "1ays0h"
@@ -12249,6 +12262,19 @@ var HeartHandshake = createLucideIcon("heart-handshake", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var HeartPulse = createLucideIcon("heart-pulse", [["path", {
+	d: "M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5",
+	key: "mvr1a0"
+}], ["path", {
+	d: "M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27",
+	key: "auskq0"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var History = createLucideIcon("history", [
 	["path", {
 		d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
@@ -12261,6 +12287,47 @@ var History = createLucideIcon("history", [
 	["path", {
 		d: "M12 7v5l4 2",
 		key: "1fdv2h"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ImageOff = createLucideIcon("image-off", [
+	["line", {
+		x1: "2",
+		x2: "22",
+		y1: "2",
+		y2: "22",
+		key: "a6p6uj"
+	}],
+	["path", {
+		d: "M10.41 10.41a2 2 0 1 1-2.83-2.83",
+		key: "1bzlo9"
+	}],
+	["line", {
+		x1: "13.5",
+		x2: "6",
+		y1: "13.5",
+		y2: "21",
+		key: "1q0aeu"
+	}],
+	["line", {
+		x1: "18",
+		x2: "21",
+		y1: "12",
+		y2: "15",
+		key: "5mozeu"
+	}],
+	["path", {
+		d: "M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59",
+		key: "mmje98"
+	}],
+	["path", {
+		d: "M21 15V5a2 2 0 0 0-2-2H9",
+		key: "43el77"
 	}]
 ]);
 /**
@@ -12479,6 +12546,26 @@ var Lock = createLucideIcon("lock", [["rect", {
 	d: "M7 11V7a5 5 0 0 1 10 0v4",
 	key: "fwvmzm"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var LogIn = createLucideIcon("log-in", [
+	["path", {
+		d: "m10 17 5-5-5-5",
+		key: "1bsop3"
+	}],
+	["path", {
+		d: "M15 12H3",
+		key: "6jk70r"
+	}],
+	["path", {
+		d: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4",
+		key: "u53s6r"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -13087,6 +13174,50 @@ var SlidersVertical = createLucideIcon("sliders-vertical", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var SlidersHorizontal = createLucideIcon("sliders-horizontal", [
+	["path", {
+		d: "M10 5H3",
+		key: "1qgfaw"
+	}],
+	["path", {
+		d: "M12 19H3",
+		key: "yhmn1j"
+	}],
+	["path", {
+		d: "M14 3v4",
+		key: "1sua03"
+	}],
+	["path", {
+		d: "M16 17v4",
+		key: "1q0r14"
+	}],
+	["path", {
+		d: "M21 12h-9",
+		key: "1o4lsq"
+	}],
+	["path", {
+		d: "M21 19h-5",
+		key: "1rlt1p"
+	}],
+	["path", {
+		d: "M21 5h-7",
+		key: "1oszz2"
+	}],
+	["path", {
+		d: "M8 10v4",
+		key: "tgpxqk"
+	}],
+	["path", {
+		d: "M8 12H3",
+		key: "a7s4jb"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Sparkles = createLucideIcon("sparkles", [
 	["path", {
 		d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
@@ -13636,7 +13767,12 @@ function sortBroadcastsNewestFirst(items) {
 }
 // src/types.ts
 function normalizeSystemBranch(raw) {
-	return raw === "system" ? "system" : "activity";
+	if (raw === "system") return "system";
+	if (raw === "clinic") return "clinic";
+	return "activity";
+}
+function isSecondaryBranch(branch) {
+	return branch === "system" || branch === "clinic";
 }
 var BADGE_PRESETS = [
 	{
@@ -14142,6 +14278,11 @@ var INITIATIVE_STATUS_META = {
 	}
 };
 var AUDIT_CATEGORY_META = {
+	auth: {
+		label: "تسجيل الدخول",
+		colorClass: STATUS_BADGE_TONES.brand,
+		tone: "brand"
+	},
 	users: {
 		label: "الحسابات والصلاحيات",
 		colorClass: STATUS_BADGE_TONES.danger,
@@ -14327,6 +14468,40 @@ function getEffectivePermissions(user) {
 function hasPermission(user, perm) {
 	if (!user) return false;
 	return getEffectivePermissions(user).includes(perm);
+}
+var SYSTEM_BRANCH_PERMISSIONS = [
+	"manage_directory",
+	"manage_groups",
+	"moderate_chat",
+	"view_audit_logs",
+	"issue_directives"
+];
+var CLINIC_BRANCH_PERMISSIONS = [
+	"manage_directory",
+	"manage_groups",
+	"moderate_chat",
+	"view_audit_logs",
+	"review_submissions",
+	"issue_directives"
+];
+function canAccessDirectoryForBranch(user, branch = "activity") {
+	if (!user) return false;
+	if (isSupremePresident(user)) return true;
+	if (branch === "system" || branch === "clinic") return hasPermission(user, "manage_directory");
+	return hasAllPermissions(user);
+}
+function canUserTalkInChat(user, settings) {
+	if (canModerateChat(user)) return true;
+	const uid = Number(user.id);
+	if (settings.mutedAll) return Array.isArray(settings.allowedUserIds) && settings.allowedUserIds.includes(uid);
+	return !(Array.isArray(settings.mutedUserIds) && settings.mutedUserIds.includes(uid));
+}
+function canUserSendChatImages(user, settings) {
+	if (!canUserTalkInChat(user, settings)) return false;
+	if (canModerateChat(user)) return true;
+	const uid = Number(user.id);
+	if (settings.imageMode === "selected") return Array.isArray(settings.allowedImageUserIds) && settings.allowedImageUserIds.includes(uid);
+	return !(Array.isArray(settings.deniedImageUserIds) && settings.deniedImageUserIds.includes(uid));
 }
 function hasAllPermissions(user) {
 	if (!user) return false;
@@ -14968,6 +15143,10 @@ var AUDIT_CATEGORY_OPTIONS = [
 		label: "جميع التصنيفات"
 	},
 	{
+		value: "auth",
+		label: AUDIT_CATEGORY_META.auth.label
+	},
+	{
 		value: "users",
 		label: AUDIT_CATEGORY_META.users.label
 	},
@@ -15012,6 +15191,25 @@ var AUDIT_CATEGORY_OPTIONS = [
 		label: AUDIT_CATEGORY_META.settings.label
 	}
 ];
+var SYSTEM_AUDIT_CATEGORY_SET = /* @__PURE__ */ new Set([
+	"all",
+	"auth",
+	"users",
+	"directives",
+	"chat",
+	"groups",
+	"settings"
+]);
+var CLINIC_AUDIT_CATEGORY_SET = /* @__PURE__ */ new Set([
+	"all",
+	"auth",
+	"users",
+	"directives",
+	"submissions",
+	"chat",
+	"groups",
+	"settings"
+]);
 function toRiyadhYmd(iso) {
 	const parsed = new Date(iso);
 	if (Number.isNaN(parsed.getTime())) return "";
@@ -15059,12 +15257,16 @@ function formatAuditDateTime(iso) {
 		hijriLabel
 	};
 }
-function AuditLogView({ logs, users, loading = false, onRefresh }) {
+function AuditLogView({ branch = "activity", logs, users, loading = false, onRefresh }) {
+	const isSystemBranch = branch === "system";
+	const isClinicBranch = branch === "clinic";
+	const isSecondary = isSystemBranch || isClinicBranch;
 	const [search, setSearch] = (0, import_react.useState)("");
 	const [categoryFilter, setCategoryFilter] = (0, import_react.useState)("all");
 	const [actorFilter, setActorFilter] = (0, import_react.useState)("all");
 	const [dateFrom, setDateFrom] = (0, import_react.useState)("");
 	const [dateTo, setDateTo] = (0, import_react.useState)("");
+	const availableCategoryOptions = (0, import_react.useMemo)(() => isClinicBranch ? AUDIT_CATEGORY_OPTIONS.filter((opt) => CLINIC_AUDIT_CATEGORY_SET.has(opt.value)) : isSystemBranch ? AUDIT_CATEGORY_OPTIONS.filter((opt) => SYSTEM_AUDIT_CATEGORY_SET.has(opt.value)) : AUDIT_CATEGORY_OPTIONS, [isClinicBranch, isSystemBranch]);
 	const actorOptions = (0, import_react.useMemo)(() => {
 		const byId = /* @__PURE__ */ new Map();
 		for (const log of logs) if (!byId.has(log.actorId)) byId.set(log.actorId, {
@@ -15104,17 +15306,23 @@ function AuditLogView({ logs, users, loading = false, onRefresh }) {
 		search
 	]);
 	const summary = (0, import_react.useMemo)(() => {
+		let authCount = 0;
 		let usersCount = 0;
 		let pointsCount = 0;
 		let honorsCount = 0;
-		for (const entry of filteredLogs) if (entry.category === "users") usersCount += 1;
+		let chatGroupsCount = 0;
+		for (const entry of filteredLogs) if (entry.category === "auth") authCount += 1;
+		else if (entry.category === "users") usersCount += 1;
 		else if (entry.category === "points") pointsCount += 1;
 		else if (entry.category === "certificates" || entry.category === "badges") honorsCount += 1;
+		else if (entry.category === "chat" || entry.category === "groups") chatGroupsCount += 1;
 		return {
 			total: filteredLogs.length,
+			authCount,
 			usersCount,
 			pointsCount,
-			honorsCount
+			honorsCount,
+			chatGroupsCount
 		};
 	}, [filteredLogs]);
 	const hasActiveFilters = categoryFilter !== "all" || actorFilter !== "all" || dateFrom.trim() !== "" || dateTo.trim() !== "" || search.trim() !== "";
@@ -15142,10 +15350,10 @@ function AuditLogView({ logs, users, loading = false, onRefresh }) {
 							})
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 							className: "text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100",
-							children: "سجل التدقيق الإداري"
+							children: isClinicBranch ? "سجل تدقيق العيادة الصحية" : isSystemBranch ? "سجل تدقيق فرع النظام" : "سجل التدقيق الإداري"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed",
-							children: "سجل موثّق غير قابل للتعديل أو الحذف يتابع جميع العمليات الحساسة (الحسابات، الصلاحيات، النقاط، الشهادات، والشارات) بتوقيت المملكة."
+							children: isClinicBranch ? "سجل موثّق غير قابل للتعديل أو الحذف يتابع عمليات تسجيل الدخول والحسابات والصلاحيات والتوجيهات والإنجازات والشكاوي والدردشة والمجموعات والإعدادات داخل العيادة الصحية بتوقيت المملكة." : isSystemBranch ? "سجل موثّق غير قابل للتعديل أو الحذف يتابع عمليات تسجيل الدخول والحسابات والصلاحيات والتوجيهات والدردشة والمجموعات والإعدادات داخل فرع النظام بتوقيت المملكة." : "سجل موثّق غير قابل للتعديل أو الحذف يتابع جميع العمليات الحساسة (تسجيل الدخول، الحسابات، الصلاحيات، النقاط، الشهادات، والشارات) بتوقيت المملكة."
 						})] })]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						type: "button",
@@ -15158,7 +15366,7 @@ function AuditLogView({ logs, users, loading = false, onRefresh }) {
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "تحديث السجل" })]
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-5",
+					className: `grid gap-3 sm:gap-4 mt-5 ${isSecondary ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"}`,
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/75 dark:bg-slate-900/50 p-3.5 sm:p-4",
@@ -15174,6 +15382,19 @@ function AuditLogView({ logs, users, loading = false, onRefresh }) {
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "rounded-xl border border-[var(--brand-border)] bg-[var(--brand-soft)] p-3.5 sm:p-4",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between gap-2 text-xs text-[var(--brand)] dark:text-teal-200",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "تسجيلات الدخول" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LogIn, {
+									className: "w-4 h-4 text-[var(--brand)] dark:text-teal-300",
+									"aria-hidden": "true"
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1.5",
+								children: summary.authCount
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "rounded-xl border border-red-200/80 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/25 p-3.5 sm:p-4",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center justify-between gap-2 text-xs text-red-800 dark:text-red-200",
@@ -15186,7 +15407,19 @@ function AuditLogView({ logs, users, loading = false, onRefresh }) {
 								children: summary.usersCount
 							})]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						isSecondary ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/25 p-3.5 sm:p-4",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between gap-2 text-xs text-indigo-800 dark:text-indigo-200",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "الدردشة والمجموعات" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquare, {
+									className: "w-4 h-4 text-indigo-600 dark:text-indigo-300",
+									"aria-hidden": "true"
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-xl sm:text-2xl font-bold font-mono tabular-nums text-indigo-950 dark:text-indigo-100 mt-1.5",
+								children: summary.chatGroupsCount
+							})]
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/25 p-3.5 sm:p-4",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200",
@@ -15198,20 +15431,19 @@ function AuditLogView({ logs, users, loading = false, onRefresh }) {
 								className: "text-xl sm:text-2xl font-bold font-mono tabular-nums text-amber-950 dark:text-amber-100 mt-1.5",
 								children: summary.pointsCount
 							})]
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "rounded-xl border border-[var(--brand-border)] bg-[var(--brand-soft)] p-3.5 sm:p-4",
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/25 p-3.5 sm:p-4",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-2 text-xs text-[var(--brand)] dark:text-teal-200",
+								className: "flex items-center justify-between gap-2 text-xs text-emerald-800 dark:text-emerald-200",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "الشهادات والشارات" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Award, {
-									className: "w-4 h-4 text-[var(--brand)] dark:text-teal-300",
+									className: "w-4 h-4 text-emerald-600 dark:text-emerald-300",
 									"aria-hidden": "true"
 								})]
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1.5",
+								className: "text-xl sm:text-2xl font-bold font-mono tabular-nums text-emerald-950 dark:text-emerald-100 mt-1.5",
 								children: summary.honorsCount
 							})]
-						})
+						})] })
 					]
 				})]
 			}),
@@ -15267,7 +15499,7 @@ function AuditLogView({ logs, users, loading = false, onRefresh }) {
 							value: categoryFilter,
 							onChange: (e) => setCategoryFilter(e.target.value),
 							className: "w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]",
-							children: AUDIT_CATEGORY_OPTIONS.map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+							children: availableCategoryOptions.map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
 								value: opt.value,
 								children: opt.label
 							}, opt.value))
@@ -15324,7 +15556,7 @@ function AuditLogView({ logs, users, loading = false, onRefresh }) {
 			loading && logs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TableSkeleton, { rows: 6 }) : filteredLogs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
 				icon: ShieldAlert,
 				title: hasActiveFilters ? "لا توجد سجلات مطابقة للفلاتر المحددة" : "لا توجد عمليات مسجلة في سجل التدقيق بعد",
-				description: hasActiveFilters ? "جرّب تغيير تصنيف العملية أو اسم المنفّذ أو مسح نطاق التاريخ." : "سيظهر هنا تلقائياً كل إجراء إداري يتم تنفيذه مثل تعديل النقاط، منح الشارات، إصدار الشهادات، أو تعديل الحسابات.",
+				description: hasActiveFilters ? "جرّب تغيير تصنيف العملية أو اسم المنفّذ أو مسح نطاق التاريخ." : isClinicBranch ? "سيظهر هنا تلقائياً كل عملية تسجيل دخول وإجراء إداري في العيادة الصحية مثل الإنجازات والشكاوي وتعديل الحسابات أو الصلاحيات والدردشة والمجموعات." : isSystemBranch ? "سيظهر هنا تلقائياً كل عملية تسجيل دخول وإجراء إداري في فرع النظام مثل تعديل الحسابات أو الصلاحيات أو إدارة الدردشة والمجموعات والإعدادات." : "سيظهر هنا تلقائياً كل عملية تسجيل دخول وإجراء إداري يتم تنفيذه مثل تعديل النقاط، منح الشارات، إصدار الشهادات، أو تعديل الحسابات.",
 				actionLabel: hasActiveFilters ? "مسح الفلاتر" : void 0,
 				onAction: hasActiveFilters ? resetFilters : void 0
 			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -15851,6 +16083,18 @@ var api = {
 		return apiRequest("/api/chat/mute", {
 			method: "PATCH",
 			body: JSON.stringify({ mutedAll })
+		});
+	},
+	updateChatSettings(payload) {
+		return apiRequest("/api/chat/settings", {
+			method: "PATCH",
+			body: JSON.stringify(payload)
+		});
+	},
+	markChatRead(messageIds) {
+		return apiRequest("/api/chat/read", {
+			method: "POST",
+			body: JSON.stringify({ messageIds })
 		});
 	},
 	getPushPublicKey() {
@@ -19734,28 +19978,23 @@ function printFilteredDirectoryPdf(users, submissions, options) {
 }
 async function printStudentCodeCardsPdf(users, options) {
 	const settings = options?.systemSettings;
-	const branch = options?.branch === "system" ? "system" : "activity";
-	const schoolName = branch === "system" ? "فرع النظام" : settings?.schoolName || "النشاط الطلابي";
+	const branch = options?.branch === "system" ? "system" : options?.branch === "clinic" ? "clinic" : "activity";
+	const schoolName = branch === "system" ? "فرع النظام" : branch === "clinic" ? "العيادة الصحية" : settings?.schoolName || "النشاط الطلابي";
 	const baseOrigin = (options?.portalUrl || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/+$/, "");
-	const branchQuery = branch === "system" ? "&branch=system" : "";
+	const branchQuery = branch === "activity" ? "" : `&branch=${branch}`;
 	const memberPortalUrl = baseOrigin ? `${baseOrigin}/?portal=member${branchQuery}` : "";
 	const managementPortalUrl = baseOrigin ? `${baseOrigin}/?portal=management${branchQuery}` : "";
-	const displayCardUrl = baseOrigin ? branch === "system" ? `${baseOrigin}/?branch=system` : baseOrigin : "—";
-	const [memberQrSvg, managementQrSvg] = await Promise.all([memberPortalUrl ? import_browser.toString(memberPortalUrl, {
-		type: "svg",
-		margin: 0,
+	const displayCardUrl = baseOrigin ? branch === "activity" ? baseOrigin : `${baseOrigin}/?branch=${branch}` : "—";
+	const qrOptions = {
+		width: 512,
+		margin: 2,
+		errorCorrectionLevel: "M",
 		color: {
-			dark: "#0f172a",
+			dark: "#000000",
 			light: "#ffffff"
 		}
-	}) : Promise.resolve(""), managementPortalUrl ? import_browser.toString(managementPortalUrl, {
-		type: "svg",
-		margin: 0,
-		color: {
-			dark: "#0f172a",
-			light: "#ffffff"
-		}
-	}) : Promise.resolve("")]);
+	};
+	const [memberQrDataUrl, managementQrDataUrl] = await Promise.all([memberPortalUrl ? import_browser.toDataURL(memberPortalUrl, qrOptions) : Promise.resolve(""), managementPortalUrl ? import_browser.toDataURL(managementPortalUrl, qrOptions) : Promise.resolve("")]);
 	const root = document.documentElement;
 	const wasDark = root.classList.contains("dark");
 	if (wasDark) {
@@ -19785,11 +20024,22 @@ async function printStudentCodeCardsPdf(users, options) {
         padding: 0 !important;
         height: auto !important;
         min-height: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
       body.print-export-active #print-export-portal {
         margin: 0 !important;
         padding: 0 !important;
         height: auto !important;
+        background: #ffffff !important;
+      }
+      .print-code-card-qr img {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        filter: none !important;
+        opacity: 1 !important;
       }
     }
     .print-cards-page {
@@ -19826,8 +20076,8 @@ async function printStudentCodeCardsPdf(users, options) {
       justify-content: space-between;
       align-items: center;
       text-align: center;
-      background: #ffffff;
-      color: #0f172a;
+      background: #ffffff !important;
+      color: #0f172a !important;
       box-sizing: border-box;
       overflow: hidden;
       break-inside: avoid;
@@ -19869,21 +20119,27 @@ async function printStudentCodeCardsPdf(users, options) {
       width: 100%;
     }
     .print-code-card-qr {
-      width: 14.5mm;
-      height: 14.5mm;
-      padding: 0.5mm;
-      border: 1px solid #cbd5e1;
+      width: 16mm;
+      height: 16mm;
+      padding: 0.6mm;
+      border: 1px solid #94a3b8;
       border-radius: 4px;
-      background: #ffffff;
+      background: #ffffff !important;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .print-code-card-qr svg {
+    .print-code-card-qr img {
       width: 100%;
       height: 100%;
       display: block;
+      object-fit: contain;
+      image-rendering: pixelated;
+      background: #ffffff;
     }
     .print-code-card-code {
       width: 100%;
@@ -19921,7 +20177,7 @@ async function printStudentCodeCardsPdf(users, options) {
   `;
 	portal.innerHTML = pages.map((pageUsers) => {
 		return `<div class="print-cards-page">${pageUsers.map((u) => {
-			const qrSvg = isManagement(u.role, settings) ? managementQrSvg : memberQrSvg;
+			const qrSrc = isManagement(u.role, settings) ? managementQrDataUrl : memberQrDataUrl;
 			const displayRole = getRoleDisplayLabel(u.role, u.unit, settings);
 			const metaLine = u.gradeOrDept ? `${displayRole} · ${u.gradeOrDept}` : displayRole;
 			const loginCodeValue = u.loginCode || u.memberCode || "—";
@@ -19930,7 +20186,7 @@ async function printStudentCodeCardsPdf(users, options) {
               <div class="print-code-card-head">${escapeHtml(schoolName)}</div>
               <div class="print-code-card-name">${escapeHtml(u.fullName)}</div>
               <div class="print-code-card-role">${escapeHtml(metaLine)}</div>
-              <div class="print-code-card-qr" aria-label="باركود الدخول">${qrSvg}</div>
+              <div class="print-code-card-qr" aria-label="باركود الدخول">${qrSrc ? `<img src="${qrSrc}" alt="باركود الدخول" />` : ""}</div>
               <div class="print-code-card-code">
                 <span>الرمز:</span>
                 <strong dir="ltr">${escapeHtml(loginCodeValue)}</strong>
@@ -19954,6 +20210,16 @@ async function printStudentCodeCardsPdf(users, options) {
 		window.removeEventListener("afterprint", cleanup);
 	};
 	window.addEventListener("afterprint", cleanup);
+	const imgs = Array.from(portal.querySelectorAll("img"));
+	await Promise.all(imgs.map((img) => {
+		if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+		return new Promise((resolve) => {
+			const done = () => resolve();
+			img.addEventListener("load", done, { once: true });
+			img.addEventListener("error", done, { once: true });
+			setTimeout(done, 1500);
+		});
+	}));
 	setTimeout(() => {
 		window.print();
 		setTimeout(cleanup, 6e4);
@@ -25976,16 +26242,25 @@ function formatRemainingRetention(expiresAt) {
 	if (hours >= 1) return `يبقى ${hours} ساعة`;
 	return `يبقى ${Math.max(1, totalMins)} دقيقة`;
 }
-function ChatView({ user }) {
+function ChatView({ user, branch = "activity" }) {
 	const toast = useToast();
 	const confirm = useConfirm();
+	const isClinicBranch = branch === "clinic";
+	const isSystemBranch = branch === "system" || isClinicBranch;
+	const branchLabel = isClinicBranch ? "العيادة الصحية" : "فرع النظام";
 	const isModerator = canModerateChat(user);
 	const [messages, setMessages] = (0, import_react.useState)([]);
 	const [settings, setSettings] = (0, import_react.useState)({
 		mutedAll: false,
 		mutedByName: null,
-		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+		mutedUserIds: [],
+		allowedUserIds: [],
+		imageMode: "all",
+		allowedImageUserIds: [],
+		deniedImageUserIds: []
 	});
+	const [chatMembers, setChatMembers] = (0, import_react.useState)([]);
 	const [onlineUsers, setOnlineUsers] = (0, import_react.useState)([]);
 	const [retentionHours, setRetentionHours] = (0, import_react.useState)(48);
 	const [loading, setLoading] = (0, import_react.useState)(true);
@@ -25996,10 +26271,14 @@ function ChatView({ user }) {
 	const [replyTo, setReplyTo] = (0, import_react.useState)(null);
 	const [sending, setSending] = (0, import_react.useState)(false);
 	const [togglingMute, setTogglingMute] = (0, import_react.useState)(false);
+	const [savingModSettings, setSavingModSettings] = (0, import_react.useState)(false);
 	const [clearing, setClearing] = (0, import_react.useState)(false);
 	const [dragActive, setDragActive] = (0, import_react.useState)(false);
 	const [previewImage, setPreviewImage] = (0, import_react.useState)(null);
 	const [showOnlineBar, setShowOnlineBar] = (0, import_react.useState)(false);
+	const [moderationOpen, setModerationOpen] = (0, import_react.useState)(false);
+	const [modSearch, setModSearch] = (0, import_react.useState)("");
+	const [readByModalMsgId, setReadByModalMsgId] = (0, import_react.useState)(null);
 	const [pushState, setPushState] = (0, import_react.useState)({
 		supported: false,
 		permission: "default",
@@ -26015,6 +26294,7 @@ function ChatView({ user }) {
 	const wsRef = (0, import_react.useRef)(null);
 	const reconnectTimerRef = (0, import_react.useRef)(null);
 	const unmountedRef = (0, import_react.useRef)(false);
+	const reportedReadIdsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
 	const scrollToBottom = (0, import_react.useCallback)((behavior = "smooth") => {
 		window.requestAnimationFrame(() => {
 			listEndRef.current?.scrollIntoView({
@@ -26032,6 +26312,7 @@ function ChatView({ user }) {
 			setSettings(state.settings);
 			setOnlineUsers(state.onlineUsers);
 			setRetentionHours(state.retentionHours || 48);
+			if (state.chatMembers) setChatMembers(state.chatMembers);
 			scrollToBottom("auto");
 		} catch (err) {
 			const msg = getArabicErrorMessage(err, "تعذر تحميل سجل الدردشة");
@@ -26082,7 +26363,19 @@ function ChatView({ user }) {
 						if (data.clearedByName) toast.info(`تم مسح سجل الدردشة بواسطة ${data.clearedByName}`);
 					} else if (data.type === "chat:mute:updated") {
 						setSettings(data.settings);
-						toast.info(data.settings.mutedAll ? `تم إسكات الدردشة من قِبل ${data.settings.mutedByName || "القيادة"}` : "تم فتح الدردشة وإلغاء إسكات الطلاب");
+						toast.info(data.settings.mutedAll ? `تم إسكات الدردشة من قِبل ${data.settings.mutedByName || "القيادة"}` : "تم فتح الدردشة وإلغاء إسكات الكل");
+					} else if (data.type === "chat:settings:updated") setSettings(data.settings);
+					else if (data.type === "chat:read") {
+						const idSet = new Set(data.messageIds);
+						setMessages((prev) => prev.map((m) => {
+							if (!idSet.has(m.id)) return m;
+							const existing = m.readBy ?? [];
+							if (existing.some((r) => r.userId === data.reader.userId)) return m;
+							return {
+								...m,
+								readBy: [...existing, data.reader]
+							};
+						}));
 					} else if (data.type === "chat:presence") setOnlineUsers(data.onlineUsers);
 					else if (data.type === "chat:purged") setMessages(data.messages);
 				} catch {}
@@ -26113,8 +26406,25 @@ function ChatView({ user }) {
 		toast
 	]);
 	(0, import_react.useEffect)(() => {
+		if (isSystemBranch) return;
 		getClientPushState().then(setPushState).catch(() => void 0);
-	}, []);
+	}, [isSystemBranch]);
+	(0, import_react.useEffect)(() => {
+		if (loading || messages.length === 0) return;
+		const unreadIds = messages.filter((m) => m.senderId !== user.id && !reportedReadIdsRef.current.has(m.id)).map((m) => m.id);
+		if (unreadIds.length === 0) return;
+		const timer = window.setTimeout(() => {
+			unreadIds.forEach((id) => reportedReadIdsRef.current.add(id));
+			api.markChatRead(unreadIds).catch(() => {
+				unreadIds.forEach((id) => reportedReadIdsRef.current.delete(id));
+			});
+		}, 350);
+		return () => window.clearTimeout(timer);
+	}, [
+		loading,
+		messages,
+		user.id
+	]);
 	async function handleTogglePush() {
 		if (pushBusy) return;
 		setPushBusy(true);
@@ -26136,10 +26446,16 @@ function ChatView({ user }) {
 			setPushBusy(false);
 		}
 	}
-	const isLockedForUser = settings.mutedAll && !isModerator;
+	const canTalk = canUserTalkInChat(user, settings);
+	const canSendImages = canUserSendChatImages(user, settings);
+	const isLockedForUser = !canTalk;
 	const handleImageFile = (0, import_react.useCallback)(async (file) => {
 		if (isLockedForUser) {
-			toast.info("الدردشة مكتومة حالياً");
+			toast.info("الكتابة في الدردشة غير متاحة لحسابك حالياً");
+			return;
+		}
+		if (!canSendImages) {
+			toast.info("إرسال الصور غير متاح لحسابك حالياً من قِبل الإدارة");
 			return;
 		}
 		try {
@@ -26148,11 +26464,20 @@ function ChatView({ user }) {
 		} catch (err) {
 			toast.error(getArabicErrorMessage(err, "تعذر إرفاق الصورة"));
 		}
-	}, [isLockedForUser, toast]);
+	}, [
+		canSendImages,
+		isLockedForUser,
+		toast
+	]);
 	async function handleSend() {
 		if (sending) return;
 		if (isLockedForUser) {
-			toast.info("الدردشة مكتومة حالياً من قِبل القيادة");
+			toast.info("الكتابة في الدردشة غير متاحة لحسابك حالياً");
+			return;
+		}
+		if (imageData && !canSendImages) {
+			toast.info("إرسال الصور غير متاح لحسابك حالياً");
+			setImageData(null);
 			return;
 		}
 		const cleanText = text.trim();
@@ -26220,6 +26545,49 @@ function ChatView({ user }) {
 			toast.error(getArabicErrorMessage(err, "تعذر حذف الرسالة"));
 		}
 	}
+	async function patchModSettings(patch) {
+		if (!isModerator || savingModSettings) return;
+		setSavingModSettings(true);
+		try {
+			const res = await api.updateChatSettings(patch);
+			setSettings(res.settings);
+		} catch (err) {
+			toast.error(getArabicErrorMessage(err, "تعذر حفظ إعدادات الصلاحيات"));
+		} finally {
+			setSavingModSettings(false);
+		}
+	}
+	async function toggleMemberTalk(memberId) {
+		if (settings.mutedAll) {
+			const list = new Set(settings.allowedUserIds ?? []);
+			if (list.has(memberId)) list.delete(memberId);
+			else list.add(memberId);
+			await patchModSettings({ allowedUserIds: Array.from(list) });
+		} else {
+			const list = new Set(settings.mutedUserIds ?? []);
+			if (list.has(memberId)) list.delete(memberId);
+			else list.add(memberId);
+			await patchModSettings({ mutedUserIds: Array.from(list) });
+		}
+	}
+	async function toggleMemberImage(memberId) {
+		if ((settings.imageMode ?? "all") === "selected") {
+			const list = new Set(settings.allowedImageUserIds ?? []);
+			if (list.has(memberId)) list.delete(memberId);
+			else list.add(memberId);
+			await patchModSettings({ allowedImageUserIds: Array.from(list) });
+		} else {
+			const list = new Set(settings.deniedImageUserIds ?? []);
+			if (list.has(memberId)) list.delete(memberId);
+			else list.add(memberId);
+			await patchModSettings({ deniedImageUserIds: Array.from(list) });
+		}
+	}
+	const filteredModMembers = (0, import_react.useMemo)(() => {
+		const q = modSearch.trim().toLowerCase();
+		return chatMembers.filter((m) => !m.isModerator && (!q || m.fullName.toLowerCase().includes(q) || (ROLE_LABELS[m.role] ?? "").toLowerCase().includes(q)));
+	}, [chatMembers, modSearch]);
+	const readByModalMessage = (0, import_react.useMemo)(() => readByModalMsgId !== null ? messages.find((m) => m.id === readByModalMsgId) ?? null : null, [messages, readByModalMsgId]);
 	const headerOnlinePreview = (0, import_react.useMemo)(() => onlineUsers.slice(0, 8), [onlineUsers]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-4",
@@ -26243,7 +26611,7 @@ function ChatView({ user }) {
 									className: "flex flex-wrap items-center gap-2",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 										className: "text-lg font-extrabold text-slate-900 dark:text-slate-100",
-										children: "الدردشة العامة للنشاط الطلابي"
+										children: isSystemBranch ? `الدردشة العامة لـ ${branchLabel}` : "الدردشة العامة للنشاط الطلابي"
 									}), wsConnected ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 										className: "inline-flex items-center gap-1",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wifi, {
@@ -26282,7 +26650,7 @@ function ChatView({ user }) {
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex flex-wrap items-center gap-2",
 							children: [
-								pushState.supported ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								!isSystemBranch && (pushState.supported ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									onClick: handleTogglePush,
 									disabled: pushBusy,
@@ -26304,7 +26672,7 @@ function ChatView({ user }) {
 										className: "w-3.5 h-3.5",
 										"aria-hidden": "true"
 									}), "على الآيفون: أضف الموقع للشاشة الرئيسية لتفعيل الإشعارات"]
-								}) : null,
+								}) : null),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									"aria-expanded": showOnlineBar,
@@ -26319,28 +26687,40 @@ function ChatView({ user }) {
 										")"
 									] })]
 								}),
-								isModerator && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									onClick: handleToggleMute,
-									disabled: togglingMute,
-									className: `touch-btn inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs ${settings.mutedAll ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-amber-600 hover:bg-amber-700 text-white"}`,
-									children: settings.mutedAll ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, {
-										className: "w-4 h-4",
-										"aria-hidden": "true"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "إلغاء إسكات الكل" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, {
-										className: "w-4 h-4",
-										"aria-hidden": "true"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "إسكات الكل" })] })
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: handleClearChat,
-									disabled: clearing || messages.length === 0,
-									className: "touch-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-200 dark:border-red-800/70 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, {
-										className: "w-4 h-4",
-										"aria-hidden": "true"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "مسح المحادثة" })]
-								})] })
+								isModerator && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => setModerationOpen(true),
+										className: "touch-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-soft)] hover:bg-teal-100/70 dark:hover:bg-teal-950/70 text-[var(--brand)] dark:text-teal-300 text-xs font-bold transition-colors cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, {
+											className: "w-4 h-4",
+											"aria-hidden": "true"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "التحكم بالأعضاء والصور" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: handleToggleMute,
+										disabled: togglingMute,
+										className: `touch-btn inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs ${settings.mutedAll ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-amber-600 hover:bg-amber-700 text-white"}`,
+										children: settings.mutedAll ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, {
+											className: "w-4 h-4",
+											"aria-hidden": "true"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "إلغاء إسكات الكل" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, {
+											className: "w-4 h-4",
+											"aria-hidden": "true"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "إسكات الكل" })] })
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: handleClearChat,
+										disabled: clearing || messages.length === 0,
+										className: "touch-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-200 dark:border-red-800/70 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, {
+											className: "w-4 h-4",
+											"aria-hidden": "true"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "مسح المحادثة" })]
+									})
+								] })
 							]
 						})]
 					}),
@@ -26388,15 +26768,18 @@ function ChatView({ user }) {
 					})
 				]
 			}),
-			settings.mutedAll && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			(settings.mutedAll || !canTalk || !canSendImages) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				role: "status",
-				className: "rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/50 px-4 py-3 flex items-center justify-between gap-3 text-amber-900 dark:text-amber-200",
+				className: "rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-amber-900 dark:text-amber-200",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex items-center gap-2.5 text-xs sm:text-sm font-bold",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, {
+					children: [!canTalk || settings.mutedAll ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, {
 						className: "w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0",
 						"aria-hidden": "true"
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isModerator ? `تم تفعيل وضع إسكات الكل بواسطة ${settings.mutedByName || "القيادة"} — يمكنك الكتابة وإلغاء الإسكات في أي وقت.` : `تم إسكات الدردشة العامة حالياً من قِبل ${settings.mutedByName || "الرئيس المؤسس / نائبه"} — يمكنك قراءة الرسائل فقط.` })]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImageOff, {
+						className: "w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0",
+						"aria-hidden": "true"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isModerator ? `وضع إسكات الكل مفعّل بواسطة ${settings.mutedByName || "القيادة"} — يمكنك الكتابة وتحديد الأعضاء المسموح لهم بالكلام أو الصور.` : !canTalk ? settings.mutedAll ? `الدردشة مكتومة حالياً من قِبل ${settings.mutedByName || "الإدارة"} ومسموحة لأعضاء محددين فقط.` : "تم كتم حسابك من الكتابة في الدردشة العامة حالياً — يمكنك قراءة الرسائل فقط." : !canSendImages ? "إرسال الصور غير مفعّل لحسابك حالياً من قِبل الإدارة — يمكنك إرسال الرسائل النصية فقط." : "" })]
 				})
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -26429,7 +26812,7 @@ function ChatView({ user }) {
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
 							icon: MessageSquare,
 							title: "لا توجد رسائل في المحادثة بعد",
-							description: "ابدأ المحادثة مع طلاب النشاط وقيادة المنظومة. تُحفظ الرسائل والصور لمدة يومين ثم تُحذف تلقائياً.",
+							description: isSystemBranch ? `ابدأ المحادثة مع أعضاء وإدارة ${branchLabel}. تُحفظ الرسائل والصور لمدة يومين ثم تُحذف تلقائياً.` : "ابدأ المحادثة مع طلاب النشاط وقيادة المنظومة. تُحفظ الرسائل والصور لمدة يومين ثم تُحذف تلقائياً.",
 							actionLabel: !isLockedForUser ? "ابدأ المحادثة الآن" : void 0,
 							actionIcon: Plus,
 							onAction: !isLockedForUser ? () => composerInputRef.current?.focus() : void 0
@@ -26534,34 +26917,52 @@ function ChatView({ user }) {
 												]
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "flex items-center gap-1",
-												children: [!isLockedForUser && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													type: "button",
-													"aria-label": `رد على رسالة ${msg.senderName}`,
-													onClick: () => {
-														setReplyTo({
-															id: msg.id,
-															senderName: msg.senderName,
-															snippet: msg.text ? msg.text.slice(0, 90) : "صورة مرفقة"
-														});
-														composerInputRef.current?.focus();
-													},
-													title: "رد على الرسالة",
-													className: `p-1.5 rounded-lg transition-colors cursor-pointer ${isMine ? "hover:bg-white/15 text-white/90" : "hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300"}`,
-													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reply, {
-														className: "w-3.5 h-3.5",
-														"aria-hidden": "true"
+												children: [
+													isModerator && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+														type: "button",
+														"aria-label": "عرض من قرأ الرسالة",
+														onClick: () => setReadByModalMsgId(msg.id),
+														title: "من قرأ الرسالة",
+														className: `inline-flex items-center gap-1 px-1.5 py-1 rounded-lg transition-colors cursor-pointer text-[10px] font-bold tabular-nums ${isMine ? "hover:bg-white/15 text-white/95" : "hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"}`,
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, {
+															className: "w-3.5 h-3.5",
+															"aria-hidden": "true"
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+															"قرأها (",
+															(msg.readBy ?? []).length,
+															")"
+														] })]
+													}),
+													!isLockedForUser && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														"aria-label": `رد على رسالة ${msg.senderName}`,
+														onClick: () => {
+															setReplyTo({
+																id: msg.id,
+																senderName: msg.senderName,
+																snippet: msg.text ? msg.text.slice(0, 90) : "صورة مرفقة"
+															});
+															composerInputRef.current?.focus();
+														},
+														title: "رد على الرسالة",
+														className: `p-1.5 rounded-lg transition-colors cursor-pointer ${isMine ? "hover:bg-white/15 text-white/90" : "hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300"}`,
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Reply, {
+															className: "w-3.5 h-3.5",
+															"aria-hidden": "true"
+														})
+													}),
+													canDelete && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														"aria-label": "حذف الرسالة",
+														onClick: () => handleDeleteMessage(msg),
+														title: "حذف الرسالة",
+														className: `p-1.5 rounded-lg transition-colors cursor-pointer ${isMine ? "hover:bg-red-500/30 text-red-100" : "hover:bg-red-50 dark:hover:bg-red-950/60 text-red-600 dark:text-red-300"}`,
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, {
+															className: "w-3.5 h-3.5",
+															"aria-hidden": "true"
+														})
 													})
-												}), canDelete && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													type: "button",
-													"aria-label": "حذف الرسالة",
-													onClick: () => handleDeleteMessage(msg),
-													title: "حذف الرسالة",
-													className: `p-1.5 rounded-lg transition-colors cursor-pointer ${isMine ? "hover:bg-red-500/30 text-red-100" : "hover:bg-red-50 dark:hover:bg-red-950/60 text-red-600 dark:text-red-300"}`,
-													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, {
-														className: "w-3.5 h-3.5",
-														"aria-hidden": "true"
-													})
-												})]
+												]
 											})]
 										})
 									]
@@ -26638,12 +27039,15 @@ function ChatView({ user }) {
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
-									disabled: isLockedForUser || sending,
+									disabled: isLockedForUser || !canSendImages || sending,
 									onClick: () => fileInputRef.current?.click(),
 									"aria-label": "إرفاق صورة",
-									title: "إرفاق صورة",
+									title: canSendImages ? "إرفاق صورة" : "إرسال الصور غير متاح لحسابك",
 									className: "touch-btn w-11 h-11 inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-[var(--brand-soft)] hover:border-[var(--brand-border)] text-slate-700 dark:text-slate-200 hover:text-[var(--brand)] dark:hover:text-teal-300 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImagePlus, {
+									children: canSendImages ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImagePlus, {
+										className: "w-5 h-5",
+										"aria-hidden": "true"
+									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImageOff, {
 										className: "w-5 h-5",
 										"aria-hidden": "true"
 									})
@@ -26716,6 +27120,238 @@ function ChatView({ user }) {
 					onClick: (e) => e.stopPropagation(),
 					className: "max-w-full max-h-[88vh] rounded-2xl shadow-2xl object-contain animate-modal-enter"
 				})]
+			}),
+			isModerator && moderationOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				role: "dialog",
+				"aria-modal": "true",
+				"aria-label": "إعدادات التحكم في الدردشة",
+				className: "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-backdrop-enter",
+				onClick: () => setModerationOpen(false),
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					onClick: (e) => e.stopPropagation(),
+					className: "w-full max-w-2xl max-h-[88vh] flex flex-col bg-white dark:bg-[#111922] border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl overflow-hidden animate-modal-enter",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "w-9 h-9 rounded-xl bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand)] dark:text-teal-300 flex items-center justify-center",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, {
+									className: "w-4 h-4",
+									"aria-hidden": "true"
+								})
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-base font-bold text-slate-900 dark:text-slate-100",
+								children: "التحكم في الكلام وإرسال الصور"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-slate-600 dark:text-slate-400",
+								children: "حدد من يحق له الكتابة ومن يحق له إرسال الصور داخل الدردشة."
+							})] })]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => setModerationOpen(false),
+							"aria-label": "إغلاق نافذة التحكم",
+							className: "min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+								className: "w-5 h-5",
+								"aria-hidden": "true"
+							})
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "p-5 space-y-4 overflow-y-auto flex-1",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "text-xs font-bold text-slate-800 dark:text-slate-100",
+										children: "وضع الكتابة للجميع"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "grid grid-cols-2 gap-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											disabled: savingModSettings,
+											onClick: () => patchModSettings({ mutedAll: false }),
+											className: `py-2 px-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${!settings.mutedAll ? "bg-[var(--brand)] text-white" : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"}`,
+											children: "مفتوح للجميع"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											disabled: savingModSettings,
+											onClick: () => patchModSettings({ mutedAll: true }),
+											className: `py-2 px-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${settings.mutedAll ? "bg-amber-600 text-white" : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"}`,
+											children: "مكتوم (مختارون فقط)"
+										})]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "text-xs font-bold text-slate-800 dark:text-slate-100",
+										children: "وضع إرسال الصور"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "grid grid-cols-2 gap-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											disabled: savingModSettings,
+											onClick: () => patchModSettings({ imageMode: "all" }),
+											className: `py-2 px-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${(settings.imageMode ?? "all") === "all" ? "bg-[var(--brand)] text-white" : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"}`,
+											children: "للجميع (مع استثناء)"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											disabled: savingModSettings,
+											onClick: () => patchModSettings({ imageMode: "selected" }),
+											className: `py-2 px-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${settings.imageMode === "selected" ? "bg-indigo-600 text-white" : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"}`,
+											children: "مختارون فقط"
+										})]
+									})]
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "relative",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, {
+									className: "w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2",
+									"aria-hidden": "true"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "text",
+									value: modSearch,
+									onChange: (e) => setModSearch(e.target.value),
+									placeholder: "ابحث عن اسم عضو...",
+									className: "w-full h-10 pr-10 pl-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+								})]
+							}),
+							savingModSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2 text-xs text-[var(--brand)] dark:text-teal-300 font-semibold",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+									className: "w-3.5 h-3.5 animate-spin",
+									"aria-hidden": "true"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "جاري حفظ التعديل..." })]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "divide-y divide-slate-200/80 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden",
+								children: filteredModMembers.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "p-6 text-center text-xs text-slate-500 dark:text-slate-400",
+									children: "لا يوجد أعضاء مطابقون للبحث (الرؤساء والمشرفون يملكون صلاحية كاملة تلقائياً)."
+								}) : filteredModMembers.map((member) => {
+									const talkAllowed = settings.mutedAll ? (settings.allowedUserIds ?? []).includes(member.id) : !(settings.mutedUserIds ?? []).includes(member.id);
+									const imagesAllowed = settings.imageMode === "selected" ? (settings.allowedImageUserIds ?? []).includes(member.id) : !(settings.deniedImageUserIds ?? []).includes(member.id);
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#111922]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-2.5 min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PersonAvatar, {
+												name: member.fullName,
+												size: "xs"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "min-w-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-sm font-semibold text-slate-900 dark:text-slate-100 truncate",
+													children: member.fullName
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-[11px] text-slate-500 dark:text-slate-400",
+													children: ROLE_LABELS[member.role]
+												})]
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-2 shrink-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												disabled: savingModSettings,
+												onClick: () => toggleMemberTalk(member.id),
+												className: `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors disabled:opacity-60 ${talkAllowed ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-700/70 text-emerald-800 dark:text-emerald-200" : "bg-red-50 dark:bg-red-950/60 border-red-200 dark:border-red-700/70 text-red-700 dark:text-red-300"}`,
+												children: [talkAllowed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, {
+													className: "w-3.5 h-3.5",
+													"aria-hidden": "true"
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, {
+													className: "w-3.5 h-3.5",
+													"aria-hidden": "true"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: talkAllowed ? "يتكلم" : "مكتوم" })]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												disabled: savingModSettings,
+												onClick: () => toggleMemberImage(member.id),
+												className: `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors disabled:opacity-60 ${imagesAllowed ? "bg-sky-50 dark:bg-sky-950/60 border-sky-200 dark:border-sky-700/70 text-sky-800 dark:text-sky-200" : "bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300"}`,
+												children: [imagesAllowed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImagePlus, {
+													className: "w-3.5 h-3.5",
+													"aria-hidden": "true"
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImageOff, {
+													className: "w-3.5 h-3.5",
+													"aria-hidden": "true"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: imagesAllowed ? "صور مسموحة" : "صور ممنوعة" })]
+											})]
+										})]
+									}, member.id);
+								})
+							})
+						]
+					})]
+				})
+			}),
+			isModerator && readByModalMessage && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				role: "dialog",
+				"aria-modal": "true",
+				"aria-label": "قائمة من قرأ الرسالة",
+				className: "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-backdrop-enter",
+				onClick: () => setReadByModalMsgId(null),
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					onClick: (e) => e.stopPropagation(),
+					className: "w-full max-w-md max-h-[80vh] flex flex-col bg-white dark:bg-[#111922] border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl overflow-hidden animate-modal-enter",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, {
+								className: "w-4 h-4 text-[var(--brand)] dark:text-teal-300",
+								"aria-hidden": "true"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
+								className: "text-base font-bold text-slate-900 dark:text-slate-100",
+								children: [
+									"من قرأ الرسالة (",
+									(readByModalMessage.readBy ?? []).length,
+									")"
+								]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => setReadByModalMsgId(null),
+							"aria-label": "إغلاق القائمة",
+							className: "min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+								className: "w-4 h-4",
+								"aria-hidden": "true"
+							})
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "p-4 overflow-y-auto flex-1 space-y-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3 truncate",
+							children: readByModalMessage.text || "رسالة تحتوي على صورة"
+						}), (readByModalMessage.readBy ?? []).length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "py-8 text-center text-sm text-slate-500 dark:text-slate-400",
+							children: "لم يُسجَّل أي قارئ لهذه الرسالة بعد."
+						}) : (readByModalMessage.readBy ?? []).map((reader) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2.5 min-w-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PersonAvatar, {
+									name: reader.fullName,
+									size: "xs"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-w-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "text-sm font-semibold text-slate-900 dark:text-slate-100 truncate",
+										children: reader.fullName
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "text-[11px] text-slate-500 dark:text-slate-400",
+										children: ROLE_LABELS[reader.role]
+									})]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0",
+								children: formatMessageTime$1(reader.readAt)
+							})]
+						}, reader.userId))]
+					})]
+				})
 			})
 		]
 	});
@@ -27536,7 +28172,9 @@ function generateSixDigitCode() {
 	return String(Math.floor(1e5 + Math.random() * 9e5));
 }
 function DirectoryView({ user, branch = "activity", users, groups = [], submissions, systemSettings = DEFAULT_SYSTEM_SETTINGS, onRefresh }) {
-	const isSystemBranch = branch === "system";
+	const isClinicBranch = branch === "clinic";
+	const isSystemBranch = branch === "system" || isClinicBranch;
+	const branchLabel = isClinicBranch ? "العيادة الصحية" : branch === "system" ? "فرع النظام" : "النشاط الطلابي";
 	const confirm = useConfirm();
 	const toast = useToast();
 	const [search, setSearch] = (0, import_react.useState)("");
@@ -27568,7 +28206,8 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 	const [editPoints, setEditPoints] = (0, import_react.useState)("0");
 	const [editActive, setEditActive] = (0, import_react.useState)(true);
 	const [editPerms, setEditPerms] = (0, import_react.useState)([]);
-	const canAccessDirectory = hasAllPermissions(user);
+	const availablePermissions = isClinicBranch ? CLINIC_BRANCH_PERMISSIONS : isSystemBranch ? SYSTEM_BRANCH_PERMISSIONS : ALL_PERMISSIONS;
+	const canAccessDirectory = canAccessDirectoryForBranch(user, branch);
 	const isSupremeActor = isSupremePresident(user);
 	const isTopCommand = canAccessDirectory;
 	const canManageDirectory = canAccessDirectory;
@@ -27739,7 +28378,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 		if (filteredUsers.length === 0) return;
 		printFilteredDirectoryPdf(filteredUsers, submissions, {
 			title: hasCustomMultiFilter ? "كشف الأفراد المصفّى بالرتب والأقسام" : "كشف الأفراد المصفّى المعتمد",
-			subtitle: filterSubtitleParts.length > 0 ? filterSubtitleParts.join(" · ") : isSystemBranch ? "بيان منسوبي فرع النظام المصفّى" : "بيان منسوبي النشاط الطلابي المصفّى",
+			subtitle: filterSubtitleParts.length > 0 ? filterSubtitleParts.join(" · ") : isSystemBranch ? `بيان منسوبي ${branchLabel} المصفّى` : "بيان منسوبي النشاط الطلابي المصفّى",
 			systemSettings
 		});
 	}
@@ -27774,8 +28413,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 		setShowCreateModal(true);
 	}
 	function getDefaultPermsForRole(targetRole) {
-		if (DEFAULT_ROLE_PERMISSIONS[targetRole]) return [...DEFAULT_ROLE_PERMISSIONS[targetRole]];
-		return isManagement(targetRole, systemSettings) ? [...ALL_PERMISSIONS] : [];
+		return (DEFAULT_ROLE_PERMISSIONS[targetRole] ? [...DEFAULT_ROLE_PERMISSIONS[targetRole]] : isManagement(targetRole, systemSettings) ? [...availablePermissions] : []).filter((p) => availablePermissions.includes(p));
 	}
 	function handleCreateUnitChange(nextUnit) {
 		setUnit(nextUnit);
@@ -27819,7 +28457,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 		setEditGrade(target.gradeOrDept || "");
 		setEditPoints(String(target.points ?? 0));
 		setEditActive(target.isActive);
-		setEditPerms(target.unit === "exempt" ? [...EXEMPT_PERMISSIONS] : getEffectivePermissions(target));
+		setEditPerms(!isSystemBranch && target.unit === "exempt" ? [...EXEMPT_PERMISSIONS] : getEffectivePermissions(target).filter((p) => availablePermissions.includes(p)));
 	}
 	function handleEditUnitChange(nextUnit) {
 		setEditUnit(nextUnit);
@@ -28021,7 +28659,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
 			icon: Lock,
 			title: "صلاحية مقيدة",
-			description: `الاطلاع على قسم «الأفراد والصلاحيات» متاح فقط لمن يمتلك جميع الصلاحيات الإدارية كاملة (${ALL_PERMISSIONS.length} صلاحية).`
+			description: isSystemBranch ? "الاطلاع على قسم «الأفراد والصلاحيات» متاح للرئيس المؤسس وأصحاب صلاحية إدارة الأفراد والصلاحيات فقط." : `الاطلاع على قسم «الأفراد والصلاحيات» متاح فقط لمن يمتلك جميع الصلاحيات الإدارية كاملة (${ALL_PERMISSIONS.length} صلاحية).`
 		})
 	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -28259,7 +28897,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 									id: "groups",
 									label: `المجموعات (${groups.length})`
 								}
-							].filter((f) => !isSystemBranch || f.id !== "groups").map((f) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							].filter((f) => !isSystemBranch || f.id !== "exempt").map((f) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
 								role: "tab",
 								"aria-selected": roleFilter === f.id,
@@ -28621,7 +29259,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 									const targetIsSupreme = isSupremePresident(item);
 									const canControlTarget = item.id !== user.id && !targetIsSupreme && (item.role !== "president" || isSupremeActor);
 									const rowEditable = canEditRow(item);
-									const activePermsCount = getEffectivePermissions(item).length;
+									const activePermsCount = getEffectivePermissions(item).filter((p) => availablePermissions.includes(p)).length;
 									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
 										className: "hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors",
 										children: [
@@ -28653,7 +29291,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 																children: [
 																	activePermsCount,
 																	"/",
-																	ALL_PERMISSIONS.length,
+																	availablePermissions.length,
 																	" صلاحيات"
 																]
 															})] })]
@@ -28862,7 +29500,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 								className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 									className: "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5",
-									children: isSystemBranch ? "رقم الجوال (اختياري في فرع النظام)" : createPhoneOptional ? "رقم الجوال (اختياري لأفراد ولجنة الإذاعة)" : "رقم الجوال (إجباري للواتساب)"
+									children: isSystemBranch ? `رقم الجوال (اختياري في ${branchLabel})` : createPhoneOptional ? "رقم الجوال (اختياري لأفراد ولجنة الإذاعة)" : "رقم الجوال (إجباري للواتساب)"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 									type: "tel",
 									required: !createPhoneOptional,
@@ -28980,10 +29618,10 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 												"الصلاحيات التفصيلية للحساب (",
 												createPerms.length,
 												"/",
-												ALL_PERMISSIONS.length,
+												availablePermissions.length,
 												")"
 											] })]
-										}), unit === "exempt" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										}), !isSystemBranch && unit === "exempt" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: "text-[11px] font-semibold text-amber-700 dark:text-amber-300",
 											children: "صلاحيات المستثنى ثابتة: التقارير (الشواهد) والإذاعة فقط"
 										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -28991,7 +29629,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 											children: [
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
-													onClick: () => setCreatePerms([...ALL_PERMISSIONS]),
+													onClick: () => setCreatePerms([...availablePermissions]),
 													className: "text-[var(--brand)] dark:text-teal-300 hover:underline cursor-pointer",
 													children: "تحديد الكل"
 												}),
@@ -29026,9 +29664,9 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "grid grid-cols-1 sm:grid-cols-2 gap-2",
-										children: ALL_PERMISSIONS.map((perm) => {
+										children: availablePermissions.map((perm) => {
 											const checked = createPerms.includes(perm);
-											const isLockedExempt = unit === "exempt";
+											const isLockedExempt = !isSystemBranch && unit === "exempt";
 											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
 												className: `flex items-start gap-2.5 p-3 rounded-xl border text-xs transition-colors ${isLockedExempt ? "cursor-not-allowed opacity-80" : "cursor-pointer"} ${checked ? "border-[var(--brand-border)] bg-[var(--brand-soft)] text-slate-900 dark:text-slate-100" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"}`,
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
@@ -29039,10 +29677,10 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 													className: "mt-0.5 accent-[#115e59]"
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 													className: "font-semibold",
-													children: PERMISSION_LABELS[perm].label
+													children: isClinicBranch && perm === "review_submissions" ? "تقديم طلاب العيادة" : PERMISSION_LABELS[perm].label
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 													className: "text-[11px] text-slate-500 dark:text-slate-400 mt-0.5",
-													children: PERMISSION_LABELS[perm].description
+													children: isClinicBranch && perm === "review_submissions" ? "اعتماد إنجازات ومتابعة شكاوي طلاب العيادة الصحية" : PERMISSION_LABELS[perm].description
 												})] })]
 											}, perm);
 										})
@@ -29295,10 +29933,10 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 													"التحكم الكامل بصلاحيات العضو (",
 													editPerms.length,
 													"/",
-													ALL_PERMISSIONS.length,
+													availablePermissions.length,
 													")"
 												] })]
-											}), editUnit === "exempt" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											}), !isSystemBranch && editUnit === "exempt" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												className: "text-[11px] font-semibold text-amber-700 dark:text-amber-300",
 												children: "صلاحيات المستثنى ثابتة: التقارير (الشواهد) والإذاعة فقط"
 											}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -29306,7 +29944,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 												children: [
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 														type: "button",
-														onClick: () => setEditPerms([...ALL_PERMISSIONS]),
+														onClick: () => setEditPerms([...availablePermissions]),
 														className: "text-[var(--brand)] dark:text-teal-300 hover:underline cursor-pointer",
 														children: "تحديد الكل"
 													}),
@@ -29344,9 +29982,9 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 											className: "grid grid-cols-1 sm:grid-cols-2 gap-2",
-											children: ALL_PERMISSIONS.map((perm) => {
+											children: availablePermissions.map((perm) => {
 												const checked = editPerms.includes(perm);
-												const isLockedExempt = editUnit === "exempt";
+												const isLockedExempt = !isSystemBranch && editUnit === "exempt";
 												return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
 													className: `flex items-start gap-2.5 p-3 rounded-xl border text-xs transition-colors ${isLockedExempt ? "cursor-not-allowed opacity-80" : "cursor-pointer"} ${checked ? "border-[var(--brand-border)] bg-[var(--brand-soft)] text-slate-900 dark:text-slate-100" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"}`,
 													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
@@ -29357,10 +29995,10 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 														className: "mt-0.5 accent-[#115e59]"
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 														className: "font-semibold",
-														children: PERMISSION_LABELS[perm].label
+														children: isClinicBranch && perm === "review_submissions" ? "تقديم طلاب العيادة" : PERMISSION_LABELS[perm].label
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 														className: "text-[11px] text-slate-500 dark:text-slate-400 mt-0.5",
-														children: PERMISSION_LABELS[perm].description
+														children: isClinicBranch && perm === "review_submissions" ? "اعتماد إنجازات ومتابعة شكاوي طلاب العيادة الصحية" : PERMISSION_LABELS[perm].description
 													})] })]
 												}, perm);
 											})
@@ -29392,6 +30030,423 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 		]
 	});
 }
+// src/components/DirectivesView.tsx
+function formatDirectiveDate(iso) {
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return "";
+	try {
+		return new Intl.DateTimeFormat("ar-SA", {
+			timeZone: "Asia/Riyadh",
+			year: "numeric",
+			month: "short",
+			day: "numeric",
+			hour: "2-digit",
+			minute: "2-digit"
+		}).format(parsed);
+	} catch {
+		return iso.slice(0, 16).replace("T", " ");
+	}
+}
+function DirectivesView({ user, branch, directives, systemSettings, loading = false, onDirectivesUpdated, onRefresh }) {
+	const confirm = useConfirm();
+	const toast = useToast();
+	const branchLabel = branch === "clinic" ? "العيادة الصحية" : "فرع النظام";
+	const canIssueDirective = hasPermission(user, "issue_directives");
+	const [filter, setFilter] = (0, import_react.useState)("all");
+	const [showModal, setShowModal] = (0, import_react.useState)(false);
+	const [title, setTitle] = (0, import_react.useState)("");
+	const [content, setContent] = (0, import_react.useState)("");
+	const [targetUnit, setTargetUnit] = (0, import_react.useState)("all");
+	const [priority, setPriority] = (0, import_react.useState)("normal");
+	const [saving, setSaving] = (0, import_react.useState)(false);
+	const [busyKey, setBusyKey] = (0, import_react.useState)(null);
+	const urgentCount = (0, import_react.useMemo)(() => directives.filter((d) => d.priority === "urgent").length, [directives]);
+	const unreadCount = (0, import_react.useMemo)(() => directives.filter((d) => !d.acknowledgedByIds.includes(user.id)).length, [directives, user.id]);
+	const visibleDirectives = (0, import_react.useMemo)(() => {
+		if (filter === "urgent") return directives.filter((d) => d.priority === "urgent");
+		if (filter === "unread") return directives.filter((d) => !d.acknowledgedByIds.includes(user.id));
+		return directives;
+	}, [
+		directives,
+		filter,
+		user.id
+	]);
+	async function handleCreate(e) {
+		e.preventDefault();
+		const cleanTitle = title.trim();
+		const cleanContent = content.trim();
+		if (!cleanTitle || !cleanContent) return;
+		setSaving(true);
+		try {
+			const res = await api.createDirective({
+				title: cleanTitle,
+				content: cleanContent,
+				targetUnit,
+				priority
+			});
+			if (onDirectivesUpdated) onDirectivesUpdated([res.directive, ...directives]);
+			setTitle("");
+			setContent("");
+			setTargetUnit("all");
+			setPriority("normal");
+			setShowModal(false);
+			toast.success("تم نشر التوجيه والتنبيه بنجاح");
+			onRefresh();
+		} catch (err) {
+			toast.error(getArabicErrorMessage(err, "تعذر نشر التوجيه"));
+		} finally {
+			setSaving(false);
+		}
+	}
+	async function handleAck(id) {
+		setBusyKey(`ack-${id}`);
+		try {
+			const res = await api.acknowledgeDirective(id);
+			if (onDirectivesUpdated) onDirectivesUpdated(directives.map((d) => d.id === id ? res.directive : d));
+			toast.success("تم تأكيد الاطلاع");
+			onRefresh();
+		} catch (err) {
+			toast.error(getArabicErrorMessage(err, "تعذر تأكيد الاطلاع"));
+		} finally {
+			setBusyKey(null);
+		}
+	}
+	async function handleDelete(dir) {
+		if (!await confirm({
+			title: "حذف التوجيه",
+			message: `هل أنت متأكد من حذف «${dir.title}» من سجل التوجيهات والتنبيهات في ${branchLabel}؟`,
+			confirmLabel: "نعم، حذف",
+			cancelLabel: "إلغاء",
+			tone: "danger"
+		})) return;
+		setBusyKey(`del-${dir.id}`);
+		try {
+			await api.deleteDirective(dir.id);
+			if (onDirectivesUpdated) onDirectivesUpdated(directives.filter((d) => d.id !== dir.id));
+			toast.success("تم حذف التوجيه بنجاح");
+			onRefresh();
+		} catch (err) {
+			toast.error(getArabicErrorMessage(err, "تعذر حذف التوجيه"));
+		} finally {
+			setBusyKey(null);
+		}
+	}
+	const filterTabs = [
+		{
+			id: "all",
+			label: "الكل",
+			count: directives.length
+		},
+		{
+			id: "urgent",
+			label: "عاجل",
+			count: urgentCount
+		},
+		{
+			id: "unread",
+			label: "غير مقروءة",
+			count: unreadCount
+		}
+	];
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-6",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "luxury-card rounded-2xl p-5 sm:p-6",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-col sm:flex-row sm:items-center justify-between gap-4",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-start gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "w-11 h-11 rounded-2xl bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand)] dark:text-teal-300 flex items-center justify-center shrink-0",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, {
+								className: "w-5 h-5",
+								"aria-hidden": "true"
+							})
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
+							className: "text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100",
+							children: ["التوجيهات والتنبيهات — ", branchLabel]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+							className: "text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1",
+							children: [
+								"التنبيهات والتوجيهات الرسمية الخاصة بـ ",
+								branchLabel,
+								" مع تأكيد الاطلاع ومتابعة المقروئية."
+							]
+						})] })]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2 shrink-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: onRefresh,
+							disabled: loading,
+							className: "touch-btn inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-[var(--brand-soft)] hover:border-[var(--brand-border)] text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-100 cursor-pointer disabled:opacity-60",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, {
+								className: `w-4 h-4 ${loading ? "animate-spin" : ""}`,
+								"aria-hidden": "true"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "تحديث" })]
+						}), canIssueDirective && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => setShowModal(true),
+							className: "touch-btn inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-xs sm:text-sm font-semibold cursor-pointer shadow-2xs",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, {
+								className: "w-4 h-4",
+								"aria-hidden": "true"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "إصدار توجيه جديد" })]
+						})]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 mt-5 overflow-x-auto",
+					role: "tablist",
+					children: filterTabs.map((tab) => {
+						const active = filter === tab.id;
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							role: "tab",
+							"aria-selected": active,
+							onClick: () => setFilter(tab.id),
+							className: `min-h-[42px] px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer border-b-2 transition-all -mb-px flex items-center gap-2 ${active ? "border-[var(--brand)] text-[var(--brand)] dark:text-teal-300" : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"}`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: tab.label }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "font-mono tabular-nums text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300",
+								children: tab.count
+							})]
+						}, tab.id);
+					})
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
+				className: "luxury-card rounded-2xl overflow-hidden",
+				children: visibleDirectives.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "p-6 sm:p-8",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
+						icon: Bell,
+						title: filter === "all" ? `لا توجد توجيهات في ${branchLabel} بعد` : filter === "urgent" ? "لا توجد تنبيهات عاجلة حالياً" : "لقد اطلعت على جميع التوجيهات",
+						description: filter === "all" ? "ستظهر هنا التوجيهات والتنبيهات الرسمية الموجهة للأقسام والأفراد داخل هذا الفرع فقط." : "جرّب اختيار تبويب آخر لعرض بقية التوجيهات المسجلة.",
+						actionLabel: filter === "all" && canIssueDirective ? "إصدار أول توجيه" : "عرض الكل",
+						actionIcon: filter === "all" && canIssueDirective ? Plus : void 0,
+						onAction: filter === "all" && canIssueDirective ? () => setShowModal(true) : () => setFilter("all"),
+						compact: true
+					})
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "divide-y divide-slate-200/70 dark:divide-slate-800/80",
+					children: visibleDirectives.map((dir) => {
+						const acked = dir.acknowledgedByIds.includes(user.id);
+						const ackBusy = busyKey === `ack-${dir.id}`;
+						const delBusy = busyKey === `del-${dir.id}`;
+						const targetLabel = dir.targetUnit === "all" ? "جميع الأقسام والأفراد" : getUnitLabel(dir.targetUnit, systemSettings);
+						const issuerRoleLabel = getRoleDisplayLabel(dir.issuedByRole, void 0, systemSettings);
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
+							className: "p-5 sm:p-6 space-y-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-col sm:flex-row sm:items-start justify-between gap-4",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-start gap-3 min-w-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PersonAvatar, {
+										name: dir.issuedByName,
+										size: "sm"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "min-w-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex flex-wrap items-center gap-2",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+													className: "text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100",
+													children: dir.title
+												}),
+												dir.priority === "urgent" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
+													tone: "danger",
+													label: "عاجل"
+												}),
+												!acked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
+													tone: "brand",
+													label: "جديد"
+												})
+											]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "text-xs text-slate-600 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+													dir.issuedByName,
+													" (",
+													issuerRoleLabel,
+													")"
+												] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													"aria-hidden": "true",
+													children: "·"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["إلى: ", targetLabel] }),
+												dir.createdAt && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													"aria-hidden": "true",
+													children: "·"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "tabular-nums",
+													children: formatDirectiveDate(dir.createdAt)
+												})] })
+											]
+										})]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-2 shrink-0 sm:self-start",
+									children: [
+										canIssueDirective && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold tabular-nums",
+											title: "عدد من أكدوا الاطلاع",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, {
+												className: "w-3.5 h-3.5 text-slate-500 dark:text-slate-400",
+												"aria-hidden": "true"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [dir.acknowledgedByIds.length, " اطلع"] })]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => void handleAck(dir.id),
+											disabled: acked || ackBusy,
+											className: `touch-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${acked ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border border-emerald-200/80 dark:border-emerald-800/70 cursor-default" : "border border-[var(--brand)] text-[var(--brand)] dark:text-teal-300 dark:border-teal-500 hover:bg-[var(--brand-soft)] cursor-pointer"}`,
+											children: [ackBusy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+												className: "w-3.5 h-3.5 animate-spin",
+												"aria-hidden": "true"
+											}) : acked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, {
+												className: "w-3.5 h-3.5",
+												"aria-hidden": "true"
+											}) : null, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: acked ? "تم الاطلاع" : "تأكيد الاطلاع" })]
+										}),
+										canIssueDirective && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											disabled: delBusy,
+											onClick: () => void handleDelete(dir),
+											"aria-label": `حذف توجيه ${dir.title}`,
+											className: "touch-btn w-10 h-10 inline-flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/50 cursor-pointer",
+											children: delBusy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+												className: "w-4 h-4 animate-spin",
+												"aria-hidden": "true"
+											}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, {
+												className: "w-4 h-4",
+												"aria-hidden": "true"
+											})
+										})
+									]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap sm:pr-11",
+								children: dir.content
+							})]
+						}, dir.id);
+					})
+				})
+			}),
+			showModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs sm:p-4 animate-backdrop-enter",
+				onClick: () => setShowModal(false),
+				role: "dialog",
+				"aria-modal": "true",
+				"aria-labelledby": "branch-directive-modal-title",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					onClick: (e) => e.stopPropagation(),
+					className: "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-modal-enter",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+							id: "branch-directive-modal-title",
+							className: "text-lg font-bold text-slate-900 dark:text-slate-100",
+							children: "إصدار توجيه أو تنبيه جديد"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"aria-label": "إغلاق نافذة التوجيه",
+							onClick: () => setShowModal(false),
+							className: "touch-btn w-10 h-10 inline-flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+								className: "w-5 h-5",
+								"aria-hidden": "true"
+							})
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+						onSubmit: handleCreate,
+						className: "space-y-4",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								htmlFor: "branch-dir-title",
+								className: "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5",
+								children: "العنوان"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								id: "branch-dir-title",
+								type: "text",
+								required: true,
+								value: title,
+								onChange: (e) => setTitle(e.target.value),
+								className: "w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:border-[var(--brand)]"
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-2 gap-3",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+									htmlFor: "branch-dir-target",
+									className: "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5",
+									children: "موجه إلى"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+									id: "branch-dir-target",
+									value: targetUnit,
+									onChange: (e) => setTargetUnit(e.target.value),
+									className: "w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "all",
+										children: "جميع الأقسام والأفراد"
+									}), systemSettings.unitDefinitions.filter((uDef) => uDef.key !== "command" && uDef.key !== "exempt").map((uDef) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: uDef.key,
+										children: uDef.label
+									}, uDef.key))]
+								})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+									htmlFor: "branch-dir-priority",
+									className: "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5",
+									children: "الأولوية"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+									id: "branch-dir-priority",
+									value: priority,
+									onChange: (e) => setPriority(e.target.value),
+									className: "w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "normal",
+										children: "اعتيادي"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "urgent",
+										children: "عاجل"
+									})]
+								})] })]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								htmlFor: "branch-dir-content",
+								className: "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5",
+								children: "نص التوجيه"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
+								id: "branch-dir-content",
+								required: true,
+								rows: 4,
+								value: content,
+								onChange: (e) => setContent(e.target.value),
+								className: "w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:border-[var(--brand)]"
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-end gap-2 pt-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setShowModal(false),
+									className: "touch-btn px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer",
+									children: "إلغاء"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "submit",
+									disabled: saving,
+									className: "touch-btn inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold cursor-pointer",
+									children: [saving && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+										className: "w-4 h-4 animate-spin",
+										"aria-hidden": "true"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: saving ? "جاري النشر..." : "نشر" })]
+								})]
+							})
+						]
+					})]
+				})
+			})
+		]
+	});
+}
 // src/components/LoginPortal.tsx
 function formatCountdown(totalSeconds) {
 	const safe = Math.max(0, Math.floor(totalSeconds));
@@ -29404,6 +30459,7 @@ function getInitialBranch() {
 	const params = new URLSearchParams(window.location.search);
 	const branchParam = params.get("branch");
 	if (branchParam === "system") return "system";
+	if (branchParam === "clinic") return "clinic";
 	if (branchParam === "activity") return "activity";
 	const portalParam = params.get("portal");
 	if (portalParam === "member" || portalParam === "management") return "activity";
@@ -29456,6 +30512,9 @@ function LoginPortal({ onSuccess }) {
 	}, [lockSeconds, maxAttempts]);
 	const isLocked = lockSeconds > 0;
 	const isSystemBranch = selectedBranch === "system";
+	const isClinicBranch = selectedBranch === "clinic";
+	const isSecondary = isSystemBranch || isClinicBranch;
+	const branchTitle = isClinicBranch ? "العيادة الصحية" : isSystemBranch ? "فرع النظام" : "منظومة النشاط الطلابي";
 	function chooseBranch(next) {
 		setSelectedBranch(next);
 		setCode("");
@@ -29472,8 +30531,7 @@ function LoginPortal({ onSuccess }) {
 		setLoading(true);
 		setErrorMessage(null);
 		try {
-			const effectivePortal = isSystemBranch ? "management" : portalType;
-			const data = await api.login(code, effectivePortal, selectedBranch);
+			const data = await api.login(code, portalType, selectedBranch);
 			setRemainingAttempts(maxAttempts);
 			setLockSeconds(0);
 			toast.success(`مرحباً ${data.user.fullName}`);
@@ -29494,12 +30552,12 @@ function LoginPortal({ onSuccess }) {
 		className: "min-h-screen islamic-pattern-light flex flex-col justify-between px-5 py-7 sm:px-10 lg:px-16",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
-				className: "max-w-5xl w-full mx-auto flex items-center justify-between gap-4 animate-section-enter",
+				className: "max-w-6xl w-full mx-auto flex items-center justify-between gap-4 animate-section-enter",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex items-center gap-3.5",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MinistryLogoBadge, { size: "md" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
 						className: "text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight",
-						children: "منظومة النشاط والنظام"
+						children: "منظومة النشاط والنظام والعيادة"
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						className: "text-xs text-slate-600 dark:text-slate-300 mt-0.5",
 						children: "اختر الفرع المناسب للدخول والمتابعة"
@@ -29507,7 +30565,7 @@ function LoginPortal({ onSuccess }) {
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThemeToggleButton, {})]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
-				className: "max-w-5xl w-full mx-auto my-8 sm:my-12 space-y-8 animate-section-enter stagger-1",
+				className: "max-w-6xl w-full mx-auto my-8 sm:my-12 space-y-8 animate-section-enter stagger-1",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "text-center max-w-2xl mx-auto space-y-2.5",
 					children: [
@@ -29525,76 +30583,112 @@ function LoginPortal({ onSuccess }) {
 						})
 					]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "grid grid-cols-1 md:grid-cols-2 gap-6",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						onClick: () => chooseBranch("activity"),
-						className: "group text-right bg-white/95 dark:bg-[#111922]/95 backdrop-blur-xs border border-slate-200/90 dark:border-slate-700/80 hover:border-[var(--brand)] dark:hover:border-teal-400 rounded-3xl p-7 sm:p-8 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-6 cursor-pointer",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "space-y-4",
+					className: "grid grid-cols-1 md:grid-cols-3 gap-6",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => chooseBranch("activity"),
+							className: "group text-right bg-white/95 dark:bg-[#111922]/95 backdrop-blur-xs border border-slate-200/90 dark:border-slate-700/80 hover:border-[var(--brand)] dark:hover:border-teal-400 rounded-3xl p-7 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-6 cursor-pointer",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-3",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "w-13 h-13 rounded-2xl bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand)] dark:text-teal-300 flex items-center justify-center",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, {
-										className: "w-6 h-6",
-										"aria-hidden": "true"
-									})
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 text-xs font-semibold text-emerald-900 dark:text-emerald-200",
-									children: "الفرع الرئيسي"
+								className: "space-y-4",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-3",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "w-13 h-13 rounded-2xl bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand)] dark:text-teal-300 flex items-center justify-center",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, {
+											className: "w-6 h-6",
+											"aria-hidden": "true"
+										})
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 text-xs font-semibold text-emerald-900 dark:text-emerald-200",
+										children: "الفرع الرئيسي"
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									className: "text-2xl font-bold text-slate-900 dark:text-slate-100",
+									children: "النشاط الطلابي"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed",
+									children: "المنظومة الكاملة لإدارة القيادة، الأنشطة، الإذاعة المدرسية، فرق الإذاعة، المجموعات، النقاط والتقارير."
+								})] })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pt-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-sm font-bold text-[var(--brand)] dark:text-teal-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "الدخول إلى النشاط الطلابي" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, {
+									className: "w-4 h-4 rotate-180 transition-transform group-hover:-translate-x-1",
+									"aria-hidden": "true"
 								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-								className: "text-2xl font-bold text-slate-900 dark:text-slate-100",
-								children: "النشاط الطلابي"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-								className: "text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed",
-								children: "المنظومة الكاملة لإدارة القيادة، الأنشطة، الإذاعة المدرسية، فرق الإذاعة، المجموعات، النقاط والتقارير."
-							})] })]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "pt-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-sm font-bold text-[var(--brand)] dark:text-teal-300",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "الدخول إلى النشاط الطلابي" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, {
-								className: "w-4 h-4 rotate-180 transition-transform group-hover:-translate-x-1",
-								"aria-hidden": "true"
 							})]
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						onClick: () => chooseBranch("system"),
-						className: "group text-right bg-white/95 dark:bg-[#111922]/95 backdrop-blur-xs border border-slate-200/90 dark:border-slate-700/80 hover:border-amber-500 dark:hover:border-amber-400 rounded-3xl p-7 sm:p-8 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-6 cursor-pointer",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "space-y-4",
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => chooseBranch("system"),
+							className: "group text-right bg-white/95 dark:bg-[#111922]/95 backdrop-blur-xs border border-slate-200/90 dark:border-slate-700/80 hover:border-amber-500 dark:hover:border-amber-400 rounded-3xl p-7 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-6 cursor-pointer",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-3",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "w-13 h-13 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[#8a6510] dark:text-amber-300 flex items-center justify-center",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, {
-										className: "w-6 h-6",
-										"aria-hidden": "true"
-									})
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-xs font-semibold text-amber-900 dark:text-amber-200",
-									children: "فرع مستقل"
+								className: "space-y-4",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-3",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "w-13 h-13 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[#8a6510] dark:text-amber-300 flex items-center justify-center",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, {
+											className: "w-6 h-6",
+											"aria-hidden": "true"
+										})
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-xs font-semibold text-amber-900 dark:text-amber-200",
+										children: "فرع مستقل"
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									className: "text-2xl font-bold text-slate-900 dark:text-slate-100",
+									children: "النظام"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed",
+									children: "فرع مستقل يضم اللوحة الرئيسية، الأفراد والصلاحيات، المجموعات، الدردشة العامة، وسجل التدقيق."
+								})] })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pt-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-sm font-bold text-[#8a6510] dark:text-amber-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "الدخول إلى فرع النظام" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, {
+									className: "w-4 h-4 rotate-180 transition-transform group-hover:-translate-x-1",
+									"aria-hidden": "true"
 								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-								className: "text-2xl font-bold text-slate-900 dark:text-slate-100",
-								children: "النظام"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-								className: "text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed",
-								children: "فرع مخصّص ومستقل يحتوي على قسم «الأفراد والصلاحيات» فقط، بإدارة الرئيس المؤسس عبدالرحمن نسيم."
-							})] })]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "pt-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-sm font-bold text-[#8a6510] dark:text-amber-300",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "الدخول إلى فرع النظام" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, {
-								className: "w-4 h-4 rotate-180 transition-transform group-hover:-translate-x-1",
-								"aria-hidden": "true"
 							})]
-						})]
-					})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => chooseBranch("clinic"),
+							className: "group text-right bg-white/95 dark:bg-[#111922]/95 backdrop-blur-xs border border-slate-200/90 dark:border-slate-700/80 hover:border-rose-500 dark:hover:border-rose-400 rounded-3xl p-7 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-6 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-4",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-3",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "w-13 h-13 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 flex items-center justify-center",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HeartPulse, {
+											className: "w-6 h-6",
+											"aria-hidden": "true"
+										})
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-xs font-semibold text-rose-900 dark:text-rose-200",
+										children: "فرع مستقل"
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									className: "text-2xl font-bold text-slate-900 dark:text-slate-100",
+									children: "العيادة الصحية"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed",
+									children: "فرع مستقل للعيادة الصحية يضم الأفراد والصلاحيات، المجموعات، الدردشة العامة، سجل التدقيق، الإنجازات وتقديمها والشكاوي."
+								})] })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pt-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-sm font-bold text-rose-700 dark:text-rose-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "الدخول إلى العيادة الصحية" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, {
+									className: "w-4 h-4 rotate-180 transition-transform group-hover:-translate-x-1",
+									"aria-hidden": "true"
+								})]
+							})]
+						})
+					]
 				})]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("footer", {
-				className: "max-w-5xl w-full mx-auto text-center sm:text-right text-xs text-slate-600 dark:text-slate-300",
+				className: "max-w-6xl w-full mx-auto text-center sm:text-right text-xs text-slate-600 dark:text-slate-300",
 				children: "وزارة التعليم · العام الدراسي ١٤٤٨هـ"
 			})
 		]
@@ -29616,10 +30710,10 @@ function LoginPortal({ onSuccess }) {
 							className: "flex items-center gap-3.5",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MinistryLogoBadge, { size: "md" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
 								className: "text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight",
-								children: isSystemBranch ? "فرع النظام" : "منظومة النشاط الطلابي"
+								children: branchTitle
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 								className: "text-xs text-slate-600 dark:text-slate-300 mt-0.5",
-								children: isSystemBranch ? "بوابة الأفراد والصلاحيات" : "البوابة الموحدة للإدارة والأفراد واللجان"
+								children: isSecondary ? "البوابة الموحدة للإدارة والأفراد" : "البوابة الموحدة للإدارة والأفراد واللجان"
 							})] })]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex items-center gap-2",
@@ -29645,21 +30739,21 @@ function LoginPortal({ onSuccess }) {
 										className: "flex items-center justify-between gap-3 mb-3",
 										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-semibold text-[#78550a] dark:text-amber-300",
-											children: isSystemBranch ? "فرع النظام · الدخول بالرمز المعتمد" : "الدخول بالرمز المعتمد"
+											children: isClinicBranch ? "العيادة الصحية · الدخول بالرمز المعتمد" : isSystemBranch ? "فرع النظام · الدخول بالرمز المعتمد" : "الدخول بالرمز المعتمد"
 										})
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 										className: "text-2xl font-bold text-slate-900 dark:text-slate-100 mb-2",
-										children: isSystemBranch ? "تسجيل الدخول إلى فرع النظام" : "تسجيل الدخول إلى المنظومة"
+										children: isClinicBranch ? "تسجيل الدخول إلى العيادة الصحية" : isSystemBranch ? "تسجيل الدخول إلى فرع النظام" : "تسجيل الدخول إلى المنظومة"
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 										className: "text-sm text-slate-600 dark:text-slate-300 leading-relaxed",
-										children: isSystemBranch ? "أدخل رمز الدخول المعتمد للوصول إلى قسم الأفراد والصلاحيات داخل فرع النظام." : "أدخل رمز الدخول الخاص بك للوصول إلى صلاحياتك داخل منظومة النشاط الطلابي."
+										children: isClinicBranch ? "اختر نوع الدخول ثم أدخل رمز الدخول المعتمد للوصول إلى العيادة الصحية والإنجازات والشكاوي والمجموعات والدردشة العامة." : isSystemBranch ? "اختر نوع الدخول ثم أدخل رمز الدخول المعتمد للوصول إلى اللوحة الرئيسية والمجموعات والدردشة العامة داخل فرع النظام." : "أدخل رمز الدخول الخاص بك للوصول إلى صلاحياتك داخل منظومة النشاط الطلابي."
 									})
 								]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GoldDivider, { className: "mb-6" }),
-							!isSystemBranch && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "grid grid-cols-2 gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl mb-6",
 								role: "tablist",
 								"aria-label": "اختيار نوع بوابة الدخول",
@@ -29694,7 +30788,7 @@ function LoginPortal({ onSuccess }) {
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 											htmlFor: "access-code",
 											className: "block text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2",
-											children: isSystemBranch ? "رمز الدخول المعتمد" : portalType === "management" ? "رمز الدخول الإداري" : "رمز الطالب / الفرد"
+											children: portalType === "management" ? "رمز الدخول الإداري" : "رمز الطالب / الفرد"
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "relative",
@@ -29786,12 +30880,12 @@ function LoginPortal({ onSuccess }) {
 										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyRound, {
 											className: "w-5 h-5",
 											"aria-hidden": "true"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isLocked ? `الرجاء الانتظار (${formatCountdown(lockSeconds)})` : loading ? "جاري التحقق من الرمز..." : isSystemBranch ? "دخول إلى فرع النظام" : portalType === "management" ? "دخول بوابة الإدارة" : "دخول بوابة الأفراد" })]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isLocked ? `الرجاء الانتظار (${formatCountdown(lockSeconds)})` : loading ? "جاري التحقق من الرمز..." : isClinicBranch ? "دخول إلى العيادة الصحية" : isSystemBranch ? "دخول إلى فرع النظام" : portalType === "management" ? "دخول بوابة الإدارة" : "دخول بوابة الأفراد" })]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 										id: "login-portal-hint",
 										className: "pt-4 border-t border-slate-200/80 dark:border-slate-800 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed",
-										children: isSystemBranch ? "يحتوي فرع النظام على قسم «الأفراد والصلاحيات» فقط، ويبدأ بحساب الرئيس المؤسس عبدالرحمن نسيم." : portalType === "management" ? "الدخول الإداري متاح لأصحاب الرموز المعتمدة فقط (رئيس النشاط، النائب، الضباط)." : "تُضاف حسابات الطلاب والأفراد وتُصدر رموز دخولهم من قِبل الإدارة فقط عبر لوحة الأفراد والصلاحيات."
+										children: isClinicBranch ? portalType === "management" ? "الدخول الإداري متاح للرئيس المؤسس عبدالرحمن نسيم والإدارة المعتمدة داخل العيادة الصحية." : "تُضاف حسابات الأفراد وتُصدر رموز دخولهم من قِبل الإدارة عبر قسم الأفراد والصلاحيات في العيادة الصحية." : isSystemBranch ? portalType === "management" ? "الدخول الإداري متاح للرئيس المؤسس عبدالرحمن نسيم والإدارة المعتمدة داخل فرع النظام." : "تُضاف حسابات الأفراد وتُصدر رموز دخولهم من قِبل الإدارة عبر قسم الأفراد والصلاحيات في فرع النظام." : portalType === "management" ? "الدخول الإداري متاح لأصحاب الرموز المعتمدة فقط (رئيس النشاط، النائب، الضباط)." : "تُضاف حسابات الطلاب والأفراد وتُصدر رموز دخولهم من قِبل الإدارة فقط عبر لوحة الأفراد والصلاحيات."
 									})
 								]
 							})
@@ -29799,7 +30893,7 @@ function LoginPortal({ onSuccess }) {
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						className: "text-xs text-slate-600 dark:text-slate-300",
-						children: isSystemBranch ? "فرع النظام: الرئيس المؤسس عبدالرحمن نسيم · الأفراد والصلاحيات" : "الهيكل التنظيمي: الرئيس · النائب · الضباط · النشاط الأول · النشاط الثاني · الإذاعة · الأفراد"
+						children: isClinicBranch ? "العيادة الصحية: الرئيسية · المجموعات · الدردشة · الإنجازات · الشكاوي · الأفراد" : isSystemBranch ? "فرع النظام: اللوحة الرئيسية · المجموعات · الدردشة العامة · الأفراد والصلاحيات" : "الهيكل التنظيمي: الرئيس · النائب · الضباط · النشاط الأول · النشاط الثاني · الإذاعة · الأفراد"
 					})
 				]
 			}),
@@ -29808,7 +30902,7 @@ function LoginPortal({ onSuccess }) {
 				children: [
 					!heroImgFailed && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
 						src: "/src/assets/images/portal_hero_scene_1794824065167.jpg",
-						alt: isSystemBranch ? "فرع النظام - الإدارة والصلاحيات" : "قاعة النشاط الطلابي المركزية",
+						alt: isClinicBranch ? "العيادة الصحية - الإدارة والإنجازات والشكاوي" : isSystemBranch ? "فرع النظام - الإدارة والصلاحيات" : "قاعة النشاط الطلابي المركزية",
 						referrerPolicy: "no-referrer",
 						onError: () => setHeroImgFailed(true),
 						className: "absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-luminosity"
@@ -29822,7 +30916,7 @@ function LoginPortal({ onSuccess }) {
 								children: "وزارة التعليم"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								className: "text-sm font-bold text-white mt-0.5",
-								children: isSystemBranch ? "فرع النظام المستقل" : "الإدارة العامة للنشاط الطلابي"
+								children: isClinicBranch ? "العيادة الصحية المستقلة" : isSystemBranch ? "فرع النظام المستقل" : "الإدارة العامة للنشاط الطلابي"
 							})] })]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "px-3 py-1 rounded-full bg-white/10 border border-[var(--accent)]/45 text-xs font-medium text-amber-200",
@@ -29836,14 +30930,14 @@ function LoginPortal({ onSuccess }) {
 								className: "max-w-lg space-y-3",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 									className: "text-3xl font-bold leading-snug text-white",
-									children: isSystemBranch ? "إدارة مستقلة للأفراد والصلاحيات داخل فرع النظام" : "إدارة موحدة للقيادة، الأنشطة، الانضباط، والإذاعات الطلابية"
+									children: isClinicBranch ? "منصة العيادة الصحية لإدارة الأفراد والإنجازات والشكاوي" : isSystemBranch ? "إدارة مستقلة للأفراد والصلاحيات داخل فرع النظام" : "إدارة موحدة للقيادة، الأنشطة، الانضباط، والإذاعات الطلابية"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 									className: "text-sm text-slate-100/90 leading-relaxed",
-									children: isSystemBranch ? "بيئة نظيفة ومعزولة تماماً مخصّصة لإدارة الأفراد وتوزيع الصلاحيات وإصدار رموز الدخول بإشراف الرئيس المؤسس عبدالرحمن نسيم." : "منصة تشغيلية متكاملة تربط قرارات الرئيس والنائب بالرقابة الميدانية للضباط وبرامج النشاط الأول والثاني وجدول الإذاعات الصباحية."
+									children: isClinicBranch ? "بيئة مستقلة مخصّصة لإدارة شؤون العيادة الصحية والأفراد والمجموعات والدردشة العامة واستقبال الإنجازات والشكاوي بإشراف الرئيس المؤسس عبدالرحمن نسيم." : isSystemBranch ? "بيئة نظيفة ومعزولة تماماً مخصّصة لإدارة الأفراد وتوزيع الصلاحيات وإصدار رموز الدخول بإشراف الرئيس المؤسس عبدالرحمن نسيم." : "منصة تشغيلية متكاملة تربط قرارات الرئيس والنائب بالرقابة الميدانية للضباط وبرامج النشاط الأول والثاني وجدول الإذاعات الصباحية."
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GoldDivider, { className: "opacity-70" }),
-							isSystemBranch ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							isSecondary ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "grid grid-cols-2 gap-4 pt-2",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: "text-xs text-amber-200/90 mb-1",
@@ -29856,7 +30950,7 @@ function LoginPortal({ onSuccess }) {
 									children: "الأقسام المفعّلة"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: "text-sm font-semibold text-white",
-									children: "الأفراد والصلاحيات فقط"
+									children: isClinicBranch ? "الرئيسية · المجموعات · الدردشة · الإنجازات · الشكاوي" : "الرئيسية · المجموعات · الدردشة · الأفراد"
 								})] })]
 							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "grid grid-cols-3 gap-4 pt-2",
@@ -29934,7 +31028,8 @@ function evaluateWeeklyLimitClient(items) {
 		nextAvailableDate: null
 	};
 }
-function MemberPortalView({ section, user, submissions, initiatives = [], complaints, suggestions, directives, disciplineLogs, certificates, warnings = [], broadcastParticipationState = null, systemSettings = DEFAULT_SYSTEM_SETTINGS, loading = false, onNavigate, onRefresh }) {
+function MemberPortalView({ branch = "activity", section, user, submissions, initiatives = [], complaints, suggestions, directives, disciplineLogs, certificates, warnings = [], broadcastParticipationState = null, systemSettings = DEFAULT_SYSTEM_SETTINGS, loading = false, onNavigate, onRefresh }) {
+	const isClinicBranch = branch === "clinic";
 	const initiativeCategories = systemSettings.initiativeCategories.length > 0 ? systemSettings.initiativeCategories : DEFAULT_SYSTEM_SETTINGS.initiativeCategories;
 	const achPointsMap = {
 		broadcast: systemSettings.broadcastAchievementPoints,
@@ -29948,12 +31043,12 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 	const initInputRef = (0, import_react.useRef)(null);
 	const compInputRef = (0, import_react.useRef)(null);
 	const sugInputRef = (0, import_react.useRef)(null);
-	const defaultMemberUnit = user.unit === "command" || user.unit === "exempt" ? "activity_1" : user.unit;
-	const [achCategory, setAchCategory] = (0, import_react.useState)("broadcast");
+	const defaultMemberUnit = isClinicBranch ? user.unit : user.unit === "command" || user.unit === "exempt" ? "activity_1" : user.unit;
+	const [achCategory, setAchCategory] = (0, import_react.useState)(isClinicBranch ? "custom" : "broadcast");
 	const [achBroadcastBranch, setAchBroadcastBranch] = (0, import_react.useState)("مقدمة");
 	const [achOrgBranch, setAchOrgBranch] = (0, import_react.useState)("طابور");
 	const [achTitle, setAchTitle] = (0, import_react.useState)("");
-	const [achUnit, setAchUnit] = (0, import_react.useState)("broadcast");
+	const [achUnit, setAchUnit] = (0, import_react.useState)(isClinicBranch ? user.unit : "broadcast");
 	const [achDate, setAchDate] = (0, import_react.useState)((/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
 	const [achDetails, setAchDetails] = (0, import_react.useState)("");
 	const [initTitle, setInitTitle] = (0, import_react.useState)("");
@@ -29989,8 +31084,8 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 	const myBadges = user.badges || [];
 	const suggestionWeekly = evaluateWeeklyLimitClient(suggestions.filter((s) => s.studentId === user.id));
 	const initiativeWeekly = evaluateWeeklyLimitClient(initiatives.filter((i) => i.studentId === user.id));
-	const resolvedAchTitle = achCategory === "broadcast" ? `الإذاعة - ${achBroadcastBranch}` : achCategory === "organization" ? `تنظيم - ${achOrgBranch}` : achTitle.trim();
-	const achAutoPoints = achPointsMap[achCategory];
+	const resolvedAchTitle = isClinicBranch ? achTitle.trim() : achCategory === "broadcast" ? `الإذاعة - ${achBroadcastBranch}` : achCategory === "organization" ? `تنظيم - ${achOrgBranch}` : achTitle.trim();
+	const achAutoPoints = isClinicBranch ? 0 : achPointsMap[achCategory];
 	(0, import_react.useEffect)(() => {
 		if (!initiativeCategories.includes(initCategory) && initiativeCategories[0]) setInitCategory(initiativeCategories[0]);
 	}, [initiativeCategories, initCategory]);
@@ -30012,8 +31107,8 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 		}
 		if (!await confirm({
 			title: "تأكيد رفع الإنجاز",
-			message: "هل تريد رفع هذا الإنجاز للإدارة لمراجعته واحتساب نقاطه؟",
-			detail: `الإنجاز: ${resolvedAchTitle} · القسم: ${getUnitLabel(achUnit, systemSettings)} · الدرجات: ${achAutoPoints} درجات · التاريخ: ${achDate}`,
+			message: isClinicBranch ? "هل تريد رفع هذا الإنجاز لإدارة العيادة الصحية لمراجعته واعتماده؟" : "هل تريد رفع هذا الإنجاز للإدارة لمراجعته واحتساب نقاطه؟",
+			detail: isClinicBranch ? `الإنجاز: ${resolvedAchTitle} · القسم: ${getUnitLabel(achUnit, systemSettings)} · التاريخ: ${achDate}` : `الإنجاز: ${resolvedAchTitle} · القسم: ${getUnitLabel(achUnit, systemSettings)} · الدرجات: ${achAutoPoints} درجات · التاريخ: ${achDate}`,
 			confirmLabel: "نعم، رفع الإنجاز"
 		})) return;
 		setSaving(true);
@@ -30026,7 +31121,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 			});
 			setAchTitle("");
 			setAchDetails("");
-			toast.success("تم رفع إنجازك بنجاح! ستقوم الإدارة بمراجعته ومنحك النقاط.");
+			toast.success(isClinicBranch ? "تم رفع إنجازك بنجاح! ستقوم إدارة العيادة الصحية بمراجعته." : "تم رفع إنجازك بنجاح! ستقوم الإدارة بمراجعته ومنحك النقاط.");
 			onRefresh();
 		} catch (err) {
 			toast.error(getArabicErrorMessage(err, "تعذر إرسال الإنجاز"));
@@ -30038,8 +31133,8 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 		e.preventDefault();
 		if (!await confirm({
 			title: "تأكيد إرسال الشكوى",
-			message: "هل أنت متأكد من إرسال هذه الشكوى إلى الإدارة؟ ستصل بسرية للمراجعة.",
-			detail: `الطالب المعني: ${targetStudentName.trim()} · السبب: ${compReason.trim()}`,
+			message: isClinicBranch ? "هل أنت متأكد من إرسال هذه الشكوى إلى إدارة العيادة الصحية؟ ستصل بسرية للمراجعة." : "هل أنت متأكد من إرسال هذه الشكوى إلى الإدارة؟ ستصل بسرية للمراجعة.",
+			detail: `${isClinicBranch ? "المعني" : "الطالب المعني"}: ${targetStudentName.trim()} · السبب: ${compReason.trim()}`,
 			confirmLabel: "نعم، إرسال الشكوى",
 			tone: "amber"
 		})) return;
@@ -31716,7 +32811,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 				children: "تقديم إنجاز جديد"
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 				className: "text-sm text-slate-600 dark:text-slate-300 mt-0.5",
-				children: "اختر نوع الإنجاز (الإذاعة أو التنظيم أو كتابة يدوياً) ليرتفع للإدارة وتحتسب درجاته تلقائياً عند الاعتماد"
+				children: isClinicBranch ? "ارفع إنجازاتك ومشاركاتك في العيادة الصحية لتتم مراجعتها واعتمادها من الإدارة" : "اختر نوع الإنجاز (الإذاعة أو التنظيم أو كتابة يدوياً) ليرتفع للإدارة وتحتسب درجاته تلقائياً عند الاعتماد"
 			})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
@@ -31734,7 +32829,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 						onSubmit: handleSubmitAchievement,
 						className: "space-y-4",
 						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							!isClinicBranch && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 								className: "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2",
 								children: "نوع الإنجاز"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -31763,7 +32858,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 									}, opt.key);
 								})
 							})] }),
-							achCategory === "broadcast" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							!isClinicBranch && achCategory === "broadcast" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 									className: "block text-xs font-semibold text-slate-700 dark:text-slate-300",
@@ -31780,7 +32875,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 									})
 								})]
 							}),
-							achCategory === "organization" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							!isClinicBranch && achCategory === "organization" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 									className: "block text-xs font-semibold text-slate-700 dark:text-slate-300",
@@ -31797,10 +32892,10 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 									})
 								})]
 							}),
-							achCategory === "custom" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							(isClinicBranch || achCategory === "custom") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 								htmlFor: "ach-title",
 								className: "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5",
-								children: "عنوان الإنجاز (كتابة يدوياً) *"
+								children: isClinicBranch ? "عنوان الإنجاز *" : "عنوان الإنجاز (كتابة يدوياً) *"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 								id: "ach-title",
 								ref: achInputRef,
@@ -31808,7 +32903,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 								required: true,
 								value: achTitle,
 								onChange: (e) => setAchTitle(e.target.value),
-								placeholder: "اكتب الإنجاز الذي قمت به يدوياً...",
+								placeholder: "اكتب الإنجاز الذي قمت به...",
 								className: "w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:border-[var(--brand)]"
 							})] }),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -31822,7 +32917,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 									value: achUnit,
 									onChange: (e) => setAchUnit(e.target.value),
 									className: "w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm",
-									children: systemSettings.unitDefinitions.filter((uDef) => uDef.key !== "command" && uDef.key !== "exempt").map((uDef) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									children: systemSettings.unitDefinitions.filter((uDef) => isClinicBranch || uDef.key !== "command" && uDef.key !== "exempt").map((uDef) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
 										value: uDef.key,
 										children: uDef.label
 									}, uDef.key))
@@ -31839,7 +32934,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 									className: "w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-mono"
 								})] })]
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							!isClinicBranch && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 								htmlFor: "ach-points",
 								className: "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5",
 								children: "الدرجات (تلقائياً)"
@@ -31904,10 +32999,13 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
 							icon: Award,
 							title: "لا توجد طلبات إنجاز بعد",
-							description: "ابدأ برفع أول إنجاز لك لاحتساب نقاطك ورفع ترتيبك في لوحة الشرف.",
+							description: isClinicBranch ? "ابدأ برفع أول إنجاز لك لتراجعه إدارة العيادة الصحية وتوثّقه." : "ابدأ برفع أول إنجاز لك لاحتساب نقاطك ورفع ترتيبك في لوحة الشرف.",
 							actionLabel: "ابدأ برفع أول إنجاز",
 							actionIcon: Plus,
-							onAction: () => handleSelectAchCategory("custom"),
+							onAction: () => {
+								if (!isClinicBranch) handleSelectAchCategory("custom");
+								else window.setTimeout(() => achInputRef.current?.focus(), 0);
+							},
 							compact: true
 						})
 					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -31924,7 +33022,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 											children: sub.title
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
 											tone: SUBMISSION_STATUS_META[sub.status].tone,
-											label: `${SUBMISSION_STATUS_META[sub.status].label}${sub.status === "approved" ? ` (+${sub.awardedPoints} نقطة)` : ""}`
+											label: `${SUBMISSION_STATUS_META[sub.status].label}${!isClinicBranch && sub.status === "approved" ? ` (+${sub.awardedPoints} نقطة)` : ""}`
 										})]
 									}),
 									sub.details && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
@@ -31943,7 +33041,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 												className: "font-mono tabular-nums",
 												children: sub.activityDate
 											}),
-											sub.status === "pending" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											!isClinicBranch && sub.status === "pending" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												"aria-hidden": "true",
 												children: "·"
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
@@ -31974,7 +33072,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 			children: "تقديم شكوى"
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 			className: "text-sm text-slate-600 dark:text-slate-300 mt-0.5",
-			children: "إذا واجهت مشكلة مع أحد الطلاب، يمكنك إرسال شكوى واضحة لتصل مباشرة إلى الإدارة بسرية"
+			children: isClinicBranch ? "يمكنك إرسال بلاغ أو شكوى واضحة لتصل مباشرة إلى إدارة العيادة الصحية بسرية" : "إذا واجهت مشكلة مع أحد الطلاب، يمكنك إرسال شكوى واضحة لتصل مباشرة إلى الإدارة بسرية"
 		})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start",
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
@@ -31995,7 +33093,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 							htmlFor: "comp-target",
 							className: "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5",
-							children: "اسم الطالب المشتكى عليه"
+							children: isClinicBranch ? "اسم الشخص أو الجهة المشتكى عليها" : "اسم الطالب المشتكى عليه"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 							id: "comp-target",
 							ref: compInputRef,
@@ -32003,7 +33101,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 							required: true,
 							value: targetStudentName,
 							onChange: (e) => setTargetStudentName(e.target.value),
-							placeholder: "اكتب اسم الطالب",
+							placeholder: isClinicBranch ? "اكتب الاسم أو الجهة" : "اكتب اسم الطالب",
 							className: "w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:border-[var(--brand)]"
 						})] }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
@@ -32016,7 +33114,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 							required: true,
 							value: compReason,
 							onChange: (e) => setCompReason(e.target.value),
-							placeholder: "مثال: مخالفة في النشاط / تصرف غير لائق",
+							placeholder: isClinicBranch ? "مثال: تأخر في المتابعة / ملاحظة إدارية" : "مثال: مخالفة في النشاط / تصرف غير لائق",
 							className: "w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:border-[var(--brand)]"
 						})] }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
@@ -32055,7 +33153,7 @@ function MemberPortalView({ section, user, submissions, initiatives = [], compla
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
 						icon: MessageSquareWarning,
 						title: "لا توجد شكاوى مرسلة بعد",
-						description: "كل ما ترسله يصل بسرية تامة إلى قيادة النشاط للمعالجة والمتابعة.",
+						description: isClinicBranch ? "كل ما ترسله يصل بسرية تامة إلى إدارة العيادة الصحية للمعالجة والمتابعة." : "كل ما ترسله يصل بسرية تامة إلى قيادة النشاط للمعالجة والمتابعة.",
 						actionLabel: "تقديم شكوى جديدة",
 						actionIcon: Plus,
 						onAction: () => compInputRef.current?.focus(),
@@ -32245,6 +33343,12 @@ var MANAGEMENT_NAV = [
 		label: "لوحة القيادة",
 		subtitle: "الملخص والتوجيهات",
 		icon: LayoutDashboard
+	},
+	{
+		id: "directives",
+		label: "التوجيهات والتنبيهات",
+		subtitle: "التنبيهات الرسمية وتأكيد الاطلاع",
+		icon: Bell
 	},
 	{
 		id: "leaderboard",
@@ -32456,7 +33560,9 @@ var MEMBER_NAV = [
 function Sidebar({ user, branch = "activity", activeSection, systemSettings = DEFAULT_SYSTEM_SETTINGS, onSelect, onLogout }) {
 	const confirm = useConfirm();
 	const isSystemBranch = branch === "system";
-	const canSeeDirectory = hasAllPermissions(user);
+	const isClinicBranch = branch === "clinic";
+	const isSecondary = isSystemBranch || isClinicBranch;
+	const canSeeDirectory = isSecondary ? canAccessDirectoryForBranch(user, branch) : hasAllPermissions(user);
 	const canSeeBroadcasts = hasPermission(user, "manage_broadcasts") || hasPermission(user, "manage_broadcast_attendance");
 	const canSeeBroadcastTeams = hasPermission(user, "manage_broadcast_teams");
 	const canSeePoints = hasPermission(user, "manage_discipline");
@@ -32472,11 +33578,25 @@ function Sidebar({ user, branch = "activity", activeSection, systemSettings = DE
 	const canSeeLeaderboard = (mgmt || hasPermission(user, "view_leaderboard") || hasPermission(user, "award_badges")) && !exemptRestricted && !broadcastRestricted;
 	const isFounder = isSupremePresident(user);
 	const roleLabel = getRoleDisplayLabel(user.role, user.unit, systemSettings);
-	const items = isSystemBranch ? MANAGEMENT_NAV.filter((item) => {
+	const items = isClinicBranch ? [
+		MANAGEMENT_NAV.find((i) => i.id === "overview"),
+		MANAGEMENT_NAV.find((i) => i.id === "directives"),
+		MANAGEMENT_NAV.find((i) => i.id === "groups"),
+		MANAGEMENT_NAV.find((i) => i.id === "chat"),
+		...!mgmt ? [MEMBER_NAV.find((i) => i.id === "member_achievements")] : [],
+		...!mgmt ? [MEMBER_NAV.find((i) => i.id === "member_complaints")] : [],
+		...canSeeSubmissions ? [MANAGEMENT_NAV.find((i) => i.id === "submissions")] : [],
+		...canSeeDirectory ? [MANAGEMENT_NAV.find((i) => i.id === "directory")] : [],
+		...canSeeAuditLogs ? [MANAGEMENT_NAV.find((i) => i.id === "audit_logs")] : [],
+		...isFounder ? [MANAGEMENT_NAV.find((i) => i.id === "settings")] : []
+	] : isSystemBranch ? MANAGEMENT_NAV.filter((item) => {
+		if (item.id === "overview" || item.id === "directives" || item.id === "groups" || item.id === "chat") return true;
 		if (item.id === "directory") return canSeeDirectory;
+		if (item.id === "audit_logs") return canSeeAuditLogs;
 		if (item.id === "settings") return isFounder;
 		return false;
 	}) : (mgmt ? MANAGEMENT_NAV : MEMBER_NAV).filter((item) => {
+		if (item.id === "directives") return false;
 		if (item.id === "leaderboard") return canSeeLeaderboard;
 		if (exemptRestricted && (item.id === "groups" || item.id === "chat" || item.id === "monitoring" || item.id === "member_achievements" || item.id === "member_initiatives" || item.id === "member_complaints" || item.id === "member_suggestions")) return false;
 		if (broadcastRestricted && (item.id === "groups" || item.id === "chat" || item.id === "member_achievements" || item.id === "member_initiatives" || item.id === "member_complaints" || item.id === "member_suggestions")) return false;
@@ -32499,7 +33619,7 @@ function Sidebar({ user, branch = "activity", activeSection, systemSettings = DE
 	async function requestLogout() {
 		if (await confirm({
 			title: "تأكيد تسجيل الخروج",
-			message: isSystemBranch ? "هل أنت متأكد من تسجيل الخروج من فرع النظام؟" : "هل أنت متأكد من تسجيل الخروج من منظومة النشاط الطلابي؟",
+			message: isClinicBranch ? "هل أنت متأكد من تسجيل الخروج من العيادة الصحية؟" : isSystemBranch ? "هل أنت متأكد من تسجيل الخروج من فرع النظام؟" : "هل أنت متأكد من تسجيل الخروج من منظومة النشاط الطلابي؟",
 			detail: `الحساب الحالي: ${user.fullName} · ${roleLabel}`,
 			confirmLabel: "نعم، تسجيل الخروج",
 			cancelLabel: "البقاء في المنظومة",
@@ -32518,10 +33638,10 @@ function Sidebar({ user, branch = "activity", activeSection, systemSettings = DE
 						className: "min-w-0",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "text-sm font-bold text-white truncate font-display",
-							children: isSystemBranch ? "فرع النظام" : "النشاط الطلابي"
+							children: isClinicBranch ? "العيادة الصحية" : isSystemBranch ? "فرع النظام" : "النشاط الطلابي"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "text-xs text-amber-200/90 truncate mt-0.5",
-							children: isSystemBranch ? isFounder ? "الأفراد والإعدادات" : "الأفراد والصلاحيات" : mgmt ? "بوابة الإدارة والقيادة" : "بوابة الطالب المشارك"
+							children: isSecondary ? mgmt ? "بوابة الإدارة والقيادة" : "بوابة الأفراد" : mgmt ? "بوابة الإدارة والقيادة" : "بوابة الطالب المشارك"
 						})]
 					})]
 				}),
@@ -32550,10 +33670,10 @@ function Sidebar({ user, branch = "activity", activeSection, systemSettings = DE
 									className: "min-w-0 flex-1",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "text-sm font-semibold leading-tight truncate",
-										children: item.label
+										children: isSecondary && item.id === "overview" ? "اللوحة الرئيسية" : isClinicBranch && item.id === "submissions" ? "تقديم طلاب العيادة" : isClinicBranch && item.id === "member_complaints" ? "تقديم شكوى" : item.label
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: `text-[11px] truncate mt-0.5 ${active ? "text-white/85" : "text-slate-400"}`,
-										children: isSystemBranch && item.id === "settings" ? "الرتب والأقسام والتعديل" : item.id === "member_stats" && broadcastRestricted ? "إذاعتي وتوجيهات الإدارة" : item.id === "member_stats" && exemptRestricted ? "ملفي وتوجيهاتي" : item.subtitle
+										children: isSecondary && item.id === "overview" ? isClinicBranch ? "ملخص العيادة الصحية والوصول السريع" : "ملخص فرع النظام والوصول السريع" : isSecondary && item.id === "groups" ? "تقسيم الأعضاء ومهام المجموعات" : isSecondary && item.id === "settings" ? "الرتب والأقسام والتعديل" : isClinicBranch && item.id === "submissions" ? "اعتماد إنجازات وشكاوي طلاب العيادة" : isClinicBranch && item.id === "member_complaints" ? "إرسال بلاغ أو شكوى للإدارة" : isClinicBranch && item.id === "member_achievements" ? "ارفع إنجازك للإدارة للمراجعة" : item.id === "member_stats" && broadcastRestricted ? "إذاعتي وتوجيهات الإدارة" : item.id === "member_stats" && exemptRestricted ? "ملفي وتوجيهاتي" : item.subtitle
 									})]
 								})
 							]
@@ -32611,6 +33731,7 @@ function Sidebar({ user, branch = "activity", activeSection, systemSettings = DE
 // src/components/MobileBottomNav.tsx
 var SHORT_LABELS = {
 	overview: "الرئيسية",
+	directives: "التوجيهات",
 	leaderboard: "الترتيب",
 	points: "النقاط",
 	groups: "المجموعات",
@@ -32636,7 +33757,9 @@ function MobileBottomNav({ user, branch = "activity", activeSection, systemSetti
 	const confirm = useConfirm();
 	const [moreOpen, setMoreOpen] = (0, import_react.useState)(false);
 	const isSystemBranch = branch === "system";
-	const canSeeDirectory = hasAllPermissions(user);
+	const isClinicBranch = branch === "clinic";
+	const isSecondary = isSystemBranch || isClinicBranch;
+	const canSeeDirectory = isSecondary ? canAccessDirectoryForBranch(user, branch) : hasAllPermissions(user);
 	const canSeeBroadcasts = hasPermission(user, "manage_broadcasts") || hasPermission(user, "manage_broadcast_attendance");
 	const canSeeBroadcastTeams = hasPermission(user, "manage_broadcast_teams");
 	const canSeePoints = hasPermission(user, "manage_discipline");
@@ -32652,11 +33775,25 @@ function MobileBottomNav({ user, branch = "activity", activeSection, systemSetti
 	const canSeeLeaderboard = (mgmt || hasPermission(user, "view_leaderboard") || hasPermission(user, "award_badges")) && !exemptRestricted && !broadcastRestricted;
 	const isFounder = isSupremePresident(user);
 	const roleLabel = getRoleDisplayLabel(user.role, user.unit, systemSettings);
-	const items = isSystemBranch ? MANAGEMENT_NAV.filter((item) => {
+	const items = isClinicBranch ? [
+		MANAGEMENT_NAV.find((i) => i.id === "overview"),
+		MANAGEMENT_NAV.find((i) => i.id === "directives"),
+		MANAGEMENT_NAV.find((i) => i.id === "groups"),
+		MANAGEMENT_NAV.find((i) => i.id === "chat"),
+		...!mgmt ? [MEMBER_NAV.find((i) => i.id === "member_achievements")] : [],
+		...!mgmt ? [MEMBER_NAV.find((i) => i.id === "member_complaints")] : [],
+		...canSeeSubmissions ? [MANAGEMENT_NAV.find((i) => i.id === "submissions")] : [],
+		...canSeeDirectory ? [MANAGEMENT_NAV.find((i) => i.id === "directory")] : [],
+		...canSeeAuditLogs ? [MANAGEMENT_NAV.find((i) => i.id === "audit_logs")] : [],
+		...isFounder ? [MANAGEMENT_NAV.find((i) => i.id === "settings")] : []
+	] : isSystemBranch ? MANAGEMENT_NAV.filter((item) => {
+		if (item.id === "overview" || item.id === "directives" || item.id === "groups" || item.id === "chat") return true;
 		if (item.id === "directory") return canSeeDirectory;
+		if (item.id === "audit_logs") return canSeeAuditLogs;
 		if (item.id === "settings") return isFounder;
 		return false;
 	}) : (mgmt ? MANAGEMENT_NAV : MEMBER_NAV).filter((item) => {
+		if (item.id === "directives") return false;
 		if (item.id === "leaderboard") return canSeeLeaderboard;
 		if (exemptRestricted && (item.id === "groups" || item.id === "chat" || item.id === "monitoring" || item.id === "member_achievements" || item.id === "member_initiatives" || item.id === "member_complaints" || item.id === "member_suggestions")) return false;
 		if (broadcastRestricted && (item.id === "groups" || item.id === "chat" || item.id === "member_achievements" || item.id === "member_initiatives" || item.id === "member_complaints" || item.id === "member_suggestions")) return false;
@@ -32676,7 +33813,22 @@ function MobileBottomNav({ user, branch = "activity", activeSection, systemSetti
 		if (item.id === "audit_logs") return canSeeAuditLogs;
 		return true;
 	});
-	const primaryItems = (isSystemBranch ? [...canSeeDirectory ? ["directory"] : [], ...isFounder ? ["settings"] : []] : mgmt ? [
+	const primaryItems = (isClinicBranch ? mgmt ? [
+		"overview",
+		"directives",
+		"chat",
+		...canSeeSubmissions ? ["submissions"] : ["groups"]
+	] : [
+		"overview",
+		"chat",
+		"member_achievements",
+		"member_complaints"
+	] : isSystemBranch ? [
+		"overview",
+		"groups",
+		"chat",
+		...canSeeDirectory ? ["directory"] : isFounder ? ["settings"] : []
+	] : mgmt ? [
 		"overview",
 		"leaderboard",
 		"chat",
@@ -32709,7 +33861,7 @@ function MobileBottomNav({ user, branch = "activity", activeSection, systemSetti
 		setMoreOpen(false);
 		if (await confirm({
 			title: "تأكيد تسجيل الخروج",
-			message: isSystemBranch ? "هل أنت متأكد من تسجيل الخروج من فرع النظام؟" : "هل أنت متأكد من تسجيل الخروج من منظومة النشاط الطلابي؟",
+			message: isClinicBranch ? "هل أنت متأكد من تسجيل الخروج من العيادة الصحية؟" : isSystemBranch ? "هل أنت متأكد من تسجيل الخروج من فرع النظام؟" : "هل أنت متأكد من تسجيل الخروج من منظومة النشاط الطلابي؟",
 			detail: `الحساب الحالي: ${user.fullName} · ${roleLabel}`,
 			confirmLabel: "نعم، تسجيل الخروج",
 			cancelLabel: "البقاء في المنظومة",
@@ -32720,7 +33872,7 @@ function MobileBottomNav({ user, branch = "activity", activeSection, systemSetti
 		"aria-label": "شريط التنقل السفلي للجوال",
 		className: "lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0e151d]/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_-4px_24px_-6px_rgba(0,0,0,0.6)] no-print",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: `grid items-center h-16 px-1 ${isSystemBranch ? primaryItems.length >= 2 ? "grid-cols-3" : primaryItems.length === 1 ? "grid-cols-2" : "grid-cols-1" : "grid-cols-5"}`,
+			className: `grid items-center h-16 px-1 ${primaryItems.length >= 4 ? "grid-cols-5" : primaryItems.length === 3 ? "grid-cols-4" : "grid-cols-3"}`,
 			children: [primaryItems.map((item) => {
 				const Icon = item.icon;
 				const active = activeSection === item.id;
@@ -32806,7 +33958,7 @@ function MobileBottomNav({ user, branch = "activity", activeSection, systemSetti
 										"aria-hidden": "true",
 										children: "·"
 									}),
-									isSystemBranch || exemptRestricted || broadcastRestricted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									isSecondary || exemptRestricted || broadcastRestricted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 										className: "font-mono tabular-nums",
 										children: user.memberCode
 									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
@@ -32852,10 +34004,10 @@ function MobileBottomNav({ user, branch = "activity", activeSection, systemSetti
 									className: "min-w-0 flex-1",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "text-sm font-bold truncate",
-										children: item.label
+										children: isSecondary && item.id === "overview" ? "اللوحة الرئيسية" : isClinicBranch && item.id === "submissions" ? "تقديم طلاب العيادة" : isClinicBranch && item.id === "member_complaints" ? "تقديم شكوى" : item.label
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: `text-xs truncate ${active ? "text-white/85" : "text-slate-600 dark:text-slate-300"}`,
-										children: isSystemBranch && item.id === "settings" ? "الرتب والأقسام والتعديل" : item.id === "member_stats" && broadcastRestricted ? "إذاعتي وتوجيهات الإدارة" : item.id === "member_stats" && exemptRestricted ? "ملفي وتوجيهاتي" : item.subtitle
+										children: isSecondary && item.id === "overview" ? isClinicBranch ? "ملخص العيادة الصحية والوصول السريع" : "ملخص فرع النظام والوصول السريع" : isSecondary && item.id === "groups" ? "تقسيم الأعضاء ومهام المجموعات" : isSecondary && item.id === "settings" ? "الرتب والأقسام والتعديل" : isClinicBranch && item.id === "submissions" ? "اعتماد إنجازات وشكاوي طلاب العيادة" : isClinicBranch && item.id === "member_complaints" ? "إرسال بلاغ أو شكوى للإدارة" : isClinicBranch && item.id === "member_achievements" ? "ارفع إنجازك للإدارة للمراجعة" : item.id === "member_stats" && broadcastRestricted ? "إذاعتي وتوجيهات الإدارة" : item.id === "member_stats" && exemptRestricted ? "ملفي وتوجيهاتي" : item.subtitle
 									})]
 								})]
 							}, item.id);
@@ -36116,7 +37268,9 @@ function EditableListCard({ title, subtitle, items, defaultItems, addPlaceholder
 	});
 }
 function SettingsView({ user, branch = "activity", settings, users = [], onSettingsUpdated, onRefresh }) {
-	const isSystemBranch = branch === "system";
+	const isClinicBranch = branch === "clinic";
+	const isSystemBranch = branch === "system" || isClinicBranch;
+	const branchLabel = isClinicBranch ? "العيادة الصحية" : "فرع النظام";
 	const toast = useToast();
 	const confirm = useConfirm();
 	const { theme, setTheme, accentTheme, setAccentTheme, density, setDensity, resetAppearance } = useTheme();
@@ -36174,7 +37328,7 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 		hasFullAccess,
 		isFounder
 	]);
-	const [activeTab, setActiveTab] = (0, import_react.useState)(() => branch === "system" ? "units_roles" : "appearance");
+	const [activeTab, setActiveTab] = (0, import_react.useState)(() => branch === "system" || branch === "clinic" ? "units_roles" : "appearance");
 	const [draft, setDraft] = (0, import_react.useState)(settings);
 	const [saving, setSaving] = (0, import_react.useState)(false);
 	const [newUnitLabel, setNewUnitLabel] = (0, import_react.useState)("");
@@ -36424,7 +37578,7 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 		if (isSystemBranch && !isFounder) return;
 		if (!await confirm({
 			title: isSystemBranch ? "استعادة الرتب والأقسام الافتراضية" : "استعادة جميع الإعدادات الافتراضية",
-			message: isSystemBranch ? "هل تريد إعادة جميع الأقسام والرتب في فرع النظام إلى القيم الافتراضية الأصلية؟" : "هل تريد إعادة جميع أقسام الإذاعة والتقارير والمنفذين والنقاط إلى القيم الافتراضية الأصلية؟",
+			message: isSystemBranch ? `هل تريد إعادة جميع الأقسام والرتب في ${branchLabel} إلى القيم الافتراضية الأصلية؟` : "هل تريد إعادة جميع أقسام الإذاعة والتقارير والمنفذين والنقاط إلى القيم الافتراضية الأصلية؟",
 			confirmLabel: "نعم، استعادة الافتراضي",
 			cancelLabel: "إلغاء",
 			tone: "amber"
@@ -36470,8 +37624,8 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 		className: "luxury-card p-6",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
 			icon: Lock,
-			title: "إعدادات فرع النظام حصرية للرئيس المؤسس",
-			description: "لا يمكن تعديل الرتب والأقسام في فرع النظام إلا عبر حساب الرئيس المؤسس عبدالرحمن نسيم."
+			title: `إعدادات ${branchLabel} حصرية للرئيس المؤسس`,
+			description: `لا يمكن تعديل الرتب والأقسام في ${branchLabel} إلا عبر حساب الرئيس المؤسس عبدالرحمن نسيم.`
 		})
 	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -36484,7 +37638,7 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 					children: isSystemBranch ? "إعدادات الرتب والأقسام" : "الإعدادات وتخصيص المنظومة"
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "text-sm text-slate-600 dark:text-slate-300 mt-0.5",
-					children: isSystemBranch ? "إضافة وتعديل وترتيب الأقسام واللجان والرتب والصفات في فرع النظام (حصري للرئيس المؤسس)" : canManageSystem ? "تعديل وضع العرض والألوان، وإدارة أقسام الإذاعة والتقارير والمنفذين والضوابط العامة" : "تخصيص وضع العرض (الفاتح / الداكن) وطابع الألوان وكثافة الواجهة"
+					children: isSystemBranch ? `إضافة وتعديل وترتيب الأقسام واللجان والرتب والصفات في ${branchLabel} (حصري للرئيس المؤسس)` : canManageSystem ? "تعديل وضع العرض والألوان، وإدارة أقسام الإذاعة والتقارير والمنفذين والضوابط العامة" : "تخصيص وضع العرض (الفاتح / الداكن) وطابع الألوان وكثافة الواجهة"
 				})] }), canManageSystem && activeTab !== "appearance" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex flex-wrap items-center gap-2 shrink-0",
 					children: [
@@ -38223,9 +39377,12 @@ function shuffleArray(items) {
 	}
 	return arr;
 }
-function StudentGroupsView({ user, groups, roster, systemSettings = DEFAULT_SYSTEM_SETTINGS, loading = false, onGroupsUpdated, onRefresh }) {
+function StudentGroupsView({ user, branch = "activity", groups, roster, systemSettings = DEFAULT_SYSTEM_SETTINGS, loading = false, onGroupsUpdated, onRefresh }) {
 	const toast = useToast();
 	const confirm = useConfirm();
+	const isClinicBranch = branch === "clinic";
+	const isSystemBranch = branch === "system" || isClinicBranch;
+	const branchLabel = isClinicBranch ? "العيادة الصحية" : "فرع النظام";
 	const canManage = canManageGroups(user);
 	const [search, setSearch] = (0, import_react.useState)("");
 	const [filterMode, setFilterMode] = (0, import_react.useState)("all");
@@ -38245,8 +39402,8 @@ function StudentGroupsView({ user, groups, roster, systemSettings = DEFAULT_SYST
 	const [autoSplitMode, setAutoSplitMode] = (0, import_react.useState)("by_count");
 	const [autoCountValue, setAutoCountValue] = (0, import_react.useState)(4);
 	const [autoSizeValue, setAutoSizeValue] = (0, import_react.useState)(5);
-	const [autoStrategy, setAutoStrategy] = (0, import_react.useState)("balanced_points");
-	const [autoLeaderMode, setAutoLeaderMode] = (0, import_react.useState)("highest_points");
+	const [autoStrategy, setAutoStrategy] = (0, import_react.useState)(isSystemBranch ? "random" : "balanced_points");
+	const [autoLeaderMode, setAutoLeaderMode] = (0, import_react.useState)(isSystemBranch ? "none" : "highest_points");
 	const [autoPrefix, setAutoPrefix] = (0, import_react.useState)("المجموعة");
 	const [autoReplace, setAutoReplace] = (0, import_react.useState)(true);
 	const [autoPreview, setAutoPreview] = (0, import_react.useState)([]);
@@ -38270,7 +39427,7 @@ function StudentGroupsView({ user, groups, roster, systemSettings = DEFAULT_SYST
 		savingGroup,
 		savingAuto
 	]);
-	const isPointsRestricted = (member) => isExemptUnit(member) || isBroadcastRestrictedMember(member, systemSettings);
+	const isPointsRestricted = (member) => isSystemBranch || isExemptUnit(member) || isBroadcastRestrictedMember(member, systemSettings);
 	const activeStudents = (0, import_react.useMemo)(() => roster.filter((m) => !isManagement(m.role, systemSettings) && m.isActive).sort((a, b) => a.fullName.localeCompare(b.fullName, "ar")), [roster, systemSettings]);
 	const memberById = (0, import_react.useMemo)(() => {
 		const map = /* @__PURE__ */ new Map();
@@ -38473,12 +39630,14 @@ function StudentGroupsView({ user, groups, roster, systemSettings = DEFAULT_SYST
 		setAutoSplitMode("by_count");
 		setAutoCountValue(defaultCount);
 		setAutoSizeValue(4);
-		setAutoStrategy("balanced_points");
-		setAutoLeaderMode("highest_points");
+		const defaultStrategy = isSystemBranch ? "random" : "balanced_points";
+		const defaultLeader = isSystemBranch ? "none" : "highest_points";
+		setAutoStrategy(defaultStrategy);
+		setAutoLeaderMode(defaultLeader);
 		setAutoPrefix("المجموعة");
 		setAutoReplace(initialReplace);
 		setAutoOpen(true);
-		buildAutoPreview(initialScope, "by_count", defaultCount, 4, "balanced_points", "highest_points", "المجموعة", initialReplace);
+		buildAutoPreview(initialScope, "by_count", defaultCount, 4, defaultStrategy, defaultLeader, "المجموعة", initialReplace);
 	}
 	function refreshAutoPreview(overrides) {
 		buildAutoPreview(overrides?.scope ?? autoScope, overrides?.splitMode ?? autoSplitMode, overrides?.countVal ?? autoCountValue, overrides?.sizeVal ?? autoSizeValue, overrides?.strategy ?? autoStrategy, overrides?.leaderMode ?? autoLeaderMode, overrides?.prefix ?? autoPrefix, overrides?.replaceExisting ?? autoReplace);
@@ -38563,10 +39722,10 @@ function StudentGroupsView({ user, groups, roster, systemSettings = DEFAULT_SYST
 				className: "flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 no-print",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 					className: "text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100",
-					children: "مجموعات الطلاب وقادة الفرق"
+					children: isSystemBranch ? `مجموعات ${branchLabel} وقادة الفرق` : "مجموعات الطلاب وقادة الفرق"
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "text-sm text-slate-600 dark:text-slate-300 mt-1",
-					children: canManage ? "قسّم طلاب النشاط يدوياً أو تلقائياً إلى مجموعات متوازنة، وعيّن قائداً لكل مجموعة في أي وقت." : "استعرض مجموعتك الحالية، قائد مجموعتك، وأسماء زملائك المشاركين في النشاط."
+					children: canManage ? isSystemBranch ? `قسّم أعضاء ${branchLabel} يدوياً أو تلقائياً إلى مجموعات منظمة، وعيّن قائداً ومهاماً لكل مجموعة.` : "قسّم طلاب النشاط يدوياً أو تلقائياً إلى مجموعات متوازنة، وعيّن قائداً لكل مجموعة في أي وقت." : "استعرض مجموعتك الحالية، قائد مجموعتك، وأسماء الأعضاء المشاركين فيها."
 				})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex flex-wrap items-center gap-2",
 					children: [groups.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -39537,7 +40696,7 @@ function StudentGroupsView({ user, groups, roster, systemSettings = DEFAULT_SYST
 												refreshAutoPreview({ strategy: nextStrategy });
 											},
 											className: "w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm cursor-pointer",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+											children: [!isSystemBranch && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
 												value: "balanced_points",
 												children: "توازن النقاط والخبرات"
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
@@ -39557,7 +40716,7 @@ function StudentGroupsView({ user, groups, roster, systemSettings = DEFAULT_SYST
 											},
 											className: "w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm cursor-pointer",
 											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+												!isSystemBranch && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
 													value: "highest_points",
 													children: "الأعلى نقاطاً تلقائياً"
 												}),
@@ -42069,7 +43228,8 @@ function StudentWheelView({ user, users, systemSettings = DEFAULT_SYSTEM_SETTING
 	});
 }
 // src/components/SubmissionsAdminView.tsx
-function SubmissionsAdminView({ submissions, initiatives = [], complaints, suggestions, systemSettings = DEFAULT_SYSTEM_SETTINGS, loading = false, onRefresh }) {
+function SubmissionsAdminView({ branch = "activity", submissions, initiatives = [], complaints, suggestions, systemSettings = DEFAULT_SYSTEM_SETTINGS, loading = false, onRefresh }) {
+	const isClinicBranch = branch === "clinic";
 	const defaultInitiativePoints = systemSettings.initiativeDefaultPoints ?? DEFAULT_SYSTEM_SETTINGS.initiativeDefaultPoints;
 	function resolveAchievementDefaultPoints(sub) {
 		return getAchievementDefaultPoints(sub, systemSettings);
@@ -42090,12 +43250,12 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 	const newSuggestionsCount = suggestions.filter((s) => s.status === "new").length;
 	async function handleReviewAchievement(sub, decision) {
 		const defaultPts = resolveAchievementDefaultPoints(sub);
-		const pts = Number(pointsById[sub.id] ?? String(defaultPts));
+		const pts = isClinicBranch ? 0 : Number(pointsById[sub.id] ?? String(defaultPts));
 		if (!await confirm({
-			title: decision === "approved" ? "تأكيد قبول الإنجاز ومنح النقاط" : "تأكيد رفض الإنجاز",
-			message: decision === "approved" ? `هل أنت متأكد من اعتماد إنجاز الطالب «${sub.studentName}» وإضافة ${pts} نقطة لرصيده؟` : `هل أنت متأكد من رفض إنجاز الطالب «${sub.studentName}»؟`,
+			title: decision === "approved" ? isClinicBranch ? "تأكيد اعتماد الإنجاز" : "تأكيد قبول الإنجاز ومنح النقاط" : "تأكيد رفض الإنجاز",
+			message: decision === "approved" ? isClinicBranch ? `هل أنت متأكد من اعتماد إنجاز «${sub.studentName}»؟` : `هل أنت متأكد من اعتماد إنجاز الطالب «${sub.studentName}» وإضافة ${pts} نقطة لرصيده؟` : `هل أنت متأكد من رفض إنجاز «${sub.studentName}»؟`,
 			detail: `الإنجاز: ${sub.title}`,
-			confirmLabel: decision === "approved" ? `نعم، اعتماد ومنح ${pts} نقطة` : "نعم، رفض الإنجاز",
+			confirmLabel: decision === "approved" ? isClinicBranch ? "نعم، اعتماد الإنجاز" : `نعم، اعتماد ومنح ${pts} نقطة` : "نعم، رفض الإنجاز",
 			tone: decision === "approved" ? "primary" : "danger"
 		})) return;
 		setBusyId(sub.id);
@@ -42103,10 +43263,10 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 			const note = noteById[sub.id] ?? "";
 			await api.reviewSubmission(sub.id, {
 				decision,
-				awardedPoints: decision === "approved" ? pts : 0,
+				awardedPoints: !isClinicBranch && decision === "approved" ? pts : 0,
 				adminNote: note
 			});
-			toast.success(decision === "approved" ? `تم قبول الإنجاز وإضافة ${pts} نقطة` : "تم رفض الإنجاز");
+			toast.success(decision === "approved" ? isClinicBranch ? "تم اعتماد الإنجاز بنجاح" : `تم قبول الإنجاز وإضافة ${pts} نقطة` : "تم رفض الإنجاز");
 			onRefresh();
 		} catch (err) {
 			toast.error(getArabicErrorMessage(err, "تعذر مراجعة الإنجاز"));
@@ -42224,7 +43384,13 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 			setBusyInitId(null);
 		}
 	}
-	const tabs = [
+	const tabs = isClinicBranch ? [{
+		id: "achievements",
+		label: `الإنجازات (${pendingCount > 0 ? `${pendingCount} جديدة` : submissions.length})`
+	}, {
+		id: "complaints",
+		label: `الشكاوي (${openComplaintsCount > 0 ? `${openComplaintsCount} مفتوحة` : complaints.length})`
+	}] : [
 		{
 			id: "achievements",
 			label: `الإنجازات (${pendingCount > 0 ? `${pendingCount} جديدة` : submissions.length})`
@@ -42249,10 +43415,10 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 			className: "space-y-4",
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 				className: "text-xl font-bold text-slate-900 dark:text-slate-100",
-				children: "تقديم طلاب النشاط"
+				children: isClinicBranch ? "تقديم طلاب العيادة" : "تقديم طلاب النشاط"
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 				className: "text-sm text-slate-600 dark:text-slate-300 mt-0.5",
-				children: "اعتماد إنجازات الطلاب ومنحهم النقاط حسب تقييم الإدارة، ومراجعة الشكاوى والاقتراحات"
+				children: isClinicBranch ? "اعتماد أو رفض إنجازات العيادة الصحية ومتابعة الشكاوي والرد عليها" : "اعتماد إنجازات الطلاب ومنحهم النقاط حسب تقييم الإدارة، ومراجعة الشكاوى والاقتراحات"
 			})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 overflow-x-auto",
 				role: "tablist",
@@ -42279,7 +43445,7 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
 							icon: Award,
 							title: "لا توجد طلبات إنجاز بعد",
-							description: "عندما يرفع الطلاب إنجازاتهم من بوابة الأفراد ستظهر هنا للمراجعة ومنح النقاط.",
+							description: isClinicBranch ? "عندما يرفع أعضاء العيادة الصحية إنجازاتهم ستظهر هنا للمراجعة والاعتماد." : "عندما يرفع الطلاب إنجازاتهم من بوابة الأفراد ستظهر هنا للمراجعة ومنح النقاط.",
 							actionLabel: "تحديث الطلبات",
 							actionIcon: RefreshCw,
 							onAction: onRefresh
@@ -42303,7 +43469,7 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 												children: sub.title
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
 												tone: SUBMISSION_STATUS_META[sub.status].tone,
-												label: `${SUBMISSION_STATUS_META[sub.status].label}${sub.status === "approved" ? ` (+${sub.awardedPoints} نقطة)` : ""}`
+												label: `${SUBMISSION_STATUS_META[sub.status].label}${!isClinicBranch && sub.status === "approved" ? ` (+${sub.awardedPoints} نقطة)` : ""}`
 											})]
 										}),
 										sub.details && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
@@ -42341,7 +43507,7 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 							}), sub.status === "pending" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0",
 								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									!isClinicBranch && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "flex items-center gap-2",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 											htmlFor: `pts-${sub.id}`,
@@ -42362,13 +43528,13 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 										type: "text",
-										"aria-label": `ملاحظة للطالب ${sub.studentName}`,
+										"aria-label": `ملاحظة لـ ${sub.studentName}`,
 										value: noteById[sub.id] ?? "",
 										onChange: (e) => setNoteById((prev) => ({
 											...prev,
 											[sub.id]: e.target.value
 										})),
-										placeholder: "ملاحظة للطالب (اختياري)",
+										placeholder: "ملاحظة الإدارة (اختياري)",
 										className: "h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm w-full sm:w-44"
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -42384,7 +43550,7 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 											}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, {
 												className: "w-4 h-4",
 												"aria-hidden": "true"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "قبول ومنح النقاط" })]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isClinicBranch ? "اعتماد الإنجاز" : "قبول ومنح النقاط" })]
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											type: "button",
 											disabled: busyId === sub.id,
@@ -42579,7 +43745,7 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
 							icon: MessageSquareWarning,
 							title: "لا توجد شكاوى مرسلة بعد",
-							description: "لا توجد أي بلاغات أو شكاوى مفتوحة من الطلاب في الوقت الحالي.",
+							description: isClinicBranch ? "لا توجد أي بلاغات أو شكاوى مفتوحة في العيادة الصحية في الوقت الحالي." : "لا توجد أي بلاغات أو شكاوى مفتوحة من الطلاب في الوقت الحالي.",
 							actionLabel: "تحديث القائمة",
 							actionIcon: RefreshCw,
 							onAction: onRefresh
@@ -42596,9 +43762,9 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PersonAvatar, {
 											name: c.targetStudentName,
 											size: "sm"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
 											className: "text-base font-bold text-slate-900 dark:text-slate-100",
-											children: ["شكوى على الطالب: ", c.targetStudentName]
+											children: isClinicBranch ? `شكوى على: ${c.targetStudentName}` : `شكوى على الطالب: ${c.targetStudentName}`
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "text-xs text-slate-600 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-2",
 											children: [
@@ -42735,9 +43901,388 @@ function SubmissionsAdminView({ submissions, initiatives = [], complaints, sugge
 		}, tab)]
 	});
 }
+// src/components/SystemOverviewView.tsx
+function SystemOverviewView({ branch = "system", user, overview, users, groups, directives, systemSettings, loading, onRefresh, onNavigate }) {
+	const isClinic = branch === "clinic";
+	const branchLabel = isClinic ? "العيادة الصحية" : "فرع النظام";
+	const mgmt = isManagement(user.role, systemSettings);
+	const isFounder = isSupremePresident(user);
+	const canSeeDirectory = canAccessDirectoryForBranch(user, branch);
+	const canSeeAuditLogs = canViewAuditLogs(user);
+	const canReviewSubmissions = isClinic && hasPermission(user, "review_submissions");
+	const recentDirectives = directives ?? overview?.recentDirectives ?? [];
+	const unreadDirectivesCount = recentDirectives.filter((d) => !d.acknowledgedByIds.includes(user.id)).length;
+	const totalUsers = overview?.stats.totalUsers ?? users.length;
+	const managementCount = overview?.stats.managementCount ?? 0;
+	const membersCount = overview?.stats.activeMembersCount ?? 0;
+	const groupsCount = overview?.stats.groupsCount ?? groups.length;
+	const chatMessagesCount = overview?.stats.chatMessagesCount ?? 0;
+	const onlineUsersCount = overview?.stats.onlineUsersCount ?? 0;
+	const pendingSubmissionsCount = overview?.stats.pendingSubmissionsCount ?? 0;
+	const openComplaintsCount = overview?.stats.openComplaintsCount ?? 0;
+	const myGroups = groups.filter((g) => g.leaderId === user.id || g.memberIds.includes(user.id));
+	const visibleActions = [
+		{
+			id: "directives",
+			title: "التوجيهات والتنبيهات",
+			description: `التنبيهات والتوجيهات الرسمية داخل ${branchLabel} مع تأكيد الاطلاع والمتابعة.`,
+			meta: recentDirectives.length > 0 ? `${recentDirectives.length} توجيه${unreadDirectivesCount > 0 ? ` · ${unreadDirectivesCount} غير مقروء` : ""}` : "لا توجد توجيهات حالياً",
+			icon: Bell,
+			tone: "bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/70",
+			visible: true
+		},
+		{
+			id: "chat",
+			title: "الدردشة العامة",
+			description: `التواصل المباشر مع أعضاء ${branchLabel} مع تحكم الرؤساء في الكلام والصور ومعاينة القراءة.`,
+			meta: `${chatMessagesCount} رسالة نشطة · ${onlineUsersCount} متصل`,
+			icon: MessageSquare,
+			tone: "bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800/70",
+			visible: true
+		},
+		{
+			id: "groups",
+			title: "المجموعات",
+			description: "تنظيم الفرق والمجموعات وتعيين القادة والمهام والدردشة الخاصة بكل مجموعة.",
+			meta: `${groupsCount} مجموعة${myGroups.length > 0 ? ` · تنتمي إلى ${myGroups.length}` : ""}`,
+			icon: Layers,
+			tone: "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/70",
+			visible: true
+		},
+		{
+			id: "member_achievements",
+			title: "تقديم إنجاز",
+			description: "ارفع إنجازاتك ومشاركاتك داخل العيادة الصحية لتتم مراجعتها واعتمادها من الإدارة.",
+			meta: isClinic ? `${pendingSubmissionsCount} بانتظار المراجعة` : "",
+			icon: Award,
+			tone: "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70",
+			visible: isClinic && !mgmt
+		},
+		{
+			id: "member_complaints",
+			title: "تقديم شكوى",
+			description: "أرسل بلاغاً أو شكوى لإدارة العيادة الصحية وتابع الرد وحالة المعالجة.",
+			meta: isClinic ? `${openComplaintsCount} قيد المتابعة` : "",
+			icon: CircleAlert,
+			tone: "bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/70",
+			visible: isClinic && !mgmt
+		},
+		{
+			id: "submissions",
+			title: "تقديم طلاب العيادة",
+			description: "اعتماد أو رفض الإنجازات المرفوعة والرد على الشكاوي داخل العيادة الصحية.",
+			meta: `${pendingSubmissionsCount} إنجاز · ${openComplaintsCount} شكوى`,
+			icon: ClipboardCheck,
+			tone: "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/70",
+			visible: canReviewSubmissions
+		},
+		{
+			id: "directory",
+			title: "الأفراد والصلاحيات",
+			description: `إدارة حسابات الأفراد والإدارة وإصدار رموز الدخول وتوزيع صلاحيات ${branchLabel} فقط.`,
+			meta: `${totalUsers} حساب مسجل`,
+			icon: Users,
+			tone: "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/70",
+			visible: canSeeDirectory
+		},
+		{
+			id: "audit_logs",
+			title: "سجل التدقيق",
+			description: `مراجعة عمليات تسجيل الدخول والتعديلات الإدارية وحركات الدردشة والمجموعات داخل ${branchLabel}.`,
+			meta: "سجل موثّق وغير قابل للتعديل",
+			icon: ScrollText,
+			tone: "bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/70",
+			visible: canSeeAuditLogs
+		},
+		{
+			id: "settings",
+			title: "الإعدادات",
+			description: `تخصيص الرتب والأقسام وإدارة هيكل ${branchLabel} (مخصصة للرئيس المؤسس فقط).`,
+			meta: `${systemSettings.roleDefinitions.length} رتب · ${systemSettings.unitDefinitions.length} أقسام`,
+			icon: Settings,
+			tone: "bg-slate-100 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700",
+			visible: isFounder
+		}
+	].filter((a) => a.visible);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-6",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
+				className: "rounded-3xl bg-[#0d1f21] dark:bg-[#081214] text-white p-6 sm:p-8 border border-teal-900/60 islamic-pattern-dark overflow-hidden relative",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-start gap-4 min-w-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PersonAvatar, {
+							name: user.fullName,
+							size: "lg"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0 space-y-1.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap items-center gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-amber-400/40 text-xs font-semibold text-amber-200",
+										children: [isClinic ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HeartPulse, {
+											className: "w-3.5 h-3.5 text-rose-300",
+											"aria-hidden": "true"
+										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, {
+											className: "w-3.5 h-3.5",
+											"aria-hidden": "true"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: branchLabel })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs font-semibold text-emerald-200",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wifi, {
+											className: "w-3.5 h-3.5",
+											"aria-hidden": "true"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "tabular-nums",
+											children: [onlineUsersCount, " متصل الآن"]
+										})]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
+									className: "text-2xl sm:text-3xl font-bold font-display truncate",
+									children: ["مرحباً، ", user.fullName]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									className: "text-sm text-slate-200/90",
+									children: [
+										getRoleDisplayLabel(user.role, user.unit, systemSettings),
+										" · ",
+										getUnitLabel(user.unit, systemSettings)
+									]
+								})
+							]
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: onRefresh,
+						disabled: loading,
+						className: "touch-btn self-start md:self-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold text-white cursor-pointer disabled:opacity-60",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, {
+							className: `w-4 h-4 ${loading ? "animate-spin" : ""}`,
+							"aria-hidden": "true"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "تحديث الملخص" })]
+					})]
+				})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				"aria-label": `ملخص مؤشرات ${branchLabel}`,
+				className: "grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "luxury-card rounded-2xl p-4 sm:p-5 space-y-1.5",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between text-slate-600 dark:text-slate-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-xs font-semibold",
+									children: "إجمالي الأعضاء"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, {
+									className: "w-4 h-4 text-[var(--brand)] dark:text-teal-300",
+									"aria-hidden": "true"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100",
+								children: totalUsers
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: [membersCount, " أفراد نشطون"]
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "luxury-card rounded-2xl p-4 sm:p-5 space-y-1.5",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between text-slate-600 dark:text-slate-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-xs font-semibold",
+									children: "الإدارة والرؤساء"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, {
+									className: "w-4 h-4 text-amber-600 dark:text-amber-300",
+									"aria-hidden": "true"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100",
+								children: managementCount
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: "حسابات قيادية مفعّلة"
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "luxury-card rounded-2xl p-4 sm:p-5 space-y-1.5",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between text-slate-600 dark:text-slate-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-xs font-semibold",
+									children: "المجموعات"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Layers, {
+									className: "w-4 h-4 text-indigo-600 dark:text-indigo-300",
+									"aria-hidden": "true"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100",
+								children: groupsCount
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: "مجموعات مستقلة بالفرع"
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "luxury-card rounded-2xl p-4 sm:p-5 space-y-1.5",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between text-slate-600 dark:text-slate-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-xs font-semibold",
+									children: isClinic ? "إنجازات / شكاوي" : "الدردشة العامة"
+								}), isClinic ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClipboardCheck, {
+									className: "w-4 h-4 text-rose-600 dark:text-rose-300",
+									"aria-hidden": "true"
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquare, {
+									className: "w-4 h-4 text-teal-600 dark:text-teal-300",
+									"aria-hidden": "true"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100",
+								children: isClinic ? `${pendingSubmissionsCount} / ${openComplaintsCount}` : chatMessagesCount
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: isClinic ? "بانتظار المراجعة والمتابعة" : `${onlineUsersCount} متصل حالياً`
+							})
+						]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GoldDivider, {}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "space-y-3.5",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+					className: "text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100",
+					children: "الأقسام المتاحة لك"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+					className: "text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5",
+					children: [
+						"انتقل مباشرة إلى أي قسم مفعّل داخل ",
+						branchLabel,
+						"."
+					]
+				})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "grid grid-cols-1 md:grid-cols-2 gap-4",
+					children: visibleActions.map((action) => {
+						const Icon = action.icon;
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => onNavigate(action.id),
+							className: "group text-right luxury-card rounded-2xl p-5 hover:border-[var(--brand)] dark:hover:border-teal-400 transition-all duration-150 flex flex-col justify-between gap-4 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-start gap-3.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: `w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${action.tone}`,
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, {
+										className: "w-5 h-5",
+										"aria-hidden": "true"
+									})
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-w-0 flex-1 space-y-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
+										className: "text-base font-bold text-slate-900 dark:text-slate-100",
+										children: action.title
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed",
+										children: action.description
+									})]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pt-3 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs font-semibold",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-slate-500 dark:text-slate-400 tabular-nums",
+									children: action.meta
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "inline-flex items-center gap-1 text-[var(--brand)] dark:text-teal-300",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "فتح القسم" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, {
+										className: "w-3.5 h-3.5 transition-transform group-hover:-translate-x-1",
+										"aria-hidden": "true"
+									})]
+								})]
+							})]
+						}, action.id);
+					})
+				})]
+			}),
+			recentDirectives.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "luxury-card rounded-2xl overflow-hidden",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2 min-w-0",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, {
+								className: "w-4 h-4 text-[var(--brand)] dark:text-teal-300 shrink-0",
+								"aria-hidden": "true"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate",
+								children: "أحدث التوجيهات والتنبيهات"
+							}),
+							unreadDirectivesCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
+								tone: "brand",
+								label: `${unreadDirectivesCount} جديد`
+							})
+						]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => onNavigate("directives"),
+						className: "min-h-[36px] px-2 text-xs font-semibold text-[var(--brand)] dark:text-teal-300 hover:underline cursor-pointer shrink-0",
+						children: "عرض الكل"
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "divide-y divide-slate-200/70 dark:divide-slate-800/80",
+					children: recentDirectives.slice(0, 3).map((dir) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "px-5 py-4 space-y-1.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-wrap items-center gap-2 min-w-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-sm font-bold text-slate-900 dark:text-slate-100 truncate",
+									children: dir.title
+								}), dir.priority === "urgent" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
+									tone: "danger",
+									label: "عاجل"
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: dir.targetUnit === "all" ? "الجميع" : getUnitLabel(dir.targetUnit, systemSettings)
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed",
+							children: dir.content
+						})]
+					}, dir.id))
+				})]
+			})
+		]
+	});
+}
 // src/components/TopBar.tsx
 var SECTION_TITLES = {
 	overview: "لوحة القيادة",
+	directives: "التوجيهات والتنبيهات",
 	leaderboard: "لوحة الترتيب والشارات",
 	points: "إدارة النقاط",
 	groups: "مجموعات الطلاب",
@@ -42761,6 +44306,8 @@ var SECTION_TITLES = {
 };
 function TopBar({ user, branch = "activity", activeSection, systemSettings = DEFAULT_SYSTEM_SETTINGS, onRefresh, refreshing, onOpenSettings }) {
 	const isSystemBranch = branch === "system";
+	const isClinicBranch = branch === "clinic";
+	const isSecondary = isSystemBranch || isClinicBranch;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
 		className: "sticky top-0 z-30 bg-white/95 dark:bg-[#0e151d]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3 no-print",
 		children: [
@@ -42774,7 +44321,7 @@ function TopBar({ user, branch = "activity", activeSection, systemSettings = DEF
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "text-slate-500 dark:text-slate-400 hidden sm:inline whitespace-nowrap",
-							children: isSystemBranch ? "فرع النظام" : "النشاط الطلابي"
+							children: isClinicBranch ? "العيادة الصحية" : isSystemBranch ? "فرع النظام" : "النشاط الطلابي"
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "text-[var(--accent)] hidden sm:inline",
@@ -42783,7 +44330,7 @@ function TopBar({ user, branch = "activity", activeSection, systemSettings = DEF
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
 							className: "text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate whitespace-nowrap",
-							children: isSystemBranch && activeSection === "settings" ? "إعدادات الرتب والأقسام" : SECTION_TITLES[activeSection]
+							children: isSecondary && activeSection === "settings" ? "إعدادات الرتب والأقسام" : isSecondary && activeSection === "overview" ? "اللوحة الرئيسية" : isSecondary && activeSection === "groups" ? "المجموعات" : isSecondary && activeSection === "audit_logs" ? "سجل التدقيق" : isClinicBranch && activeSection === "submissions" ? "تقديم طلاب العيادة" : isClinicBranch && activeSection === "member_complaints" ? "الشكاوي" : SECTION_TITLES[activeSection]
 						})
 					]
 				})]
@@ -42804,7 +44351,7 @@ function TopBar({ user, branch = "activity", activeSection, systemSettings = DEF
 						children: "·"
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: getUnitLabel(user.unit, systemSettings) }),
-					!isSystemBranch && !isExemptUnit(user) && !isBroadcastRestrictedMember(user, systemSettings) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					!isSecondary && !isExemptUnit(user) && !isBroadcastRestrictedMember(user, systemSettings) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 						"aria-hidden": "true",
 						children: "·"
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
@@ -42820,7 +44367,7 @@ function TopBar({ user, branch = "activity", activeSection, systemSettings = DEF
 						type: "button",
 						onClick: onOpenSettings,
 						"aria-label": "الإعدادات",
-						title: isSystemBranch ? "إعدادات الرتب والأقسام" : "الإعدادات والمظهر والأقسام",
+						title: isSecondary ? "إعدادات الرتب والأقسام" : "الإعدادات والمظهر والأقسام",
 						className: `touch-btn min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${activeSection === "settings" ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)] dark:text-teal-300" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90 hover:bg-[var(--brand-soft)] hover:border-[var(--brand-border)] text-slate-700 dark:text-slate-100"}`,
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Settings, {
 							className: "w-4 h-4",
@@ -42850,7 +44397,10 @@ function wantsChatRoute() {
 	return new URLSearchParams(window.location.search).get("section") === "chat" || window.location.pathname === "/chat";
 }
 function defaultSectionForUser(user, targetBranch = "activity") {
-	if (targetBranch === "system") return "directory";
+	if (isSecondaryBranch(targetBranch)) {
+		if (wantsChatRoute()) return "chat";
+		return "overview";
+	}
 	if (wantsChatRoute() && !isExemptUnit(user)) return "chat";
 	if (!isManagement(user.role)) return "member_stats";
 	return "overview";
@@ -42880,6 +44430,7 @@ function AppWorkspace() {
 	const [broadcastTeamsRoster, setBroadcastTeamsRoster] = (0, import_react.useState)([]);
 	const [prefillBroadcastFromTeam, setPrefillBroadcastFromTeam] = (0, import_react.useState)(null);
 	const [auditLogs, setAuditLogs] = (0, import_react.useState)([]);
+	const [directives, setDirectives] = (0, import_react.useState)([]);
 	const [warnings, setWarnings] = (0, import_react.useState)([]);
 	const [systemSettings, setSystemSettings] = (0, import_react.useState)(DEFAULT_SYSTEM_SETTINGS);
 	const [prefillCertStudent, setPrefillCertStudent] = (0, import_react.useState)(null);
@@ -42898,31 +44449,52 @@ function AppWorkspace() {
 			const current = meRes.user;
 			const currentBranch = normalizeSystemBranch(meRes.branch);
 			setBranch(currentBranch);
-			if (currentBranch === "system") {
-				const [usrRes, settingsRes] = await Promise.all([api.listUsers(), api.getSettings()]);
+			if (isSecondaryBranch(currentBranch)) {
+				const isClinic = currentBranch === "clinic";
+				const canSeeBranchAuditLogs = canViewAuditLogs(current);
+				const [ovRes, usrRes, grpRes, dirRes, subRes, cmpRes, auditRes, settingsRes] = await Promise.all([
+					api.overview(),
+					api.listUsers(),
+					api.listGroups(),
+					api.listDirectives(),
+					isClinic ? api.listSubmissions() : Promise.resolve({ submissions: [] }),
+					isClinic ? api.listComplaints() : Promise.resolve({ complaints: [] }),
+					canSeeBranchAuditLogs ? api.listAuditLogs({ limit: 400 }) : Promise.resolve({ logs: [] }),
+					api.getSettings()
+				]);
 				applyDynamicCatalogFromSettings(settingsRes.settings);
 				setSystemSettings(settingsRes.settings);
 				setUser(current);
+				setOverview(ovRes);
 				setUsers(usrRes.users);
-				setOverview(null);
+				setGroups(grpRes.groups);
+				setGroupRoster(grpRes.studentsRoster);
+				setDirectives(dirRes.directives);
 				setActivities([]);
 				setTasks([]);
 				setBroadcasts([]);
 				setBroadcastParticipationState(null);
 				setDisciplineLogs([]);
-				setSubmissions([]);
+				setSubmissions(subRes.submissions);
 				setInitiatives([]);
-				setComplaints([]);
+				setComplaints(cmpRes.complaints);
 				setSuggestions([]);
 				setReports([]);
 				setCertificates([]);
-				setGroups([]);
-				setGroupRoster([]);
 				setBroadcastTeams([]);
 				setBroadcastTeamsRoster([]);
-				setAuditLogs([]);
+				setAuditLogs(auditRes.logs);
 				setWarnings([]);
-				setActiveSection((prev) => prev === "settings" && isSupremePresident(current) ? "settings" : "directory");
+				const isBranchMgmt = isManagement(current.role, settingsRes.settings);
+				setActiveSection((prev) => {
+					if (prev === "overview" || prev === "directives" || prev === "groups" || prev === "chat") return prev;
+					if (isClinic && !isBranchMgmt && (prev === "member_achievements" || prev === "member_complaints")) return prev;
+					if (isClinic && prev === "submissions" && hasPermission(current, "review_submissions")) return "submissions";
+					if (prev === "directory" && canAccessDirectoryForBranch(current, currentBranch)) return "directory";
+					if (prev === "audit_logs" && canSeeBranchAuditLogs) return "audit_logs";
+					if (prev === "settings" && isSupremePresident(current)) return "settings";
+					return "overview";
+				});
 				return;
 			}
 			const canSeeBroadcasts = hasPermission(current, "manage_broadcasts");
@@ -43027,7 +44599,7 @@ function AppWorkspace() {
 	(0, import_react.useEffect)(() => {
 		if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
 		const handleSwMessage = (event) => {
-			if (branch === "activity" && event.data?.type === "NAVIGATE_CHAT" && user && !isExemptUnit(user) && !isBroadcastRestrictedMember(user, systemSettings)) setActiveSection("chat");
+			if (event.data?.type === "NAVIGATE_CHAT" && user && (isSecondaryBranch(branch) || !isExemptUnit(user) && !isBroadcastRestrictedMember(user, systemSettings))) setActiveSection("chat");
 		};
 		navigator.serviceWorker.addEventListener("message", handleSwMessage);
 		return () => {
@@ -43050,6 +44622,7 @@ function AppWorkspace() {
 		setUser(null);
 		setBranch("activity");
 		setUsers([]);
+		setDirectives([]);
 		setOverview(null);
 		setWorkspaceError(null);
 		toast.info("تم تسجيل الخروج بنجاح");
@@ -43061,8 +44634,27 @@ function AppWorkspace() {
 	if (!user) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoginPortal, { onSuccess: handleLoginSuccess });
 	function handleNavigateSection(next) {
 		if (!user) return;
-		if (branch === "system") {
-			if (next === "directory" && hasAllPermissions(user)) setActiveSection("directory");
+		if (isSecondaryBranch(branch)) {
+			if (next === "overview" || next === "directives" || next === "groups" || next === "chat") {
+				setActiveSection(next);
+				return;
+			}
+			if (branch === "clinic" && !isManagement(user.role, systemSettings) && (next === "member_achievements" || next === "member_complaints")) {
+				setActiveSection(next);
+				return;
+			}
+			if (branch === "clinic" && next === "submissions" && hasPermission(user, "review_submissions")) {
+				setActiveSection("submissions");
+				return;
+			}
+			if (next === "directory" && canAccessDirectoryForBranch(user, branch)) {
+				setActiveSection("directory");
+				return;
+			}
+			if (next === "audit_logs" && canViewAuditLogs(user)) {
+				setActiveSection("audit_logs");
+				return;
+			}
 			if (next === "settings" && isSupremePresident(user)) setActiveSection("settings");
 			return;
 		}
@@ -43107,7 +44699,7 @@ function AppWorkspace() {
 					activeSection,
 					systemSettings,
 					onRefresh: loadWorkspaceData,
-					onOpenSettings: branch === "system" && !isSupremePresident(user) ? void 0 : () => handleNavigateSection("settings"),
+					onOpenSettings: isSecondaryBranch(branch) && !isSupremePresident(user) ? void 0 : () => handleNavigateSection("settings"),
 					refreshing: loadingData
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
 					id: "main-content",
@@ -43123,9 +44715,9 @@ function AppWorkspace() {
 						})
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "animate-section-enter print-reset",
-						children: branch === "system" ? activeSection === "settings" && isSupremePresident(user) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SettingsView, {
+						children: branch === "system" || branch === "clinic" ? activeSection === "settings" && isSupremePresident(user) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SettingsView, {
 							user,
-							branch: "system",
+							branch,
 							settings: systemSettings,
 							users,
 							onSettingsUpdated: (next) => {
@@ -43133,14 +44725,77 @@ function AppWorkspace() {
 								setSystemSettings(next);
 							},
 							onRefresh: loadWorkspaceData
-						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DirectoryView, {
+						}) : activeSection === "directory" && canAccessDirectoryForBranch(user, branch) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DirectoryView, {
 							user,
-							branch: "system",
+							branch,
 							users,
-							groups: [],
-							submissions: [],
+							groups,
+							submissions: branch === "clinic" ? submissions : [],
 							systemSettings,
 							onRefresh: loadWorkspaceData
+						}) : activeSection === "groups" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StudentGroupsView, {
+							user,
+							branch,
+							groups,
+							roster: groupRoster.length > 0 ? groupRoster : users,
+							systemSettings,
+							loading: loadingData && groups.length === 0,
+							onGroupsUpdated: setGroups,
+							onRefresh: loadWorkspaceData
+						}) : activeSection === "directives" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DirectivesView, {
+							user,
+							branch,
+							directives,
+							systemSettings,
+							loading: loadingData && directives.length === 0,
+							onDirectivesUpdated: setDirectives,
+							onRefresh: loadWorkspaceData
+						}) : branch === "clinic" && activeSection === "submissions" && hasPermission(user, "review_submissions") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SubmissionsAdminView, {
+							branch: "clinic",
+							submissions,
+							initiatives: [],
+							complaints,
+							suggestions: [],
+							systemSettings,
+							loading: loadingData && !overview,
+							onRefresh: loadWorkspaceData
+						}) : branch === "clinic" && !isManagement(user.role, systemSettings) && (activeSection === "member_achievements" || activeSection === "member_complaints") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MemberPortalView, {
+							branch: "clinic",
+							section: activeSection,
+							user,
+							submissions,
+							initiatives: [],
+							complaints,
+							suggestions: [],
+							directives,
+							disciplineLogs: [],
+							certificates: [],
+							warnings: [],
+							broadcastParticipationState: null,
+							systemSettings,
+							loading: loadingData && !overview,
+							onNavigate: handleNavigateSection,
+							onRefresh: loadWorkspaceData
+						}) : activeSection === "audit_logs" && canViewAuditLogs(user) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AuditLogView, {
+							branch,
+							logs: auditLogs,
+							users,
+							loading: loadingData && auditLogs.length === 0,
+							onRefresh: loadWorkspaceData
+						}) : activeSection === "chat" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChatView, {
+							user,
+							branch
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SystemOverviewView, {
+							branch,
+							user,
+							overview,
+							users,
+							groups,
+							directives,
+							systemSettings,
+							loading: loadingData,
+							onRefresh: loadWorkspaceData,
+							onNavigate: handleNavigateSection
 						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 							activeSection === "overview" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OverviewView, {
 								user,
