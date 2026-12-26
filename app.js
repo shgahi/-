@@ -14562,6 +14562,8 @@ var ALL_PERMISSIONS = [
 	"manage_activities",
 	"manage_reports",
 	"manage_groups",
+	"manage_duty_schedule",
+	"manage_duty_locations",
 	"manage_discipline",
 	"manage_warnings",
 	"view_monitoring",
@@ -14570,6 +14572,8 @@ var ALL_PERMISSIONS = [
 	"manage_certificates",
 	"manage_wheel",
 	"review_submissions",
+	"review_achievements",
+	"review_complaints",
 	"issue_directives",
 	"moderate_chat",
 	"view_audit_logs",
@@ -14604,6 +14608,14 @@ var PERMISSION_LABELS = {
 		label: "إدارة المجموعات الطلابية",
 		description: "تقسيم الطلاب لمجموعات وتعيين القادة وإرسال المهام"
 	},
+	manage_duty_schedule: {
+		label: "إدارة جدول التنظيم اليومي",
+		description: "تحديد أماكن الطلاب من الأحد إلى الخميس وتعديل الجدول وحفظه وطباعته"
+	},
+	manage_duty_locations: {
+		label: "إدارة أماكن التنظيم اليومي",
+		description: "إضافة وتعديل وحذف وترتيب أماكن التنظيم داخل إعدادات فرع النظام"
+	},
 	manage_discipline: {
 		label: "سجل الانضباط والنقاط",
 		description: "تسجيل الحضور والمخالفات وإعطاء وسحب نقاط الطلاب"
@@ -14635,6 +14647,14 @@ var PERMISSION_LABELS = {
 	review_submissions: {
 		label: "مراجعة تقديمات الطلاب",
 		description: "قبول الإنجازات ومنح النقاط ومعالجة الشكاوى والاقتراحات"
+	},
+	review_achievements: {
+		label: "اعتماد إنجازات الطلاب",
+		description: "مراجعة الإنجازات المقدمة واعتمادها أو رفضها وتدوين الملاحظات"
+	},
+	review_complaints: {
+		label: "متابعة والرد على الشكاوى",
+		description: "استعراض الشكاوى المقدمة والرد عليها وتحديث حالتها وإغلاقها"
 	},
 	issue_directives: {
 		label: "إصدار التوجيهات والتنبيهات",
@@ -14692,18 +14712,40 @@ function hasPermission(user, perm) {
 var SYSTEM_BRANCH_PERMISSIONS = [
 	"manage_directory",
 	"manage_groups",
+	"manage_duty_schedule",
+	"manage_duty_locations",
+	"issue_directives",
 	"moderate_chat",
-	"view_audit_logs",
-	"issue_directives"
+	"view_audit_logs"
 ];
 var CLINIC_BRANCH_PERMISSIONS = [
 	"manage_directory",
 	"manage_groups",
+	"review_achievements",
+	"review_complaints",
+	"issue_directives",
 	"moderate_chat",
-	"view_audit_logs",
-	"review_submissions",
-	"issue_directives"
+	"view_audit_logs"
 ];
+function canManageDutySchedule(user, settings) {
+	if (!user) return false;
+	return isSupremePresident(user) || isBranchPresident(user) || isManagement(user.role, settings) || hasPermission(user, "manage_duty_schedule");
+}
+function canManageDutyLocations(user) {
+	if (!user) return false;
+	return isBranchPresident(user) || hasPermission(user, "manage_duty_locations");
+}
+function canReviewAchievements(user) {
+	if (!user) return false;
+	return hasPermission(user, "review_achievements") || hasPermission(user, "review_submissions");
+}
+function canReviewComplaints(user) {
+	if (!user) return false;
+	return hasPermission(user, "review_complaints") || hasPermission(user, "review_submissions");
+}
+function canAccessClinicSubmissions(user) {
+	return canReviewAchievements(user) || canReviewComplaints(user);
+}
 function canAccessDirectoryForBranch(user, branch = "activity") {
 	if (!user) return false;
 	if (isSupremePresident(user)) return true;
@@ -30776,7 +30818,13 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 		setEditGrade(target.gradeOrDept || "");
 		setEditPoints(String(target.points ?? 0));
 		setEditActive(target.isActive);
-		setEditPerms(!isSystemBranch && target.unit === "exempt" ? [...EXEMPT_PERMISSIONS] : getEffectivePermissions(target).filter((p) => availablePermissions.includes(p)));
+		const rawPerms = getEffectivePermissions(target);
+		const expandedPerms = isClinicBranch && rawPerms.includes("review_submissions") ? Array.from(/* @__PURE__ */ new Set([
+			...rawPerms,
+			"review_achievements",
+			"review_complaints"
+		])) : rawPerms;
+		setEditPerms(!isSystemBranch && target.unit === "exempt" ? [...EXEMPT_PERMISSIONS] : expandedPerms.filter((p) => availablePermissions.includes(p)));
 	}
 	function handleEditUnitChange(nextUnit) {
 		setEditUnit(nextUnit);
@@ -32002,10 +32050,10 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 														className: "mt-0.5 accent-[#115e59]"
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 														className: "font-semibold",
-														children: isClinicBranch && perm === "review_submissions" ? "تقديم طلاب العيادة" : PERMISSION_LABELS[perm].label
+														children: isClinicBranch && perm === "review_achievements" ? "اعتماد إنجازات العيادة" : isClinicBranch && perm === "review_complaints" ? "متابعة شكاوى العيادة" : isClinicBranch && perm === "review_submissions" ? "تقديم طلاب العيادة" : PERMISSION_LABELS[perm].label
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 														className: "text-[11px] text-slate-500 dark:text-slate-400 mt-0.5",
-														children: isClinicBranch && perm === "review_submissions" ? "اعتماد إنجازات ومتابعة شكاوي طلاب العيادة الصحية" : PERMISSION_LABELS[perm].description
+														children: isClinicBranch && perm === "review_achievements" ? "مراجعة إنجازات طلاب العيادة الصحية واعتمادها أو رفضها" : isClinicBranch && perm === "review_complaints" ? "استعراض شكاوى طلاب العيادة الصحية والرد عليها وإغلاقها" : isClinicBranch && perm === "review_submissions" ? "اعتماد إنجازات ومتابعة شكاوي طلاب العيادة الصحية" : PERMISSION_LABELS[perm].description
 													})] })]
 												}, perm);
 											})
@@ -32324,10 +32372,10 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 														className: "mt-0.5 accent-[#115e59]"
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 														className: "font-semibold",
-														children: isClinicBranch && perm === "review_submissions" ? "تقديم طلاب العيادة" : PERMISSION_LABELS[perm].label
+														children: isClinicBranch && perm === "review_achievements" ? "اعتماد إنجازات العيادة" : isClinicBranch && perm === "review_complaints" ? "متابعة شكاوى العيادة" : isClinicBranch && perm === "review_submissions" ? "تقديم طلاب العيادة" : PERMISSION_LABELS[perm].label
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 														className: "text-[11px] text-slate-500 dark:text-slate-400 mt-0.5",
-														children: isClinicBranch && perm === "review_submissions" ? "اعتماد إنجازات ومتابعة شكاوي طلاب العيادة الصحية" : PERMISSION_LABELS[perm].description
+														children: isClinicBranch && perm === "review_achievements" ? "مراجعة إنجازات طلاب العيادة الصحية واعتمادها أو رفضها" : isClinicBranch && perm === "review_complaints" ? "استعراض شكاوى طلاب العيادة الصحية والرد عليها وإغلاقها" : isClinicBranch && perm === "review_submissions" ? "اعتماد إنجازات ومتابعة شكاوي طلاب العيادة الصحية" : PERMISSION_LABELS[perm].description
 													})] })]
 												}, perm);
 											})
@@ -35902,7 +35950,7 @@ function Sidebar({ user, branch = "activity", activeSection, systemSettings = DE
 	const canSeePoints = hasPermission(user, "manage_discipline");
 	const canSeeReports = hasPermission(user, "manage_reports");
 	const canSeeMonitoring = canSeeReports || hasPermission(user, "view_monitoring") || canManageWarnings(user);
-	const canSeeSubmissions = hasPermission(user, "review_submissions");
+	const canSeeSubmissions = isClinicBranch ? canAccessClinicSubmissions(user) : hasPermission(user, "review_submissions");
 	const canSeeWheel = hasPermission(user, "manage_wheel");
 	const canSeeCertificates = hasPermission(user, "manage_certificates");
 	const canSeeAuditLogs = canViewAuditLogs(user);
@@ -35910,7 +35958,7 @@ function Sidebar({ user, branch = "activity", activeSection, systemSettings = DE
 	const broadcastRestricted = isBroadcastRestrictedMember(user, systemSettings);
 	const mgmt = isManagement(user.role, systemSettings);
 	const canSeeLeaderboard = (mgmt || hasPermission(user, "view_leaderboard") || hasPermission(user, "award_badges")) && !exemptRestricted && !broadcastRestricted;
-	const canSeeBranchSettings = isBranchPresident(user);
+	const canSeeBranchSettings = isBranchPresident(user) || isSystemBranch && canManageDutyLocations(user);
 	const roleLabel = getRoleDisplayLabel(user.role, user.unit, systemSettings);
 	const items = isClinicBranch ? [
 		MANAGEMENT_NAV.find((i) => i.id === "overview"),
@@ -36100,7 +36148,7 @@ function MobileBottomNav({ user, branch = "activity", activeSection, systemSetti
 	const canSeePoints = hasPermission(user, "manage_discipline");
 	const canSeeReports = hasPermission(user, "manage_reports");
 	const canSeeMonitoring = canSeeReports || hasPermission(user, "view_monitoring") || canManageWarnings(user);
-	const canSeeSubmissions = hasPermission(user, "review_submissions");
+	const canSeeSubmissions = isClinicBranch ? canAccessClinicSubmissions(user) : hasPermission(user, "review_submissions");
 	const canSeeWheel = hasPermission(user, "manage_wheel");
 	const canSeeCertificates = hasPermission(user, "manage_certificates");
 	const canSeeAuditLogs = canViewAuditLogs(user);
@@ -36108,7 +36156,7 @@ function MobileBottomNav({ user, branch = "activity", activeSection, systemSetti
 	const broadcastRestricted = isBroadcastRestrictedMember(user, systemSettings);
 	const mgmt = isManagement(user.role, systemSettings);
 	const canSeeLeaderboard = (mgmt || hasPermission(user, "view_leaderboard") || hasPermission(user, "award_badges")) && !exemptRestricted && !broadcastRestricted;
-	const canSeeBranchSettings = isBranchPresident(user);
+	const canSeeBranchSettings = isBranchPresident(user) || isSystemBranch && canManageDutyLocations(user);
 	const roleLabel = getRoleDisplayLabel(user.role, user.unit, systemSettings);
 	const items = isClinicBranch ? [
 		MANAGEMENT_NAV.find((i) => i.id === "overview"),
@@ -40374,7 +40422,8 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 	const exemptRestricted = isExemptUnit(user);
 	const isFounder = isSupremePresident(user);
 	const canEditBranchSettings = isBranchPresident(user);
-	const canManageSystem = isSystemBranch ? canEditBranchSettings : !exemptRestricted && canManageSystemSettings(user);
+	const canEditDutyLocations = branch === "system" && canManageDutyLocations(user);
+	const canManageSystem = isSystemBranch ? canEditBranchSettings || canEditDutyLocations : !exemptRestricted && canManageSystemSettings(user);
 	const hasFullAccess = !exemptRestricted && (isFounder || canEditBranchSettings || isManagement(user.role) || hasAllPermissions(user) || hasPermission(user, "manage_settings"));
 	const canEditBroadcast = !isSystemBranch && (hasFullAccess || hasPermission(user, "manage_broadcasts"));
 	const canEditReports = !isSystemBranch && (hasFullAccess || hasPermission(user, "manage_reports"));
@@ -40383,13 +40432,13 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 	const canEditCategories = !isSystemBranch && (hasFullAccess || hasPermission(user, "manage_activities") || hasPermission(user, "review_submissions"));
 	const availableTabs = (0, import_react.useMemo)(() => {
 		if (isSystemBranch) {
-			if (!canEditBranchSettings) return [];
-			const tabs = [{
+			const tabs = [];
+			if (canEditBranchSettings) tabs.push({
 				key: "units_roles",
 				label: "الأقسام والرتب",
 				icon: Layers
-			}];
-			if (!isClinicBranch) tabs.push({
+			});
+			if (!isClinicBranch && canEditDutyLocations) tabs.push({
 				key: "duty_locations",
 				label: "أماكن التنظيم اليومي",
 				icon: MapPin
@@ -40428,6 +40477,7 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 		isSystemBranch,
 		isClinicBranch,
 		canEditBranchSettings,
+		canEditDutyLocations,
 		canManageSystem,
 		canEditBroadcast,
 		canEditReports,
@@ -40436,7 +40486,7 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 		canEditCategories,
 		hasFullAccess
 	]);
-	const [activeTab, setActiveTab] = (0, import_react.useState)(() => branch === "system" || branch === "clinic" ? "units_roles" : "appearance");
+	const [activeTab, setActiveTab] = (0, import_react.useState)(() => branch === "system" ? isBranchPresident(user) ? "units_roles" : "duty_locations" : branch === "clinic" ? "units_roles" : "appearance");
 	const [draft, setDraft] = (0, import_react.useState)(settings);
 	const [saving, setSaving] = (0, import_react.useState)(false);
 	const [newUnitLabel, setNewUnitLabel] = (0, import_react.useState)("");
@@ -40636,10 +40686,12 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 		try {
 			const payload = {};
 			if (isSystemBranch) {
-				if (!canEditBranchSettings) return;
-				payload.unitDefinitions = draft.unitDefinitions;
-				payload.roleDefinitions = draft.roleDefinitions;
-				if (!isClinicBranch) payload.dutyLocations = draft.dutyLocations;
+				if (!canEditBranchSettings && !canEditDutyLocations) return;
+				if (canEditBranchSettings) {
+					payload.unitDefinitions = draft.unitDefinitions;
+					payload.roleDefinitions = draft.roleDefinitions;
+				}
+				if (!isClinicBranch && canEditDutyLocations) payload.dutyLocations = draft.dutyLocations;
 			} else {
 				if (canEditBroadcast) {
 					payload.broadcastDepartments = draft.broadcastDepartments;
@@ -40732,12 +40784,12 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 			setSaving(false);
 		}
 	}
-	if (isSystemBranch && !canEditBranchSettings) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+	if (isSystemBranch && !canEditBranchSettings && !canEditDutyLocations) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "luxury-card p-6",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
 			icon: Lock,
 			title: `إعدادات ${branchLabel} مخصصة لرئيس القسم`,
-			description: `لا يمكن تعديل الرتب والأقسام وإعدادات ${branchLabel} إلا عبر رئيس القسم أو الرئيس المؤسس عبدالرحمن نسيم.`
+			description: `لا يمكن تعديل الرتب والأقسام وإعدادات ${branchLabel} إلا عبر رئيس القسم أو الرئيس المؤسس عبدالرحمن نسيم${!isClinicBranch ? " أو من يملك صلاحية إدارة أماكن التنظيم" : ""}.`
 		})
 	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -41585,7 +41637,7 @@ function SettingsView({ user, branch = "activity", settings, users = [], onSetti
 					})]
 				})]
 			}),
-			activeTab === "duty_locations" && branch === "system" && canEditBranchSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			activeTab === "duty_locations" && branch === "system" && canEditDutyLocations && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "space-y-5",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "luxury-card p-5 border border-teal-300/70 dark:border-teal-700/60 bg-teal-50/60 dark:bg-teal-950/20 flex items-start gap-3",
@@ -46396,7 +46448,7 @@ function StudentWheelView({ user, users, systemSettings = DEFAULT_SYSTEM_SETTING
 	});
 }
 // src/components/SubmissionsAdminView.tsx
-function SubmissionsAdminView({ branch = "activity", submissions, initiatives = [], complaints, suggestions, systemSettings = DEFAULT_SYSTEM_SETTINGS, loading = false, onRefresh }) {
+function SubmissionsAdminView({ branch = "activity", submissions, initiatives = [], complaints, suggestions, systemSettings = DEFAULT_SYSTEM_SETTINGS, loading = false, canReviewAchievements = true, canReviewComplaints = true, onRefresh }) {
 	const isClinicBranch = branch === "clinic";
 	const defaultInitiativePoints = systemSettings.initiativeDefaultPoints ?? DEFAULT_SYSTEM_SETTINGS.initiativeDefaultPoints;
 	function resolveAchievementDefaultPoints(sub) {
@@ -46404,7 +46456,7 @@ function SubmissionsAdminView({ branch = "activity", submissions, initiatives = 
 	}
 	const confirm = useConfirm();
 	const toast = useToast();
-	const [tab, setTab] = (0, import_react.useState)("achievements");
+	const [tab, setTab] = (0, import_react.useState)(() => branch === "clinic" && !canReviewAchievements && canReviewComplaints ? "complaints" : "achievements");
 	const [pointsById, setPointsById] = (0, import_react.useState)({});
 	const [noteById, setNoteById] = (0, import_react.useState)({});
 	const [initPointsById, setInitPointsById] = (0, import_react.useState)({});
@@ -46552,13 +46604,13 @@ function SubmissionsAdminView({ branch = "activity", submissions, initiatives = 
 			setBusyInitId(null);
 		}
 	}
-	const tabs = isClinicBranch ? [{
+	const tabs = isClinicBranch ? [...canReviewAchievements ? [{
 		id: "achievements",
 		label: `الإنجازات (${pendingCount > 0 ? `${pendingCount} جديدة` : submissions.length})`
-	}, {
+	}] : [], ...canReviewComplaints ? [{
 		id: "complaints",
 		label: `الشكاوي (${openComplaintsCount > 0 ? `${openComplaintsCount} مفتوحة` : complaints.length})`
-	}] : [
+	}] : []] : [
 		{
 			id: "achievements",
 			label: `الإنجازات (${pendingCount > 0 ? `${pendingCount} جديدة` : submissions.length})`
@@ -47174,6 +47226,9 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 	const [unitFilter, setUnitFilter] = (0, import_react.useState)("all");
 	const [locationFilter, setLocationFilter] = (0, import_react.useState)("all");
 	const [chartMode, setChartMode] = (0, import_react.useState)("by_day");
+	const [canEditLocations, setCanEditLocations] = (0, import_react.useState)(canOpenSettings);
+	const [bulkDay, setBulkDay] = (0, import_react.useState)("all");
+	const [bulkLocation, setBulkLocation] = (0, import_react.useState)("");
 	const fetchSchedule = (0, import_react.useCallback)(async () => {
 		setLoading(true);
 		try {
@@ -47183,6 +47238,7 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 			setMySchedule(res.mySchedule ?? null);
 			setTodayDay(res.todayDay ?? getTodayDutyDayKey());
 			setCanManage(Boolean(res.canManage));
+			setCanEditLocations(Boolean(res.canEditLocations ?? canOpenSettings));
 			const nextDraft = {};
 			for (const e of res.entries ?? []) nextDraft[e.studentId] = {
 				days: { ...e.days },
@@ -47272,6 +47328,33 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 				}
 			};
 		});
+	}
+	function handleBulkFill() {
+		if (filteredEntries.length === 0) return;
+		const daysToFill = bulkDay === "all" ? SYSTEM_DUTY_DAYS : [bulkDay];
+		setDraftMap((prev) => {
+			const next = { ...prev };
+			for (const e of filteredEntries) {
+				const cur = next[e.studentId] ?? {
+					days: {
+						sun: "",
+						mon: "",
+						tue: "",
+						wed: "",
+						thu: ""
+					},
+					notes: e.notes ?? ""
+				};
+				const updatedDays = { ...cur.days };
+				for (const d of daysToFill) updatedDays[d] = bulkLocation;
+				next[e.studentId] = {
+					...cur,
+					days: updatedDays
+				};
+			}
+			return next;
+		});
+		toast.info(bulkLocation ? `تم تعيين «${bulkLocation}» لـ ${filteredEntries.length} طالب (${bulkDay === "all" ? "كل الأيام" : SYSTEM_DUTY_DAY_LABELS[bulkDay]}) — اضغط حفظ لتثبيت التغييرات` : `تم مسح التكليف لـ ${filteredEntries.length} طالب (${bulkDay === "all" ? "كل الأيام" : SYSTEM_DUTY_DAY_LABELS[bulkDay]}) — اضغط حفظ لتثبيت التغييرات`);
 	}
 	function handleDiscardChanges() {
 		const reset = {};
@@ -47780,6 +47863,55 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 							})
 						]
 					}),
+					filteredEntries.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex flex-wrap items-center gap-2 no-print",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0",
+								children: [
+									"تعبئة سريعة للطلاب الظاهرين (",
+									filteredEntries.length,
+									"):"
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+								value: bulkDay,
+								onChange: (e) => setBulkDay(e.target.value),
+								className: "h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "all",
+									children: "كل الأيام (الأحد–الخميس)"
+								}), SYSTEM_DUTY_DAYS.map((d) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: d,
+									children: SYSTEM_DUTY_DAY_LABELS[d]
+								}, d))]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+								value: bulkLocation,
+								onChange: (e) => setBulkLocation(e.target.value),
+								className: "h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "",
+									children: "— تفريغ المكان —"
+								}), allLocations.map((loc) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: loc,
+									children: loc
+								}, loc))]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: handleBulkFill,
+								className: "h-9 px-3 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold cursor-pointer transition-colors",
+								children: "تطبيق على الكل"
+							}),
+							(canEditLocations || canOpenSettings) && onOpenSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: onOpenSettings,
+								className: "h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer ms-auto",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Settings, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "تعديل قائمة الأماكن" })]
+							})
+						]
+					}),
 					filteredEntries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "p-6",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
@@ -47928,10 +48060,11 @@ function SystemOverviewView({ branch = "system", user, overview, users, groups, 
 	const isClinic = branch === "clinic";
 	const branchLabel = isClinic ? "العيادة الصحية" : "فرع النظام";
 	const mgmt = isManagement(user.role, systemSettings);
-	const canManageBranchSettings = isBranchPresident(user);
+	const canManageBranchSettings = isBranchPresident(user) || !isClinic && canManageDutyLocations(user);
+	const canManageSchedule = !isClinic && canManageDutySchedule(user, systemSettings);
 	const canSeeDirectory = canAccessDirectoryForBranch(user, branch);
 	const canSeeAuditLogs = canViewAuditLogs(user);
-	const canReviewSubmissions = isClinic && hasPermission(user, "review_submissions");
+	const canReviewSubmissions = isClinic && canAccessClinicSubmissions(user);
 	const recentDirectives = directives ?? overview?.recentDirectives ?? [];
 	const unreadDirectivesCount = recentDirectives.filter((d) => !d.acknowledgedByIds.includes(user.id)).length;
 	const totalUsers = overview?.stats.totalUsers ?? users.length;
@@ -47974,7 +48107,7 @@ function SystemOverviewView({ branch = "system", user, overview, users, groups, 
 		{
 			id: "duty_schedule",
 			title: "جدول أماكن التنظيم",
-			description: mgmt ? "توزيع أماكن تنظيم طلاب فرع النظام من الأحد إلى الخميس مع رسم بياني مباشر." : "استعرض مكان تنظيمك اليومي وجدولك الأسبوعي من الأحد إلى الخميس.",
+			description: canManageSchedule ? "توزيع أماكن تنظيم طلاب فرع النظام من الأحد إلى الخميس مع رسم بياني مباشر." : "استعرض مكان تنظيمك اليومي وجدولك الأسبوعي من الأحد إلى الخميس.",
 			meta: `${(systemSettings.dutyLocations ?? []).length} أماكن معتمدة`,
 			icon: CalendarDays,
 			tone: "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70",
@@ -48522,10 +48655,10 @@ function AppWorkspace() {
 					if (prev === "overview" || prev === "directives" || prev === "groups" || prev === "chat") return prev;
 					if (!isClinic && prev === "duty_schedule") return "duty_schedule";
 					if (isClinic && !isBranchMgmt && (prev === "member_achievements" || prev === "member_complaints")) return prev;
-					if (isClinic && prev === "submissions" && hasPermission(current, "review_submissions")) return "submissions";
+					if (isClinic && prev === "submissions" && canAccessClinicSubmissions(current)) return "submissions";
 					if (prev === "directory" && canAccessDirectoryForBranch(current, currentBranch)) return "directory";
 					if (prev === "audit_logs" && canSeeBranchAuditLogs) return "audit_logs";
-					if (prev === "settings" && isBranchPresident(current)) return "settings";
+					if (prev === "settings" && (isBranchPresident(current) || !isClinic && canManageDutyLocations(current))) return "settings";
 					return "overview";
 				});
 				return;
@@ -48680,7 +48813,7 @@ function AppWorkspace() {
 				setActiveSection(next);
 				return;
 			}
-			if (branch === "clinic" && next === "submissions" && hasPermission(user, "review_submissions")) {
+			if (branch === "clinic" && next === "submissions" && canAccessClinicSubmissions(user)) {
 				setActiveSection("submissions");
 				return;
 			}
@@ -48692,7 +48825,7 @@ function AppWorkspace() {
 				setActiveSection("audit_logs");
 				return;
 			}
-			if (next === "settings" && isBranchPresident(user)) setActiveSection("settings");
+			if (next === "settings" && (isBranchPresident(user) || branch === "system" && canManageDutyLocations(user))) setActiveSection("settings");
 			return;
 		}
 		const canAccessLeaderboard = (isManagement(user.role, systemSettings) || hasPermission(user, "view_leaderboard") || hasPermission(user, "award_badges")) && !isExemptUnit(user) && !isBroadcastRestrictedMember(user, systemSettings);
@@ -48736,7 +48869,7 @@ function AppWorkspace() {
 					activeSection,
 					systemSettings,
 					onRefresh: loadWorkspaceData,
-					onOpenSettings: isSecondaryBranch(branch) && !isBranchPresident(user) ? void 0 : () => handleNavigateSection("settings"),
+					onOpenSettings: isSecondaryBranch(branch) && !(isBranchPresident(user) || branch === "system" && canManageDutyLocations(user)) ? void 0 : () => handleNavigateSection("settings"),
 					refreshing: loadingData
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
 					id: "main-content",
@@ -48752,7 +48885,7 @@ function AppWorkspace() {
 						})
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "animate-section-enter print-reset",
-						children: branch === "system" || branch === "clinic" ? activeSection === "settings" && isBranchPresident(user) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SettingsView, {
+						children: branch === "system" || branch === "clinic" ? activeSection === "settings" && (isBranchPresident(user) || branch === "system" && canManageDutyLocations(user)) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SettingsView, {
 							user,
 							branch,
 							settings: systemSettings,
@@ -48765,7 +48898,7 @@ function AppWorkspace() {
 						}) : branch === "system" && activeSection === "duty_schedule" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SystemDutyScheduleView, {
 							user,
 							systemSettings,
-							canOpenSettings: isBranchPresident(user),
+							canOpenSettings: isBranchPresident(user) || canManageDutyLocations(user),
 							onOpenSettings: () => handleNavigateSection("settings")
 						}) : activeSection === "directory" && canAccessDirectoryForBranch(user, branch) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DirectoryView, {
 							user,
@@ -48792,7 +48925,7 @@ function AppWorkspace() {
 							loading: loadingData && directives.length === 0,
 							onDirectivesUpdated: setDirectives,
 							onRefresh: loadWorkspaceData
-						}) : branch === "clinic" && activeSection === "submissions" && hasPermission(user, "review_submissions") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SubmissionsAdminView, {
+						}) : branch === "clinic" && activeSection === "submissions" && canAccessClinicSubmissions(user) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SubmissionsAdminView, {
 							branch: "clinic",
 							submissions,
 							initiatives: [],
@@ -48800,6 +48933,8 @@ function AppWorkspace() {
 							suggestions: [],
 							systemSettings,
 							loading: loadingData && !overview,
+							canReviewAchievements: canReviewAchievements(user),
+							canReviewComplaints: canReviewComplaints(user),
 							onRefresh: loadWorkspaceData
 						}) : branch === "clinic" && !isManagement(user.role, systemSettings) && (activeSection === "member_achievements" || activeSection === "member_complaints") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MemberPortalView, {
 							branch: "clinic",

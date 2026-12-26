@@ -65,6 +65,8 @@ const ALL_PERMISSIONS = [
   'manage_activities',
   'manage_reports',
   'manage_groups',
+  'manage_duty_schedule',
+  'manage_duty_locations',
   'manage_discipline',
   'manage_warnings',
   'view_monitoring',
@@ -73,6 +75,8 @@ const ALL_PERMISSIONS = [
   'manage_certificates',
   'manage_wheel',
   'review_submissions',
+  'review_achievements',
+  'review_complaints',
   'issue_directives',
   'moderate_chat',
   'view_audit_logs',
@@ -97,17 +101,20 @@ const EXEMPT_PERMISSIONS = [
 const SYSTEM_BRANCH_PERMISSIONS = [
   'manage_directory',
   'manage_groups',
-  'moderate_chat',
+  'manage_duty_schedule',
+  'manage_duty_locations',
   'issue_directives',
+  'moderate_chat',
   'view_audit_logs',
 ];
 const CLINIC_BRANCH_PERMISSIONS = [
   'manage_directory',
   'manage_groups',
-  'moderate_chat',
+  'review_achievements',
+  'review_complaints',
   'issue_directives',
+  'moderate_chat',
   'view_audit_logs',
-  'review_submissions',
 ];
 const getLocalDirectivesKey = (branch = 'activity') => {
   const b = normalizeSystemBranch(branch);
@@ -148,6 +155,16 @@ const canViewAuditLogs = (user) =>
 const canManageWarnings = (user) =>
   Boolean(user && !isExemptUnit(user) && (isSupremePresident(user) || hasPerm(user, 'manage_warnings')));
 const canModerateChat = (user) => hasPerm(user, 'moderate_chat');
+const canManageDutySchedule = (user, settings) =>
+  Boolean(user && (isSupremePresident(user) || isBranchPresident(user) || isMgmt(user.role, settings) || hasPerm(user, 'manage_duty_schedule')));
+const canManageDutyLocations = (user) =>
+  Boolean(user && (isBranchPresident(user) || hasPerm(user, 'manage_duty_locations')));
+const canReviewAchievements = (user) =>
+  Boolean(user && (hasPerm(user, 'review_achievements') || hasPerm(user, 'review_submissions')));
+const canReviewComplaints = (user) =>
+  Boolean(user && (hasPerm(user, 'review_complaints') || hasPerm(user, 'review_submissions')));
+const canAccessClinicSubmissions = (user) =>
+  canReviewAchievements(user) || canReviewComplaints(user);
 const canManageSystemSettings = (user, settings) => {
   if (!user) return false;
   if (isExemptUnit(user)) return false;
@@ -3409,7 +3426,8 @@ app.get('/api/users', requireAuth, async (req, res) => {
         ? viewerAllPerms ||
           hasPerm(viewer, 'manage_groups') ||
           hasPerm(viewer, 'moderate_chat') ||
-          (branch === 'clinic' && hasPerm(viewer, 'review_submissions'))
+          (branch === 'system' && canManageDutySchedule(viewer, sysSettings)) ||
+          (branch === 'clinic' && canAccessClinicSubmissions(viewer))
         : viewerAllPerms ||
           isMgmt(viewer.role, sysSettings) ||
           hasPerm(viewer, 'manage_activities') ||
@@ -3829,8 +3847,8 @@ app.get('/api/submissions', requireAuth, async (req, res) => {
     const u = req.user;
     const sysSettings = await getSystemSettingsSafe(branch);
     const canReviewSubs = isClinic
-      ? hasPerm(u, 'review_submissions')
-      : hasPerm(u, 'review_submissions') ||
+      ? canReviewAchievements(u)
+      : canReviewAchievements(u) ||
         hasPerm(u, 'manage_reports') ||
         hasPerm(u, 'view_monitoring');
     if (!isClinic && !canReviewSubs && (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings))) {
@@ -3952,7 +3970,7 @@ app.patch('/api/submissions/:id', requireAuth, async (req, res) => {
   try {
     const branch = req.authBranch || 'activity';
     const isClinic = branch === 'clinic';
-    if (!hasPerm(req.user, 'review_submissions')) {
+    if (!canReviewAchievements(req.user)) {
       return res.status(403).json({ error: 'ليس لديك صلاحية اعتماد الإنجازات' });
     }
     await ensureReady();
@@ -4033,7 +4051,7 @@ app.get('/api/complaints', requireAuth, async (req, res) => {
     const isClinic = branch === 'clinic';
     const u = req.user;
     const sysSettings = await getSystemSettingsSafe(branch);
-    const canReview = hasPerm(u, 'review_submissions');
+    const canReview = canReviewComplaints(u);
     if (!isClinic && !canReview && (isExemptUnit(u) || isBroadcastRestrictedMember(u, sysSettings))) {
       return res.json({ complaints: [] });
     }
@@ -4127,7 +4145,7 @@ app.patch('/api/complaints/:id', requireAuth, async (req, res) => {
   try {
     const branch = req.authBranch || 'activity';
     const isClinic = branch === 'clinic';
-    if (!hasPerm(req.user, 'review_submissions')) {
+    if (!canReviewComplaints(req.user)) {
       return res.status(403).json({ error: 'ليس لديك صلاحية مراجعة الشكاوى' });
     }
     await ensureReady();
@@ -4760,13 +4778,13 @@ const loadDutyScheduleMap = async () => {
   }
   return map;
 };
-const listSystemBranchActiveStudents = async () => {
+const listSystemBranchActiveStudents = async (settings) => {
   if (!isNeon) {
     const db = readLocal();
-    return (db.systemUsers || []).filter((u) => u.isActive !== false && !isMgmt(u.role) && u.username !== 'president').sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || ''), 'ar'));
+    return (db.systemUsers || []).filter((u) => u.isActive !== false && !isMgmt(u.role, settings) && u.username !== 'president').sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || ''), 'ar'));
   }
   const r = await getPool().query(`SELECT id, full_name, unit, role, grade_or_dept, username, is_active FROM system_users WHERE is_active = TRUE ORDER BY full_name ASC`);
-  return r.rows.filter((u) => !isMgmt(u.role) && u.username !== 'president').map((u) => ({ id: Number(u.id), fullName: String(u.full_name || ''), unit: u.unit, role: u.role, gradeOrDept: String(u.grade_or_dept || '') }));
+  return r.rows.filter((u) => !isMgmt(u.role, settings) && u.username !== 'president').map((u) => ({ id: Number(u.id), fullName: String(u.full_name || ''), unit: u.unit, role: u.role, gradeOrDept: String(u.grade_or_dept || '') }));
 };
 
 app.get('/api/system-duty-schedule', requireAuth, async (req, res) => {
@@ -4776,7 +4794,8 @@ app.get('/api/system-duty-schedule', requireAuth, async (req, res) => {
     await ensureReady();
     const actor = req.user;
     const settings = await getSystemSettingsSafe('system');
-    const canManage = isSupremePresident(actor) || isBranchPresident(actor) || isMgmt(actor.role, settings) || hasPerm(actor, 'manage_directory') || hasPerm(actor, 'manage_groups');
+    const canManage = canManageDutySchedule(actor, settings);
+    const canEditLocations = canManageDutyLocations(actor);
     const map = await loadDutyScheduleMap();
     const own = map.get(Number(actor.id));
     const empty = { sun: '', mon: '', tue: '', wed: '', thu: '' };
@@ -4793,7 +4812,7 @@ app.get('/api/system-duty-schedule', requireAuth, async (req, res) => {
     };
     let entries = [];
     if (canManage) {
-      const students = await listSystemBranchActiveStudents();
+      const students = await listSystemBranchActiveStudents(settings);
       entries = students.map((u) => {
         const rec = map.get(Number(u.id));
         return {
@@ -4809,7 +4828,7 @@ app.get('/api/system-duty-schedule', requireAuth, async (req, res) => {
         };
       });
     }
-    return res.json({ locations: settings.dutyLocations || [], entries, mySchedule, todayDay: getTodayDutyDayKeyServer(), canManage });
+    return res.json({ locations: settings.dutyLocations || [], entries, mySchedule, todayDay: getTodayDutyDayKeyServer(), canManage, canEditLocations });
   } catch (err) {
     console.error('Get system duty schedule error:', err);
     return res.status(500).json({ error: 'تعذر جلب جدول أماكن التنظيم' });
@@ -4823,7 +4842,7 @@ app.put('/api/system-duty-schedule', requireAuth, async (req, res) => {
     await ensureReady();
     const actor = req.user;
     const settings = await getSystemSettingsSafe('system');
-    const canManage = isSupremePresident(actor) || isBranchPresident(actor) || isMgmt(actor.role, settings) || hasPerm(actor, 'manage_directory') || hasPerm(actor, 'manage_groups');
+    const canManage = canManageDutySchedule(actor, settings);
     if (!canManage) return res.status(403).json({ error: 'تعديل جدول أماكن التنظيم متاح للإدارة وأصحاب الصلاحية فقط' });
     const body = req.body || {};
     const rawList = Array.isArray(body.updates) ? body.updates : (body.studentId ? [{ studentId: body.studentId, days: body.days, notes: body.notes }] : []);
@@ -4861,7 +4880,7 @@ app.put('/api/system-duty-schedule', requireAuth, async (req, res) => {
       details: `تم حفظ جدول التنظيم اليومي لـ ${valid.length} طالب`,
     }, 'system');
     const map = await loadDutyScheduleMap();
-    const students = await listSystemBranchActiveStudents();
+    const students = await listSystemBranchActiveStudents(settings);
     const empty = { sun: '', mon: '', tue: '', wed: '', thu: '' };
     const entries = students.map((u) => {
       const rec = map.get(Number(u.id));
@@ -4877,7 +4896,7 @@ app.put('/api/system-duty-schedule', requireAuth, async (req, res) => {
         updatedByName: rec?.updatedByName,
       };
     });
-    return res.json({ locations: settings.dutyLocations || [], entries, todayDay: getTodayDutyDayKeyServer(), canManage: true });
+    return res.json({ locations: settings.dutyLocations || [], entries, todayDay: getTodayDutyDayKeyServer(), canManage: true, canEditLocations: canManageDutyLocations(actor) });
   } catch (err) {
     console.error('Save system duty schedule error:', err);
     return res.status(500).json({ error: 'تعذر حفظ جدول أماكن التنظيم' });
@@ -4891,21 +4910,25 @@ app.put('/api/settings', requireAuth, async (req, res) => {
     if (isSecondaryBranch(branch)) {
       const label = BRANCH_LABELS[branch] || 'فرع النظام';
       const rowId = branch === 'clinic' ? 3 : 2;
-      if (!isBranchPresident(actor)) {
+      const isPres = isBranchPresident(actor);
+      const canLocations = branch === 'system' && canManageDutyLocations(actor);
+      if (!isPres && !canLocations) {
         return res.status(403).json({
-          error: `إعدادات ${label} (الرتب والأقسام${branch === 'system' ? ' وأماكن التنظيم' : ''}) مخصصة لرئيس القسم أو الرئيس المؤسس عبدالرحمن نسيم`,
+          error: `إعدادات ${label} (الرتب والأقسام${branch === 'system' ? ' وأماكن التنظيم' : ''}) مخصصة لرئيس القسم أو الرئيس المؤسس عبدالرحمن نسيم${branch === 'system' ? ' أو من لديه صلاحية إدارة أماكن التنظيم' : ''}`,
         });
       }
       const body = req.body || {};
       const current = await getSystemSettingsSafe(branch);
       const patch = {};
-      if (Array.isArray(body.unitDefinitions)) {
-        patch.unitDefinitions = body.unitDefinitions;
+      if (isPres) {
+        if (Array.isArray(body.unitDefinitions)) {
+          patch.unitDefinitions = body.unitDefinitions;
+        }
+        if (Array.isArray(body.roleDefinitions)) {
+          patch.roleDefinitions = body.roleDefinitions;
+        }
       }
-      if (Array.isArray(body.roleDefinitions)) {
-        patch.roleDefinitions = body.roleDefinitions;
-      }
-      if (branch === 'system' && Array.isArray(body.dutyLocations)) {
+      if (branch === 'system' && canLocations && Array.isArray(body.dutyLocations)) {
         patch.dutyLocations = body.dutyLocations;
       }
       const nowIso = new Date().toISOString();

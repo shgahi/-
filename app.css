@@ -796,6 +796,10 @@
     margin-block: auto;
   }
 
+  .ms-auto {
+    margin-inline-start: auto;
+  }
+
   .-mt-4 {
     margin-top: calc(var(--spacing) * -4);
   }
