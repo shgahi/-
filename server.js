@@ -141,6 +141,8 @@ const isBroadcastRestrictedMember = (user, settings) => {
   return false;
 };
 const isSupremePresident = (user) => Boolean(user && user.username === 'president');
+const isBranchPresident = (user) =>
+  Boolean(user && !isExemptUnit(user) && (isSupremePresident(user) || user.role === 'president' || user.role === 'vice_president'));
 const canViewAuditLogs = (user) =>
   Boolean(user && !isExemptUnit(user) && (isSupremePresident(user) || hasPerm(user, 'view_audit_logs')));
 const canManageWarnings = (user) =>
@@ -177,6 +179,15 @@ const DEFAULT_SYSTEM_SETTINGS = {
     'التوجيه الطلابي (المعلمون / يحي اليحياوي , زيد الزبيدي , ماجد الاحمدي )',
     'وكيل شؤون الطلاب \\ معروف الزهراني',
   ],
+  reportJobTitles: [
+    'المعلم',
+    'رائد النشاط',
+    'مدير المدرسة',
+    'وكيل المدرسة',
+    'وكيل شؤون الطلاب',
+    'الموجه الطلابي',
+    'رئيس النشاط الطلابي',
+  ],
   certificateTypes: [
     'شهادة شكر وتقدير',
     'شهادة تفوق وتميز',
@@ -197,6 +208,15 @@ const DEFAULT_SYSTEM_SETTINGS = {
     'رياضي',
     'تطوعي واجتماعي',
     'إذاعي وإعلامي',
+  ],
+  dutyLocations: [
+    'البوابة الرئيسية',
+    'الساحة الداخلية',
+    'الممرات',
+    'المقصف',
+    'المصلى',
+    'فناء المدرسة',
+    'الدرج',
   ],
   unitDefinitions: DEFAULT_UNIT_DEFINITIONS.map((u) => ({ ...u })),
   roleDefinitions: DEFAULT_ROLE_DEFINITIONS.map((r) => ({ ...r })),
@@ -298,9 +318,11 @@ const normalizeSystemSettings = (raw) => {
     broadcastDepartments: sanitizeSettingsList(src.broadcastDepartments, DEFAULT_SYSTEM_SETTINGS.broadcastDepartments),
     reportDepartments: sanitizeSettingsList(src.reportDepartments, DEFAULT_SYSTEM_SETTINGS.reportDepartments),
     reportExecutors: sanitizeSettingsList(src.reportExecutors, DEFAULT_SYSTEM_SETTINGS.reportExecutors),
+    reportJobTitles: sanitizeSettingsList(src.reportJobTitles, DEFAULT_SYSTEM_SETTINGS.reportJobTitles),
     certificateTypes: sanitizeSettingsList(src.certificateTypes, DEFAULT_SYSTEM_SETTINGS.certificateTypes),
     initiativeCategories: sanitizeSettingsList(src.initiativeCategories, DEFAULT_SYSTEM_SETTINGS.initiativeCategories),
     activityCategories: sanitizeSettingsList(src.activityCategories, DEFAULT_SYSTEM_SETTINGS.activityCategories),
+    dutyLocations: sanitizeSettingsList(src.dutyLocations, DEFAULT_SYSTEM_SETTINGS.dutyLocations),
     unitDefinitions: sanitizeUnitDefinitions(src.unitDefinitions),
     roleDefinitions: sanitizeRoleDefinitions(src.roleDefinitions),
     broadcastAchievementPoints: sanitizePointsValue(src.broadcastAchievementPoints, DEFAULT_SYSTEM_SETTINGS.broadcastAchievementPoints),
@@ -477,7 +499,19 @@ function computeLeaderboard(users, submissions, settings) {
 }
 
 // ===== الشهادات — الدوال والمسارات =====
-const ALLOWED_CERT_TEMPLATES = ['emerald_gold', 'royal_navy', 'classic_brass'];
+const ALLOWED_CERT_TEMPLATES = [
+  'acfms_1', 'acfms_2', 'acfms_3', 'acfms_4',
+  'acffs_1', 'acffs_2', 'acffs_3', 'acffs_4',
+  'nafis_students', 'nafis_parents', 'nafis_teachers',
+];
+const normalizeCertTemplate = (val) => {
+  const raw = String(val || '').trim();
+  if (ALLOWED_CERT_TEMPLATES.includes(raw)) return raw;
+  if (raw === 'emerald_gold') return 'acfms_2';
+  if (raw === 'royal_navy') return 'nafis_teachers';
+  if (raw === 'classic_brass') return 'acfms_4';
+  return 'acfms_1';
+};
 const mapCertificate = (r) => ({
   id: r.id,
   studentId: r.student_id !== undefined ? r.student_id : (r.studentId ?? null),
@@ -490,9 +524,7 @@ const mapCertificate = (r) => ({
   issuerName: r.issuer_name || r.issuerName || '',
   principalName: r.principal_name || r.principalName || '',
   issueDate: r.issue_date || r.issueDate || '',
-  templateStyle: ALLOWED_CERT_TEMPLATES.includes(r.template_style || r.templateStyle)
-    ? (r.template_style || r.templateStyle)
-    : 'emerald_gold',
+  templateStyle: normalizeCertTemplate(r.template_style || r.templateStyle),
   createdById: Number(r.created_by_id || r.createdById || 0),
   createdByName: r.created_by_name || r.createdByName || '',
   createdAt: r.created_at ? new Date(r.created_at).toISOString() : (r.createdAt || undefined),
@@ -525,161 +557,232 @@ function formatBroadcastIntroBlessing(text) {
   );
 }
 
-function buildFallbackReportContent(title, executors) {
+function normalizeReportType(val) {
+  if (val === 'developed') return 'developed';
+  if (val === 'evidence_appendix') return 'evidence_appendix';
+  return 'standard';
+}
+
+function getReportTypeLimits(reportType) {
+  if (reportType === 'developed') return { maxSteps: 8, maxObjectives: 8, maxImages: 2 };
+  if (reportType === 'evidence_appendix') return { maxSteps: 0, maxObjectives: 0, maxImages: 6 };
+  return { maxSteps: 4, maxObjectives: 4, maxImages: 4 };
+}
+
+function buildFallbackReportContent(title, executors, reportType = 'standard') {
   const cleanTitle = String(title || '').trim();
   const cleanExec = String(executors || '').trim() || 'إدارة النشاط الطلابي';
   const t = cleanTitle;
 
+  if (reportType === 'evidence_appendix') {
+    return {
+      field: 'النشاط الطلابي',
+      beneficiaries: 'الطلاب',
+      beneficiariesCount: 'جميع الطلاب',
+      steps: [],
+      objectives: [],
+    };
+  }
+
+  let field = /كشف|انضباط|وطن|بيئة|تطوع|شراكة|أسر/.test(t) ? 'الاجتماعي والوطني' : 'الثقافي';
+  let steps;
+  let objectives;
+
   if (/بركان|براكين|تفاعل|كيمياء|فيزياء|مختبر|تجرب|محلول|علوم|ذرة|كهرباء/.test(t)) {
-    return {
-      field: 'المختبر',
-      beneficiaries: 'الطلاب',
-      beneficiariesCount: 'جميع الطلاب',
-      steps: [
-        `1- تجهيز أدوات وتجارب برنامج «${cleanTitle}» داخل المختبر ومراعاة وسائل السلامة بإشراف ${cleanExec}.`,
-        `2- شرح المفهوم العلمي لـ«${cleanTitle}» وربطه بالظواهر الواقعية للطلاب.`,
-        `3- تنفيذ التطبيق العملي أمام الطلاب وإتاحة الفرصة للمجموعات للمشاركة والملاحظة.`,
-        `4- مناقشة النتائج العلمية وتدوين الاستنتاجات وتوثيق التجربة بالشواهد.`,
-      ],
-      objectives: [
-        `1- فهم واستيعاب المفاهيم والظواهر المرتبطة بـ«${cleanTitle}» بصورة عملية.`,
-        `2- تطبيق المنهج العلمي والتعلم بالتجربة والملاحظة المباشرة.`,
-        `3- تنمية مهارات التفكير العلمي وطرح التساؤلات لدى الطلاب.`,
-        `4- تعزيز العمل الجماعي والفضول العلمي وحب الاستكشاف.`,
-      ],
-    };
-  }
-  if (/قرآن|حديث|صلاة|أخلاق|قيم|سيرة|توعية إسلام|مصلى|رمضان|حج|فقه|عقيدة/.test(t)) {
-    return {
-      field: 'القيمي والإسلامي',
-      beneficiaries: 'الطلاب',
-      beneficiariesCount: 'جميع الطلاب',
-      steps: [
-        `1- الإعداد التربوي لبرنامج «${cleanTitle}» وتجهيز المحتوى القيمي بإشراف ${cleanExec}.`,
-        `2- افتتاح اللقاء بتلاوة عطرة وتقديم محاور «${cleanTitle}» بأسلوب مؤثر وقريب من الطلاب.`,
-        `3- إشراك الطلاب في قراءة النصوص والمواقف التربوية وتطبيقها في السلوك اليومي.`,
-        `4- تلخيص الرسائل القيمية وتكريم الطلاب المتميزين وتوثيق التنفيذ.`,
-      ],
-      objectives: [
-        `1- ترسيخ القيم الإسلامية والأخلاقية المستفادة من «${cleanTitle}» في نفوس الطلاب.`,
-        `2- تعزيز الوعي الديني والانضباط السلوكي داخل المدرسة وخارجها.`,
-        `3- تنمية الاعتزاز بالهوية الإسلامية والاقتداء بالهدي النبوي.`,
-        `4- تشجيع المبادرات الإيجابية والعمل الصالح بين طلاب المدرسة.`,
-      ],
-    };
-  }
-  if (/رياض|قدم|سلة|طائرة|تنس|بطولة|دوري|لياقة|ماراثون|مشي|جري|سباق/.test(t)) {
-    return {
-      field: 'الرياضي',
-      beneficiaries: 'الطلاب',
-      beneficiariesCount: 'جميع الطلاب',
-      steps: [
-        `1- الإعلان عن برنامج «${cleanTitle}» وتجهيز الملعب والأدوات الرياضية بإشراف ${cleanExec}.`,
-        `2- تقسيم الفرق المشاركة وتوضيح القوانين واللوائح التنظيمية للطلاب.`,
-        `3- إجراء التمارين التحضيرية وانطلاق منافسات «${cleanTitle}» بروح رياضية.`,
-        `4- حصر النتائج النهائية وتشجيع الفائزين وتوثيق الفعالية بالشواهد.`,
-      ],
-      objectives: [
-        `1- تعزيز اللياقة البدنية والاهتمام بالصحة العامة لدى الطلاب عبر «${cleanTitle}».`,
-        `2- غرس قيم التنافس الشريف والروح الرياضية واحترام الأنظمة.`,
-        `3- اكتشاف المواهب الرياضية الطلابية وصقل قدراتها داخل المدرسة.`,
-        `4- تنمية روح الفريق والتعاون الإيجابي بين طلاب الفصول.`,
-      ],
-    };
-  }
-  if (/صحة|سمنة|تغذية|أسنان|نظافة|إسعاف|دم|سلامة|مرور|وقاية|مكافحة|تدخين|أمن/.test(t)) {
-    return {
-      field: 'التوعوي والصحي',
-      beneficiaries: 'الطلاب',
-      beneficiariesCount: 'جميع الطلاب',
-      steps: [
-        `1- إعداد المادة التوعوية والوسائل الإيضاحية لبرنامج «${cleanTitle}» بقيادة ${cleanExec}.`,
-        `2- تنفيذ اللقاء التوعوي وتوضيح أبرز المخاطر والسلوكيات الوقائية المرتبطة بـ«${cleanTitle}».`,
-        `3- فتح باب النقاش والإجابة عن استفسارات الطلاب وعرض نماذج إرشادية.`,
-        `4- توزيع التوصيات التوعوية وتوثيق أثر البرنامج بالشواهد المصورة.`,
-      ],
-      objectives: [
-        `1- رفع مستوى الوعي الصحي والوقائي لدى الطلاب حول موضوع «${cleanTitle}».`,
-        `2- إكساب الطلاب عادات وسلوكيات سليمة تحافظ على سلامتهم اليومية.`,
-        `3- تعزيز المسؤولية الفردية تجاه الصحة والسلامة المدرسية.`,
-        `4- تمكين الطلاب من نقل الرسائل الإيجابية لزملائهم وأسرهم.`,
-      ],
-    };
-  }
-  if (/برمجة|تقنية|روبوت|حاسب|ذكاء|رقمي|أمن سيبراني|تصميم|تطبيق/.test(t)) {
-    return {
-      field: 'التقني والرقمي',
-      beneficiaries: 'الطلاب',
-      beneficiariesCount: 'جميع الطلاب',
-      steps: [
-        `1- تجهيز معمل الحاسب والأدوات الرقمية اللازمة لتنفيذ «${cleanTitle}» بإشراف ${cleanExec}.`,
-        `2- تقديم شرح تطبيقي لأساسيات ومهارات «${cleanTitle}» بخطوات مبسطة.`,
-        `3- تطبيق الطلاب للتدريبات العملية وبناء نماذج أولية وتبادل الخبرات.`,
-        `4- استعراض منجزات الطلاب وتقديم التغذية الراجعة وتوثيق الشواهد.`,
-      ],
-      objectives: [
-        `1- تنمية المهارات الرقمية والتقنية الحديثة لدى الطلاب في مجال «${cleanTitle}».`,
-        `2- تعزيز التفكير الإبداعي وحل المشكلات بأسلوب تقني منظم.`,
-        `3- تهيئة الطلاب للتعامل الواعي والآمن مع التقنية المعاصرة.`,
-        `4- تشجيع الابتكار وبناء المشاريع الطلابية التطبيقية.`,
-      ],
-    };
-  }
-  return {
-    field: /كشف|انضباط|وطن|بيئة|تطوع|شراكة|أسر/.test(t) ? 'الاجتماعي والوطني' : 'الثقافي',
-    beneficiaries: 'الطلاب',
-    beneficiariesCount: 'جميع الطلاب',
-    steps: [
+    field = 'المختبر';
+    steps = [
+      `1- تجهيز أدوات وتجارب برنامج «${cleanTitle}» داخل المختبر ومراعاة وسائل السلامة بإشراف ${cleanExec}.`,
+      `2- شرح المفهوم العلمي لـ«${cleanTitle}» وربطه بالظواهر الواقعية للطلاب.`,
+      `3- تنفيذ التطبيق العملي أمام الطلاب وإتاحة الفرصة للمجموعات للمشاركة والملاحظة.`,
+      `4- مناقشة النتائج العلمية وتدوين الاستنتاجات وتوثيق التجربة بالشواهد.`,
+      `5- تقسيم الطلاب إلى فرق بحثية صغيرة لتسجيل القياسات والمشاهدات بدقة.`,
+      `6- مقارنة النتائج بين المجموعات وتصحيح المفاهيم الخاطئة بصورة تفاعلية.`,
+      `7- ربط مخرجات التجربة بالتطبيقات الحياتية والمهن العلمية المستقبلية.`,
+      `8- إعداد ملخص علمي مبسط وتكريم الفرق المتميزة وحفظ الشواهد في سجل النشاط.`,
+    ];
+    objectives = [
+      `1- فهم واستيعاب المفاهيم والظواهر المرتبطة بـ«${cleanTitle}» بصورة عملية.`,
+      `2- تطبيق المنهج العلمي والتعلم بالتجربة والملاحظة المباشرة.`,
+      `3- تنمية مهارات التفكير العلمي وطرح التساؤلات لدى الطلاب.`,
+      `4- تعزيز العمل الجماعي والفضول العلمي وحب الاستكشاف.`,
+      `5- إكساب الطلاب مهارة الالتزام بإجراءات الأمن والسلامة داخل المختبر.`,
+      `6- رفع قدرة الطلاب على تحليل البيانات واستخلاص النتائج المنطقية.`,
+      `7- تحفيز الطلاب على الابتكار والمشاركة في المسابقات العلمية المدرسية.`,
+      `8- توظيف المعرفة العلمية في تفسير الظواهر البيئية واليومية.`,
+    ];
+  } else if (/قرآن|حديث|صلاة|أخلاق|قيم|سيرة|توعية إسلام|مصلى|رمضان|حج|فقه|عقيدة/.test(t)) {
+    field = 'القيمي والإسلامي';
+    steps = [
+      `1- الإعداد التربوي لبرنامج «${cleanTitle}» وتجهيز المحتوى القيمي بإشراف ${cleanExec}.`,
+      `2- افتتاح اللقاء بتلاوة عطرة وتقديم محاور «${cleanTitle}» بأسلوب مؤثر وقريب من الطلاب.`,
+      `3- إشراك الطلاب في قراءة النصوص والمواقف التربوية وتطبيقها في السلوك اليومي.`,
+      `4- تلخيص الرسائل القيمية وتكريم الطلاب المتميزين وتوثيق التنفيذ.`,
+      `5- عرض قصص ونماذج عملية تعكس أثر الالتزام بقيم «${cleanTitle}» في الحياة.`,
+      `6- فتح حوار مفتوح مع الطلاب للإجابة عن تساؤلاتهم التربوية والسلوكية.`,
+      `7- توزيع بطاقات تذكيرية ومبادرات سلوكية أسبوعية لمتابعة الأثر.`,
+      `8- تقييم تفاعل الطلاب ورفع التقرير الختامي مدعوماً بالشواهد المصورة.`,
+    ];
+    objectives = [
+      `1- ترسيخ القيم الإسلامية والأخلاقية المستفادة من «${cleanTitle}» في نفوس الطلاب.`,
+      `2- تعزيز الوعي الديني والانضباط السلوكي داخل المدرسة وخارجها.`,
+      `3- تنمية الاعتزاز بالهوية الإسلامية والاقتداء بالهدي النبوي.`,
+      `4- تشجيع المبادرات الإيجابية والعمل الصالح بين طلاب المدرسة.`,
+      `5- بناء بيئة مدرسية قائمة على الاحترام والتعاون والتآخي.`,
+      `6- تقوية الارتباط بالقرآن الكريم والسنة النبوية قولاً وعملاً.`,
+      `7- تعزيز الرقابة الذاتية وتحمل المسؤولية في التعاملات اليومية.`,
+      `8- تفعيل الشراكة بين المدرسة والأسرة في غرس القيم الحميدة.`,
+    ];
+  } else if (/رياض|قدم|سلة|طائرة|تنس|بطولة|دوري|لياقة|ماراثون|مشي|جري|سباق/.test(t)) {
+    field = 'الرياضي';
+    steps = [
+      `1- الإعلان عن برنامج «${cleanTitle}» وتجهيز الملعب والأدوات الرياضية بإشراف ${cleanExec}.`,
+      `2- تقسيم الفرق المشاركة وتوضيح القوانين واللوائح التنظيمية للطلاب.`,
+      `3- إجراء التمارين التحضيرية وانطلاق منافسات «${cleanTitle}» بروح رياضية.`,
+      `4- حصر النتائج النهائية وتشجيع الفائزين وتوثيق الفعالية بالشواهد.`,
+      `5- تنفيذ تمارين الإحماء والسلامة البدنية قبل بدء كل جولة منافسة.`,
+      `6- متابعة التحكيم العادل ورصد مستويات الأداء والمهارات الفردية للطلاب.`,
+      `7- توجيه رسائل تربوية حول تقبل الفوز والخسارة والانضباط داخل الملعب.`,
+      `8- إقامة مراسم التكريم الختامية وتوزيع شهادات التقدير وحفظ الشواهد.`,
+    ];
+    objectives = [
+      `1- تعزيز اللياقة البدنية والاهتمام بالصحة العامة لدى الطلاب عبر «${cleanTitle}».`,
+      `2- غرس قيم التنافس الشريف والروح الرياضية واحترام الأنظمة.`,
+      `3- اكتشاف المواهب الرياضية الطلابية وصقل قدراتها داخل المدرسة.`,
+      `4- تنمية روح الفريق والتعاون الإيجابي بين طلاب الفصول.`,
+      `5- استثمار أوقات الفراغ في أنشطة حركية نافعة وممتعة.`,
+      `6- رفع مستوى الثقة بالنفس والانضباط الذاتي لدى المشاركين.`,
+      `7- تشجيع الطلاب على ممارسة النشاط البدني بانتظام خارج أوقات المدرسة.`,
+      `8- ترسيخ مفهوم الاحترام المتبادل وتكافؤ الفرص بين جميع الفرق.`,
+    ];
+  } else if (/صحة|سمنة|تغذية|أسنان|نظافة|إسعاف|دم|سلامة|مرور|وقاية|مكافحة|تدخين|أمن/.test(t)) {
+    field = 'التوعوي والصحي';
+    steps = [
+      `1- إعداد المادة التوعوية والوسائل الإيضاحية لبرنامج «${cleanTitle}» بقيادة ${cleanExec}.`,
+      `2- تنفيذ اللقاء التوعوي وتوضيح أبرز المخاطر والسلوكيات الوقائية المرتبطة بـ«${cleanTitle}».`,
+      `3- فتح باب النقاش والإجابة عن استفسارات الطلاب وعرض نماذج إرشادية.`,
+      `4- توزيع التوصيات التوعوية وتوثيق أثر البرنامج بالشواهد المصورة.`,
+      `5- تجهيز ركن إرشادي تفاعلي يتضمن لوحات وملصقات صحية مبسطة للطلاب.`,
+      `6- عرض أمثلة عملية على العادات اليومية السليمة وكيفية تجنب السلوكيات الضارة.`,
+      `7- إجراء تقييم سريع لقياس مدى استيعاب الطلاب للرسائل الوقائية.`,
+      `8- إشراك الطلاب في نشر التوعية لزملائهم وإعداد التقرير الختامي.`,
+    ];
+    objectives = [
+      `1- رفع مستوى الوعي الصحي والوقائي لدى الطلاب حول موضوع «${cleanTitle}».`,
+      `2- إكساب الطلاب عادات وسلوكيات سليمة تحافظ على سلامتهم اليومية.`,
+      `3- تعزيز المسؤولية الفردية تجاه الصحة والسلامة المدرسية.`,
+      `4- تمكين الطلاب من نقل الرسائل الإيجابية لزملائهم وأسرهم.`,
+      `5- الحد من السلوكيات الخاطئة التي قد تؤثر سلباً على صحة الطالب.`,
+      `6- بناء ثقافة الوقاية المبكرة والتصرف السليم في المواقف الطارئة.`,
+      `7- تشجيع الطلاب على المبادرة والمشاركة في الحملات التوعوية المدرسية.`,
+      `8- دعم جودة الحياة داخل المجتمع المدرسي وتهيئة بيئة صحية آمنة.`,
+    ];
+  } else if (/برمجة|تقنية|روبوت|حاسب|ذكاء|رقمي|أمن سيبراني|تصميم|تطبيق/.test(t)) {
+    field = 'التقني والرقمي';
+    steps = [
+      `1- تجهيز معمل الحاسب والأدوات الرقمية اللازمة لتنفيذ «${cleanTitle}» بإشراف ${cleanExec}.`,
+      `2- تقديم شرح تطبيقي لأساسيات ومهارات «${cleanTitle}» بخطوات مبسطة.`,
+      `3- تطبيق الطلاب للتدريبات العملية وبناء نماذج أولية وتبادل الخبرات.`,
+      `4- استعراض منجزات الطلاب وتقديم التغذية الراجعة وتوثيق الشواهد.`,
+      `5- توزيع أوراق عمل وتحديات تقنية متدرجة تناسب مستويات الطلاب.`,
+      `6- تقديم الدعم الفني الفردي للطلاب وتوجيههم لتجاوز الأخطاء البرمجية.`,
+      `7- تحكيم المشاريع الصغيرة وإبراز الأفكار الإبداعية والحلول المبتكرة.`,
+      `8- توثيق المخرجات الرقمية ومشاركة أبرز الأعمال مع إدارة المدرسة.`,
+    ];
+    objectives = [
+      `1- تنمية المهارات الرقمية والتقنية الحديثة لدى الطلاب في مجال «${cleanTitle}».`,
+      `2- تعزيز التفكير الإبداعي وحل المشكلات بأسلوب تقني منظم.`,
+      `3- تهيئة الطلاب للتعامل الواعي والآمن مع التقنية المعاصرة.`,
+      `4- تشجيع الابتكار وبناء المشاريع الطلابية التطبيقية.`,
+      `5- رفع كفاءة الطلاب في توظيف الأدوات الرقمية في التعلم الذاتي.`,
+      `6- غرس ثقافة العمل التعاوني وتبادل المعرفة بين الفرق التقنية.`,
+      `7- اكتشاف الطلاب الموهوبين تقنياً وتأهيلهم للمشاركات والمسابقات.`,
+      `8- ترسيخ مبادئ الاستخدام الأخلاقي والمسؤول للتقنية والمعلومات.`,
+    ];
+  } else {
+    steps = [
       `1- التخطيط المسبق لبرنامج «${cleanTitle}» وتحديد الأدوار ومحاور العرض بإشراف ${cleanExec}.`,
       `2- تهيئة مقر التنفيذ وتجهيز الوسائل واللوحات الداعمة لموضوع «${cleanTitle}».`,
       `3- تقديم فقرات البرنامج وتفعيل مشاركة الطلاب من خلال الحوار والتطبيق العملي.`,
       `4- تلخيص أبرز المخرجات وتكريم المشاركين وتوثيق الفعالية بالصور.`,
-    ],
-    objectives: [
+      `5- الإعلان عن البرنامج مسبقاً وحصر الطلاب واللجان المشاركة في التنظيم.`,
+      `6- تنفيذ مسابقات أو أنشطة تفاعلية مرتبطة بمحاور «${cleanTitle}» لتعزيز الحماس.`,
+      `7- قياس انطباعات الطلاب واستقبال مقترحاتهم لتطوير البرامج القادمة.`,
+      `8- إعداد التقرير الختامي واعتماد الشواهد المصورة في سجل النشاط الطلابي.`,
+    ];
+    objectives = [
       `1- تعزيز معرفة الطلاب ووعيهم بمحاور برنامج «${cleanTitle}».`,
       `2- تنمية مهارات الإلقاء والتفاعل الإيجابي والمشاركة الطلابية الفاعلة.`,
       `3- إثراء البيئة المدرسية ببرامج ثقافية وتربوية جاذبة ومنظمة.`,
       `4- دعم بناء شخصية الطالب المتوازنة وتعزيز الانتماء للمدرسة والمجتمع.`,
-    ],
+      `5- اكتشاف المواهب الطلابية المتميزة وتشجيعها على الإبداع والمبادرة.`,
+      `6- ترسيخ روح التعاون والعمل الجماعي بين الطلاب والمعلمين.`,
+      `7- تعزيز الثقة بالنفس وتطوير مهارات التواصل والتفكير الناقد.`,
+      `8- تفعيل دور الأسرة والمجتمع المدرسي في دعم الأنشطة الهادفة.`,
+    ];
+  }
+
+  const limits = getReportTypeLimits(reportType);
+  return {
+    field,
+    beneficiaries: 'الطلاب',
+    beneficiariesCount: 'جميع الطلاب',
+    steps: steps.slice(0, limits.maxSteps),
+    objectives: objectives.slice(0, limits.maxObjectives),
   };
 }
 
-async function generateProgramReportWithAI(title, executors, executionDate) {
+async function generateProgramReportWithAI(title, executors, executionDate, reportType = 'standard') {
   const cleanTitle = String(title || '').trim();
   const cleanExec = String(executors || '').trim() || 'إدارة النشاط الطلابي';
-  const fallback = buildFallbackReportContent(cleanTitle, cleanExec);
+  const limits = getReportTypeLimits(reportType);
+  const fallback = buildFallbackReportContent(cleanTitle, cleanExec, reportType);
+
+  if (reportType === 'evidence_appendix') {
+    return { ...fallback, source: 'template' };
+  }
+  const targetCount = limits.maxSteps;
 
   if (!(process.env.GROQ_API_KEY || '').trim()) {
     return { ...fallback, source: 'template' };
   }
   try {
+    const sampleArray = Array.from({ length: targetCount }, (_, i) => `"${i + 1}- ..."`).join(', ');
     const prompt = `بصفتك خبير نشاط طلابي في وزارة التعليم السعودية، أنشئ بيانات تقرير لبرنامج مدرسي بعنوان: "${cleanTitle}"
+نوع التقرير: "${reportType === 'developed' ? 'تقرير مطور' : 'تقرير عادي'}"
 المنفذون: "${cleanExec}"
 تاريخ التنفيذ: "${String(executionDate || '').trim() || 'اليوم'}"
 
 المطلوب استنتاج التالي بدقة عالية من اسم البرنامج "${cleanTitle}" فقط:
-1) مجال البرنامج ("field"): اختر المجال التربوي الأدق لهذا العنوان من كلمة أو كلمتين مثل: (المختبر، العلمي، الثقافي، الرياضي، التوعوي والصحي، القيمي والإسلامي، التقني والرقمي، الكشفي، الاجتماعي، الفني).
-2) خطوات التنفيذ ("steps"): اكتب 4 إلى 6 خطوات واقعية ومحددة جداً لطريقة تنفيذ "${cleanTitle}" نفسه ولا تكتب خطوات عامة مكررة.
-3) الأهداف ("objectives"): اكتب 4 أهداف تربوية دقيقة مرتبطة مباشرة بـ "${cleanTitle}".
+1) مجال البرنامج ("field"): اختر المجال التربوي الأدق لهذا العنوان من كلمة أو كلمتين مثل: (المختبر، العلمي، الثقافي، الرياضي، التوعوي والصحي، القيمي والإسلامي، التقني والرقمي، الكشفي، الاجتماعي، الفني، المواطنة).
+2) خطوات التنفيذ ("steps"): اكتب بالضبط ${targetCount} خطوات واقعية ومحددة جداً لطريقة تنفيذ "${cleanTitle}" نفسه (لا أكثر ولا أقل) ولا تكتب خطوات عامة مكررة.
+3) الأهداف ("objectives"): اكتب بالضبط ${targetCount} أهداف تربوية دقيقة مرتبطة مباشرة بـ "${cleanTitle}" (لا أكثر ولا أقل).
 
 أعد JSON فقط دون أي نص قبله أو بعده:
 {
   "field": "مجال البرنامج المناسب للعنوان",
   "beneficiaries": "الطلاب",
   "beneficiariesCount": "جميع الطلاب",
-  "steps": ["1- ...", "2- ...", "3- ...", "4- ..."],
-  "objectives": ["1- ...", "2- ...", "3- ...", "4- ..."]
+  "steps": [${sampleArray}],
+  "objectives": [${sampleArray}]
 }`;
     const parsed = await runGroqJsonPrompt(
       'أنت منسق نشاط طلابي في وزارة التعليم السعودية وتعد تقارير البرامج والشواهد الرسمية بصيغة JSON فقط.',
       prompt
     );
+    const parsedSteps = Array.isArray(parsed.steps) ? parsed.steps.map((s) => String(s).trim()).filter(Boolean) : [];
+    const parsedObjs = Array.isArray(parsed.objectives) ? parsed.objectives.map((o) => String(o).trim()).filter(Boolean) : [];
+    const mergedSteps = parsedSteps.length >= targetCount
+      ? parsedSteps.slice(0, targetCount)
+      : [...parsedSteps, ...fallback.steps.slice(parsedSteps.length)].slice(0, targetCount);
+    const mergedObjs = parsedObjs.length >= targetCount
+      ? parsedObjs.slice(0, targetCount)
+      : [...parsedObjs, ...fallback.objectives.slice(parsedObjs.length)].slice(0, targetCount);
     return {
       field: String(parsed.field || '').trim() || fallback.field,
       beneficiaries: String(parsed.beneficiaries || '').trim() || fallback.beneficiaries,
       beneficiariesCount: 'جميع الطلاب',
-      steps: Array.isArray(parsed.steps) && parsed.steps.length ? parsed.steps.map((s) => String(s).trim()).filter(Boolean) : fallback.steps,
-      objectives: Array.isArray(parsed.objectives) && parsed.objectives.length ? parsed.objectives.map((o) => String(o).trim()).filter(Boolean) : fallback.objectives,
+      steps: mergedSteps,
+      objectives: mergedObjs,
       source: 'groq',
     };
   } catch {
@@ -1063,6 +1166,7 @@ function createInitialData() {
     systemSettings: { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: now },
     systemBranchSettings: { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: now },
     clinicBranchSettings: { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: now },
+    systemDutySchedule: {},
     permissionsV2Upgraded: true,
     permissionsV3Upgraded: true,
     broadcastCatalogV1Upgraded: true,
@@ -1168,8 +1272,16 @@ function readLocal() {
       : rawCount;
     return {
       ...r,
+      reportType: normalizeReportType(r.reportType),
       departmentName: r.departmentName || 'النشاط الطلابي',
       beneficiariesCount: normalizedCount,
+      participants: r.participants || '',
+      location: r.location || '',
+      duration: r.duration || '',
+      teacherTitle: r.teacherTitle || '',
+      teacherName: r.teacherName || '',
+      supervisorTitle: r.supervisorTitle || '',
+      supervisorName: r.supervisorName || '',
     };
   });
   parsed.certificates = parsed.certificates || [];
@@ -1199,6 +1311,7 @@ function readLocal() {
   parsed.systemSettings = normalizeSystemSettings(parsed.systemSettings);
   parsed.systemBranchSettings = normalizeSystemSettings(parsed.systemBranchSettings || DEFAULT_SYSTEM_SETTINGS);
   parsed.clinicBranchSettings = normalizeSystemSettings(parsed.clinicBranchSettings || DEFAULT_SYSTEM_SETTINGS);
+  parsed.systemDutySchedule = parsed.systemDutySchedule && typeof parsed.systemDutySchedule === 'object' ? parsed.systemDutySchedule : {};
 
   let dirty = false;
   if (!parsed.permissionsV2Upgraded) {
@@ -1657,22 +1770,38 @@ async function ensureReady() {
         );
         CREATE TABLE IF NOT EXISTS program_reports (
           id SERIAL PRIMARY KEY,
+          report_type TEXT NOT NULL DEFAULT 'standard',
           school_name TEXT NOT NULL DEFAULT 'مدرسة الحديبية المتوسطة',
           department_name TEXT NOT NULL DEFAULT 'النشاط الطلابي',
           title TEXT NOT NULL,
           field TEXT NOT NULL DEFAULT 'النشاط الطلابي',
-          executors TEXT NOT NULL,
-          execution_date TEXT NOT NULL,
+          executors TEXT NOT NULL DEFAULT '',
+          participants TEXT NOT NULL DEFAULT '',
+          location TEXT NOT NULL DEFAULT '',
+          duration TEXT NOT NULL DEFAULT '',
+          execution_date TEXT NOT NULL DEFAULT '',
           beneficiaries TEXT NOT NULL DEFAULT 'الطلاب',
           beneficiaries_count TEXT NOT NULL DEFAULT 'جميع الطلاب',
           steps JSONB NOT NULL DEFAULT '[]'::jsonb,
           objectives JSONB NOT NULL DEFAULT '[]'::jsonb,
           images JSONB NOT NULL DEFAULT '[]'::jsonb,
+          teacher_title TEXT NOT NULL DEFAULT '',
+          teacher_name TEXT NOT NULL DEFAULT '',
+          supervisor_title TEXT NOT NULL DEFAULT '',
+          supervisor_name TEXT NOT NULL DEFAULT '',
           created_by_id INTEGER NOT NULL,
           created_by_name TEXT NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         ALTER TABLE program_reports ADD COLUMN IF NOT EXISTS department_name TEXT NOT NULL DEFAULT 'النشاط الطلابي';
+        ALTER TABLE program_reports ADD COLUMN IF NOT EXISTS report_type TEXT NOT NULL DEFAULT 'standard';
+        ALTER TABLE program_reports ADD COLUMN IF NOT EXISTS participants TEXT NOT NULL DEFAULT '';
+        ALTER TABLE program_reports ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT '';
+        ALTER TABLE program_reports ADD COLUMN IF NOT EXISTS duration TEXT NOT NULL DEFAULT '';
+        ALTER TABLE program_reports ADD COLUMN IF NOT EXISTS teacher_title TEXT NOT NULL DEFAULT '';
+        ALTER TABLE program_reports ADD COLUMN IF NOT EXISTS teacher_name TEXT NOT NULL DEFAULT '';
+        ALTER TABLE program_reports ADD COLUMN IF NOT EXISTS supervisor_title TEXT NOT NULL DEFAULT '';
+        ALTER TABLE program_reports ADD COLUMN IF NOT EXISTS supervisor_name TEXT NOT NULL DEFAULT '';
         ALTER TABLE program_reports ALTER COLUMN beneficiaries_count SET DEFAULT 'جميع الطلاب';
         UPDATE program_reports SET beneficiaries_count = 'جميع الطلاب' WHERE beneficiaries_count = '' OR beneficiaries_count IN ('اقل من 70 طالب', 'أقل من 70 طالب');
         CREATE TABLE IF NOT EXISTS certificates (
@@ -1687,7 +1816,7 @@ async function ensureReady() {
           issuer_name TEXT NOT NULL DEFAULT '',
           principal_name TEXT NOT NULL DEFAULT '',
           issue_date TEXT NOT NULL,
-          template_style TEXT NOT NULL DEFAULT 'emerald_gold',
+          template_style TEXT NOT NULL DEFAULT 'acfms_1',
           created_by_id INTEGER NOT NULL,
           created_by_name TEXT NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -1969,6 +2098,13 @@ async function ensureReady() {
         CREATE TABLE IF NOT EXISTS system_settings (
           id INTEGER PRIMARY KEY DEFAULT 1,
           data JSONB NOT NULL DEFAULT '{}'::jsonb,
+          updated_by_name TEXT NOT NULL DEFAULT '',
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS system_duty_schedule (
+          student_id INTEGER PRIMARY KEY,
+          days JSONB NOT NULL DEFAULT '{"sun":"","mon":"","tue":"","wed":"","thu":""}'::jsonb,
+          notes TEXT NOT NULL DEFAULT '',
           updated_by_name TEXT NOT NULL DEFAULT '',
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
@@ -2645,17 +2781,25 @@ const mapInitiative = (r) => ({
 
 const mapProgramReport = (r) => ({
   id: r.id,
+  reportType: normalizeReportType(r.report_type),
   schoolName: r.school_name,
   departmentName: r.department_name || 'النشاط الطلابي',
   title: r.title,
   field: r.field,
-  executors: r.executors,
-  executionDate: r.execution_date,
+  executors: r.executors || '',
+  participants: r.participants || '',
+  location: r.location || '',
+  duration: r.duration || '',
+  executionDate: r.execution_date || '',
   beneficiaries: r.beneficiaries,
   beneficiariesCount: String(r.beneficiaries_count || '').trim() || 'جميع الطلاب',
   steps: Array.isArray(r.steps) ? r.steps : [],
   objectives: Array.isArray(r.objectives) ? r.objectives : [],
   images: Array.isArray(r.images) ? r.images : [],
+  teacherTitle: r.teacher_title || '',
+  teacherName: r.teacher_name || '',
+  supervisorTitle: r.supervisor_title || '',
+  supervisorName: r.supervisor_name || '',
   createdById: Number(r.created_by_id || 0),
   createdByName: r.created_by_name || '',
   createdAt: r.created_at ? new Date(r.created_at).toISOString() : undefined,
@@ -4587,6 +4731,159 @@ app.get('/api/settings', requireAuth, async (req, res) => {
   }
 });
 
+// ===== جدول أماكن التنظيم اليومي لفرع النظام =====
+const SYSTEM_DUTY_DAYS_LIST = ['sun', 'mon', 'tue', 'wed', 'thu'];
+const getTodayDutyDayKeyServer = () => ({ 0: 'sun', 1: 'mon', 2: 'tue', 3: 'wed', 4: 'thu' }[new Date().getDay()] || null);
+const normalizeDutyDaysObj = (raw) => {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  for (const d of SYSTEM_DUTY_DAYS_LIST) out[d] = String(src[d] || '').trim().slice(0, 80);
+  return out;
+};
+const loadDutyScheduleMap = async () => {
+  const map = new Map();
+  if (!isNeon) {
+    const db = readLocal();
+    const rec = db.systemDutySchedule || {};
+    for (const [k, v] of Object.entries(rec)) {
+      const sid = Number(k);
+      if (!Number.isInteger(sid) || sid <= 0 || !v) continue;
+      map.set(sid, { days: normalizeDutyDaysObj(v.days), notes: String(v.notes || '').trim().slice(0, 240), updatedAt: String(v.updatedAt || ''), updatedByName: String(v.updatedByName || '') });
+    }
+    return map;
+  }
+  const r = await getPool().query('SELECT student_id, days, notes, updated_by_name, updated_at FROM system_duty_schedule');
+  for (const row of r.rows) {
+    const sid = Number(row.student_id);
+    if (!Number.isInteger(sid) || sid <= 0) continue;
+    map.set(sid, { days: normalizeDutyDaysObj(row.days), notes: String(row.notes || '').trim().slice(0, 240), updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : '', updatedByName: String(row.updated_by_name || '') });
+  }
+  return map;
+};
+const listSystemBranchActiveStudents = async () => {
+  if (!isNeon) {
+    const db = readLocal();
+    return (db.systemUsers || []).filter((u) => u.isActive !== false && !isMgmt(u.role) && u.username !== 'president').sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || ''), 'ar'));
+  }
+  const r = await getPool().query(`SELECT id, full_name, unit, role, grade_or_dept, username, is_active FROM system_users WHERE is_active = TRUE ORDER BY full_name ASC`);
+  return r.rows.filter((u) => !isMgmt(u.role) && u.username !== 'president').map((u) => ({ id: Number(u.id), fullName: String(u.full_name || ''), unit: u.unit, role: u.role, gradeOrDept: String(u.grade_or_dept || '') }));
+};
+
+app.get('/api/system-duty-schedule', requireAuth, async (req, res) => {
+  try {
+    const branch = normalizeSystemBranch(req.authBranch);
+    if (branch !== 'system') return res.status(403).json({ error: 'جدول أماكن التنظيم مخصص لفرع النظام فقط' });
+    await ensureReady();
+    const actor = req.user;
+    const settings = await getSystemSettingsSafe('system');
+    const canManage = isSupremePresident(actor) || isBranchPresident(actor) || isMgmt(actor.role, settings) || hasPerm(actor, 'manage_directory') || hasPerm(actor, 'manage_groups');
+    const map = await loadDutyScheduleMap();
+    const own = map.get(Number(actor.id));
+    const empty = { sun: '', mon: '', tue: '', wed: '', thu: '' };
+    const mySchedule = {
+      studentId: Number(actor.id),
+      studentName: actor.fullName,
+      unit: actor.unit,
+      role: actor.role,
+      gradeOrDept: actor.gradeOrDept || '',
+      days: own ? { ...own.days } : { ...empty },
+      notes: own ? own.notes : '',
+      updatedAt: own?.updatedAt,
+      updatedByName: own?.updatedByName,
+    };
+    let entries = [];
+    if (canManage) {
+      const students = await listSystemBranchActiveStudents();
+      entries = students.map((u) => {
+        const rec = map.get(Number(u.id));
+        return {
+          studentId: Number(u.id),
+          studentName: u.fullName,
+          unit: u.unit,
+          role: u.role,
+          gradeOrDept: u.gradeOrDept || '',
+          days: rec ? { ...rec.days } : { ...empty },
+          notes: rec ? rec.notes : '',
+          updatedAt: rec?.updatedAt,
+          updatedByName: rec?.updatedByName,
+        };
+      });
+    }
+    return res.json({ locations: settings.dutyLocations || [], entries, mySchedule, todayDay: getTodayDutyDayKeyServer(), canManage });
+  } catch (err) {
+    console.error('Get system duty schedule error:', err);
+    return res.status(500).json({ error: 'تعذر جلب جدول أماكن التنظيم' });
+  }
+});
+
+app.put('/api/system-duty-schedule', requireAuth, async (req, res) => {
+  try {
+    const branch = normalizeSystemBranch(req.authBranch);
+    if (branch !== 'system') return res.status(403).json({ error: 'جدول أماكن التنظيم مخصص لفرع النظام فقط' });
+    await ensureReady();
+    const actor = req.user;
+    const settings = await getSystemSettingsSafe('system');
+    const canManage = isSupremePresident(actor) || isBranchPresident(actor) || isMgmt(actor.role, settings) || hasPerm(actor, 'manage_directory') || hasPerm(actor, 'manage_groups');
+    if (!canManage) return res.status(403).json({ error: 'تعديل جدول أماكن التنظيم متاح للإدارة وأصحاب الصلاحية فقط' });
+    const body = req.body || {};
+    const rawList = Array.isArray(body.updates) ? body.updates : (body.studentId ? [{ studentId: body.studentId, days: body.days, notes: body.notes }] : []);
+    const valid = rawList
+      .map((item) => ({ studentId: Number(item.studentId), days: normalizeDutyDaysObj(item.days), notes: String(item.notes || '').trim().slice(0, 240) }))
+      .filter((u) => Number.isInteger(u.studentId) && u.studentId > 0);
+    if (valid.length === 0) return res.status(400).json({ error: 'لا توجد بيانات صالحة للحفظ' });
+    const nowIso = new Date().toISOString();
+    if (!isNeon) {
+      const db = readLocal();
+      db.systemDutySchedule = db.systemDutySchedule || {};
+      for (const u of valid) {
+        db.systemDutySchedule[String(u.studentId)] = { days: u.days, notes: u.notes, updatedAt: nowIso, updatedByName: actor.fullName };
+      }
+      writeLocal(db);
+    } else {
+      const p = getPool();
+      for (const u of valid) {
+        await p.query(
+          `INSERT INTO system_duty_schedule (student_id, days, notes, updated_by_name, updated_at)
+           VALUES ($1, $2::jsonb, $3, $4, NOW())
+           ON CONFLICT (student_id) DO UPDATE
+           SET days = EXCLUDED.days, notes = EXCLUDED.notes, updated_by_name = EXCLUDED.updated_by_name, updated_at = NOW()`,
+          [u.studentId, JSON.stringify(u.days), u.notes, actor.fullName]
+        );
+      }
+    }
+    await recordAuditLog(actor, {
+      category: 'groups',
+      action: 'duty_schedule.update',
+      actionLabel: 'تحديث جدول أماكن التنظيم',
+      targetType: 'duty_schedule',
+      targetId: valid.length === 1 ? valid[0].studentId : 0,
+      targetName: valid.length === 1 ? `طالب #${valid[0].studentId}` : `${valid.length} طلاب`,
+      details: `تم حفظ جدول التنظيم اليومي لـ ${valid.length} طالب`,
+    }, 'system');
+    const map = await loadDutyScheduleMap();
+    const students = await listSystemBranchActiveStudents();
+    const empty = { sun: '', mon: '', tue: '', wed: '', thu: '' };
+    const entries = students.map((u) => {
+      const rec = map.get(Number(u.id));
+      return {
+        studentId: Number(u.id),
+        studentName: u.fullName,
+        unit: u.unit,
+        role: u.role,
+        gradeOrDept: u.gradeOrDept || '',
+        days: rec ? { ...rec.days } : { ...empty },
+        notes: rec ? rec.notes : '',
+        updatedAt: rec?.updatedAt,
+        updatedByName: rec?.updatedByName,
+      };
+    });
+    return res.json({ locations: settings.dutyLocations || [], entries, todayDay: getTodayDutyDayKeyServer(), canManage: true });
+  } catch (err) {
+    console.error('Save system duty schedule error:', err);
+    return res.status(500).json({ error: 'تعذر حفظ جدول أماكن التنظيم' });
+  }
+});
+
 app.put('/api/settings', requireAuth, async (req, res) => {
   try {
     const branch = normalizeSystemBranch(req.authBranch);
@@ -4594,9 +4891,9 @@ app.put('/api/settings', requireAuth, async (req, res) => {
     if (isSecondaryBranch(branch)) {
       const label = BRANCH_LABELS[branch] || 'فرع النظام';
       const rowId = branch === 'clinic' ? 3 : 2;
-      if (!isSupremePresident(actor)) {
+      if (!isBranchPresident(actor)) {
         return res.status(403).json({
-          error: `إعدادات ${label} (الرتب والأقسام والتعديل) مخصصة للرئيس المؤسس عبدالرحمن نسيم فقط`,
+          error: `إعدادات ${label} (الرتب والأقسام${branch === 'system' ? ' وأماكن التنظيم' : ''}) مخصصة لرئيس القسم أو الرئيس المؤسس عبدالرحمن نسيم`,
         });
       }
       const body = req.body || {};
@@ -4607,6 +4904,9 @@ app.put('/api/settings', requireAuth, async (req, res) => {
       }
       if (Array.isArray(body.roleDefinitions)) {
         patch.roleDefinitions = body.roleDefinitions;
+      }
+      if (branch === 'system' && Array.isArray(body.dutyLocations)) {
+        patch.dutyLocations = body.dutyLocations;
       }
       const nowIso = new Date().toISOString();
       const merged = normalizeSystemSettings({
@@ -4642,8 +4942,8 @@ app.put('/api/settings', requireAuth, async (req, res) => {
           actionLabel: `تحديث إعدادات ${label}`,
           targetType: 'settings',
           targetId: rowId,
-          targetName: `إعدادات ${label}`,
-          details: 'تحديث تعريفات الرتب والأقسام',
+          targetName: branch === 'system' ? 'إعدادات الرتب والأقسام وأماكن التنظيم' : `إعدادات ${label}`,
+          details: `تحديث إعدادات ${label}`,
         },
         branch
       );
@@ -4681,6 +4981,10 @@ app.put('/api/settings', requireAuth, async (req, res) => {
       if (Array.isArray(body.reportExecutors)) {
         patch.reportExecutors = body.reportExecutors;
         changedSections.push('منفذو التقارير');
+      }
+      if (Array.isArray(body.reportJobTitles)) {
+        patch.reportJobTitles = body.reportJobTitles;
+        changedSections.push('وظائف التوقيع في التقارير');
       }
     }
     if (hasFullSettingsAccess || hasPerm(actor, 'manage_certificates')) {
@@ -4735,7 +5039,7 @@ app.put('/api/settings', requireAuth, async (req, res) => {
         changedSections.push('خصم غياب الإذاعة');
       }
     }
-    if (isSupremePresident(actor)) {
+    if (isBranchPresident(actor)) {
       if (Array.isArray(body.unitDefinitions)) {
         patch.unitDefinitions = body.unitDefinitions;
         changedSections.push('الأقسام واللجان');
@@ -7105,7 +7409,8 @@ app.post('/api/reports/generate', requireAuth, async (req, res) => {
     const cleanTitle = String(req.body?.title || '').trim();
     if (!cleanTitle) return res.status(400).json({ error: 'يرجى كتابة عنوان البرنامج أولاً' });
     const cleanExec = String(req.body?.executors || req.user.fullName).trim();
-    const generated = await generateProgramReportWithAI(cleanTitle, cleanExec, req.body?.executionDate);
+    const safeType = normalizeReportType(req.body?.reportType);
+    const generated = await generateProgramReportWithAI(cleanTitle, cleanExec, req.body?.executionDate, safeType);
     return res.json(generated);
   } catch {
     res.status(500).json({ error: 'تعذر توليد تفاصيل التقرير' });
@@ -7118,38 +7423,57 @@ app.post('/api/reports', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'إضافة تقارير البرامج تتطلب صلاحية إدارة التقارير والشواهد' });
     }
     await ensureReady();
-    const { schoolName, departmentName, title, field, executors, executionDate, beneficiaries, beneficiariesCount, steps, objectives, images } = req.body || {};
+    const {
+      reportType, schoolName, departmentName, title, field, executors,
+      participants, location, duration, executionDate, beneficiaries, beneficiariesCount,
+      steps, objectives, images, teacherTitle, teacherName, supervisorTitle, supervisorName,
+    } = req.body || {};
+    const safeType = normalizeReportType(reportType);
+    const limits = getReportTypeLimits(safeType);
     const cleanTitle = String(title || '').trim();
     const cleanExec = String(executors || '').trim();
     const cleanDate = String(executionDate || '').trim();
-    if (!cleanTitle || !cleanExec || !cleanDate) {
+    if (!cleanTitle) {
+      return res.status(400).json({ error: 'يرجى إدخال عنوان البرنامج' });
+    }
+    if (safeType !== 'evidence_appendix' && (!cleanExec || !cleanDate)) {
       return res.status(400).json({ error: 'يرجى إدخال عنوان البرنامج والمنفذين وتاريخ التنفيذ' });
     }
     const safeStepsInput = Array.isArray(steps) ? steps.map((s) => String(s).trim()).filter(Boolean) : [];
     const safeObjsInput = Array.isArray(objectives) ? objectives.map((o) => String(o).trim()).filter(Boolean) : [];
-    const needAI = !String(field || '').trim() || !safeStepsInput.length || !safeObjsInput.length;
+    const needAI = safeType !== 'evidence_appendix' && (!String(field || '').trim() || !safeStepsInput.length || !safeObjsInput.length);
     const aiData = needAI
-      ? await generateProgramReportWithAI(cleanTitle, cleanExec, cleanDate)
-      : buildFallbackReportContent(cleanTitle, cleanExec);
+      ? await generateProgramReportWithAI(cleanTitle, cleanExec, cleanDate, safeType)
+      : buildFallbackReportContent(cleanTitle, cleanExec, safeType);
 
-    const safeSteps = safeStepsInput.length ? safeStepsInput : aiData.steps;
-    const safeObjs = safeObjsInput.length ? safeObjsInput : aiData.objectives;
+    const safeSteps = safeType === 'evidence_appendix' ? [] : (safeStepsInput.length ? safeStepsInput : aiData.steps).slice(0, limits.maxSteps);
+    const safeObjs = safeType === 'evidence_appendix' ? [] : (safeObjsInput.length ? safeObjsInput : aiData.objectives).slice(0, limits.maxObjectives);
     const sysSettings = await getSystemSettingsSafe();
-    const safeImgs = Array.isArray(images) ? images.map(String).filter((x) => x.startsWith('data:image/')).slice(0, 4) : [];
+    const safeImgs = Array.isArray(images) ? images.map(String).filter((x) => x.startsWith('data:image/')).slice(0, limits.maxImages) : [];
     const safeSchool = String(schoolName || '').trim() || sysSettings.schoolName || 'مدرسة الحديبية المتوسطة';
     const safeDept = String(departmentName || '').trim() || sysSettings.defaultDepartmentName || 'النشاط الطلابي';
     const safeField = String(field || '').trim() || aiData.field;
     const safeBen = String(beneficiaries || '').trim() || aiData.beneficiaries;
     const safeCnt = String(beneficiariesCount || '').trim() || aiData.beneficiariesCount;
+    const safeParticipants = String(participants || '').trim();
+    const safeLocation = String(location || '').trim();
+    const safeDuration = String(duration || '').trim();
+    const safeTeacherTitle = String(teacherTitle || '').trim();
+    const safeTeacher = String(teacherName || '').trim();
+    const safeSupervisorTitle = String(supervisorTitle || '').trim();
+    const safeSupervisor = String(supervisorName || '').trim();
 
     if (!isNeon) {
       const db = readLocal();
       db.counters.programReports = (db.counters.programReports || 0) + 1;
       db.programReports = db.programReports || [];
       const item = {
-        id: db.counters.programReports, schoolName: safeSchool, departmentName: safeDept, title: cleanTitle, field: safeField,
-        executors: cleanExec, executionDate: cleanDate, beneficiaries: safeBen, beneficiariesCount: safeCnt,
+        id: db.counters.programReports, reportType: safeType, schoolName: safeSchool, departmentName: safeDept,
+        title: cleanTitle, field: safeField, executors: cleanExec,
+        participants: safeParticipants, location: safeLocation, duration: safeDuration,
+        executionDate: cleanDate, beneficiaries: safeBen, beneficiariesCount: safeCnt,
         steps: safeSteps, objectives: safeObjs, images: safeImgs,
+        teacherTitle: safeTeacherTitle, teacherName: safeTeacher, supervisorTitle: safeSupervisorTitle, supervisorName: safeSupervisor,
         createdById: req.user.id, createdByName: req.user.fullName, createdAt: new Date().toISOString(),
       };
       db.programReports.unshift(item);
@@ -7159,20 +7483,11 @@ app.post('/api/reports', requireAuth, async (req, res) => {
 
     const r = await getPool().query(
       `INSERT INTO program_reports
-        (school_name, department_name, title, field, executors, execution_date, beneficiaries, beneficiaries_count, steps, objectives, images, created_by_id, created_by_name)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11::jsonb,$12,$13) RETURNING *`,
-      [safeSchool, safeDept, cleanTitle, safeField, cleanExec, cleanDate, safeBen, safeCnt, JSON.stringify(safeSteps), JSON.stringify(safeObjs), JSON.stringify(safeImgs), req.user.id, req.user.fullName]
+        (report_type, school_name, department_name, title, field, executors, participants, location, duration, execution_date, beneficiaries, beneficiaries_count, steps, objectives, images, teacher_title, teacher_name, supervisor_title, supervisor_name, created_by_id, created_by_name)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16,$17,$18,$19,$20,$21) RETURNING *`,
+      [safeType, safeSchool, safeDept, cleanTitle, safeField, cleanExec, safeParticipants, safeLocation, safeDuration, cleanDate, safeBen, safeCnt, JSON.stringify(safeSteps), JSON.stringify(safeObjs), JSON.stringify(safeImgs), safeTeacherTitle, safeTeacher, safeSupervisorTitle, safeSupervisor, req.user.id, req.user.fullName]
     );
-    const row = r.rows[0];
-    res.status(201).json({
-      report: {
-        id: row.id, schoolName: row.school_name, departmentName: row.department_name || 'النشاط الطلابي',
-        title: row.title, field: row.field, executors: row.executors,
-        executionDate: row.execution_date, beneficiaries: row.beneficiaries, beneficiariesCount: row.beneficiaries_count,
-        steps: row.steps || [], objectives: row.objectives || [], images: row.images || [],
-        createdById: row.created_by_id, createdByName: row.created_by_name,
-      },
-    });
+    res.status(201).json({ report: mapProgramReport(r.rows[0]) });
   } catch {
     res.status(500).json({ error: 'تعذر حفظ التقرير' });
   }
@@ -7192,61 +7507,83 @@ app.patch('/api/reports/:id', requireAuth, async (req, res) => {
       db.programReports = db.programReports || [];
       const item = db.programReports.find((r) => r.id === id);
       if (!item) return res.status(404).json({ error: 'التقرير غير موجود' });
+      const effectiveType = normalizeReportType(body.reportType !== undefined ? body.reportType : item.reportType);
+      const limits = getReportTypeLimits(effectiveType);
+      item.reportType = effectiveType;
       if (body.schoolName !== undefined) item.schoolName = String(body.schoolName).trim() || 'مدرسة الحديبية المتوسطة';
       if (body.departmentName !== undefined) item.departmentName = String(body.departmentName).trim() || 'النشاط الطلابي';
       if (body.title !== undefined && String(body.title).trim()) item.title = String(body.title).trim();
       if (body.field !== undefined) item.field = String(body.field).trim();
-      if (body.executors !== undefined && String(body.executors).trim()) item.executors = String(body.executors).trim();
-      if (body.executionDate !== undefined && String(body.executionDate).trim()) item.executionDate = String(body.executionDate).trim();
+      if (body.executors !== undefined) item.executors = String(body.executors).trim();
+      if (body.participants !== undefined) item.participants = String(body.participants).trim();
+      if (body.location !== undefined) item.location = String(body.location).trim();
+      if (body.duration !== undefined) item.duration = String(body.duration).trim();
+      if (body.executionDate !== undefined) item.executionDate = String(body.executionDate).trim();
       if (body.beneficiaries !== undefined) item.beneficiaries = String(body.beneficiaries).trim();
       if (body.beneficiariesCount !== undefined) item.beneficiariesCount = String(body.beneficiariesCount).trim();
-      if (Array.isArray(body.steps)) item.steps = body.steps.map((s) => String(s).trim()).filter(Boolean);
-      if (Array.isArray(body.objectives)) item.objectives = body.objectives.map((o) => String(o).trim()).filter(Boolean);
-      if (Array.isArray(body.images)) item.images = body.images.map(String).filter((x) => x.startsWith('data:image/')).slice(0, 4);
+      if (body.teacherTitle !== undefined) item.teacherTitle = String(body.teacherTitle).trim();
+      if (body.teacherName !== undefined) item.teacherName = String(body.teacherName).trim();
+      if (body.supervisorTitle !== undefined) item.supervisorTitle = String(body.supervisorTitle).trim();
+      if (body.supervisorName !== undefined) item.supervisorName = String(body.supervisorName).trim();
+      if (Array.isArray(body.steps)) item.steps = effectiveType === 'evidence_appendix' ? [] : body.steps.map((s) => String(s).trim()).filter(Boolean).slice(0, limits.maxSteps);
+      if (Array.isArray(body.objectives)) item.objectives = effectiveType === 'evidence_appendix' ? [] : body.objectives.map((o) => String(o).trim()).filter(Boolean).slice(0, limits.maxObjectives);
+      if (Array.isArray(body.images)) item.images = body.images.map(String).filter((x) => x.startsWith('data:image/')).slice(0, limits.maxImages);
       writeLocal(db);
       return res.json({ report: item });
     }
 
+    const existingR = await getPool().query('SELECT report_type FROM program_reports WHERE id=$1 LIMIT 1', [id]);
+    if (existingR.rowCount === 0) return res.status(404).json({ error: 'التقرير غير موجود' });
+    const effectiveType = normalizeReportType(body.reportType !== undefined ? body.reportType : existingR.rows[0].report_type);
+    const limits = getReportTypeLimits(effectiveType);
+
     const r = await getPool().query(
       `UPDATE program_reports SET
-        school_name = COALESCE($1, school_name),
-        department_name = COALESCE($2, department_name),
-        title = COALESCE($3, title),
-        field = COALESCE($4, field),
-        executors = COALESCE($5, executors),
-        execution_date = COALESCE($6, execution_date),
-        beneficiaries = COALESCE($7, beneficiaries),
-        beneficiaries_count = COALESCE($8, beneficiaries_count),
-        steps = COALESCE($9::jsonb, steps),
-        objectives = COALESCE($10::jsonb, objectives),
-        images = COALESCE($11::jsonb, images)
-       WHERE id=$12 RETURNING *`,
+        report_type = $1,
+        school_name = COALESCE($2, school_name),
+        department_name = COALESCE($3, department_name),
+        title = COALESCE($4, title),
+        field = COALESCE($5, field),
+        executors = COALESCE($6, executors),
+        participants = COALESCE($7, participants),
+        location = COALESCE($8, location),
+        duration = COALESCE($9, duration),
+        execution_date = COALESCE($10, execution_date),
+        beneficiaries = COALESCE($11, beneficiaries),
+        beneficiaries_count = COALESCE($12, beneficiaries_count),
+        steps = COALESCE($13::jsonb, steps),
+        objectives = COALESCE($14::jsonb, objectives),
+        images = COALESCE($15::jsonb, images),
+        teacher_title = COALESCE($16, teacher_title),
+        teacher_name = COALESCE($17, teacher_name),
+        supervisor_title = COALESCE($18, supervisor_title),
+        supervisor_name = COALESCE($19, supervisor_name)
+       WHERE id=$20 RETURNING *`,
       [
+        effectiveType,
         body.schoolName !== undefined ? (String(body.schoolName).trim() || 'مدرسة الحديبية المتوسطة') : null,
         body.departmentName !== undefined ? (String(body.departmentName).trim() || 'النشاط الطلابي') : null,
         body.title !== undefined && String(body.title).trim() ? String(body.title).trim() : null,
         body.field !== undefined ? String(body.field).trim() : null,
-        body.executors !== undefined && String(body.executors).trim() ? String(body.executors).trim() : null,
-        body.executionDate !== undefined && String(body.executionDate).trim() ? String(body.executionDate).trim() : null,
+        body.executors !== undefined ? String(body.executors).trim() : null,
+        body.participants !== undefined ? String(body.participants).trim() : null,
+        body.location !== undefined ? String(body.location).trim() : null,
+        body.duration !== undefined ? String(body.duration).trim() : null,
+        body.executionDate !== undefined ? String(body.executionDate).trim() : null,
         body.beneficiaries !== undefined ? String(body.beneficiaries).trim() : null,
         body.beneficiariesCount !== undefined ? String(body.beneficiariesCount).trim() : null,
-        Array.isArray(body.steps) ? JSON.stringify(body.steps.map((s) => String(s).trim()).filter(Boolean)) : null,
-        Array.isArray(body.objectives) ? JSON.stringify(body.objectives.map((o) => String(o).trim()).filter(Boolean)) : null,
-        Array.isArray(body.images) ? JSON.stringify(body.images.map(String).filter((x) => x.startsWith('data:image/')).slice(0, 4)) : null,
+        Array.isArray(body.steps) ? JSON.stringify(effectiveType === 'evidence_appendix' ? [] : body.steps.map((s) => String(s).trim()).filter(Boolean).slice(0, limits.maxSteps)) : null,
+        Array.isArray(body.objectives) ? JSON.stringify(effectiveType === 'evidence_appendix' ? [] : body.objectives.map((o) => String(o).trim()).filter(Boolean).slice(0, limits.maxObjectives)) : null,
+        Array.isArray(body.images) ? JSON.stringify(body.images.map(String).filter((x) => x.startsWith('data:image/')).slice(0, limits.maxImages)) : null,
+        body.teacherTitle !== undefined ? String(body.teacherTitle).trim() : null,
+        body.teacherName !== undefined ? String(body.teacherName).trim() : null,
+        body.supervisorTitle !== undefined ? String(body.supervisorTitle).trim() : null,
+        body.supervisorName !== undefined ? String(body.supervisorName).trim() : null,
         id,
       ]
     );
     if (r.rowCount === 0) return res.status(404).json({ error: 'التقرير غير موجود' });
-    const row = r.rows[0];
-    res.json({
-      report: {
-        id: row.id, schoolName: row.school_name, departmentName: row.department_name || 'النشاط الطلابي',
-        title: row.title, field: row.field, executors: row.executors,
-        executionDate: row.execution_date, beneficiaries: row.beneficiaries, beneficiariesCount: row.beneficiaries_count,
-        steps: row.steps || [], objectives: row.objectives || [], images: row.images || [],
-        createdById: row.created_by_id, createdByName: row.created_by_name,
-      },
-    });
+    res.json({ report: mapProgramReport(r.rows[0]) });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث التقرير' });
   }
@@ -7335,7 +7672,7 @@ app.post('/api/certificates', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'يرجى إدخال اسم المكرّم ونص الشهادة وتاريخ الإصدار' });
     }
     const sysSettings = await getSystemSettingsSafe();
-    const tpl = ALLOWED_CERT_TEMPLATES.includes(b.templateStyle) ? b.templateStyle : 'emerald_gold';
+    const tpl = normalizeCertTemplate(b.templateStyle);
     const itemInput = {
       studentId: b.studentId ? Number(b.studentId) : null,
       recipientName,
@@ -7343,9 +7680,9 @@ app.post('/api/certificates', requireAuth, async (req, res) => {
       certificateType: String(b.certificateType || '').trim() || sysSettings.certificateTypes[0] || 'شهادة شكر وتقدير',
       reason,
       schoolName: String(b.schoolName || '').trim() || sysSettings.schoolName || 'مدرسة الحديبية المتوسطة',
-      issuerTitle: String(b.issuerTitle || '').trim() || 'رئيس النشاط الطلابي',
-      issuerName: String(b.issuerName || '').trim() || u.fullName,
-      principalName: String(b.principalName || '').trim() || sysSettings.defaultPrincipalName,
+      issuerTitle: String(b.issuerTitle || '').trim() || 'رائد النشاط',
+      issuerName: String(b.issuerName || '').trim() || 'إبراهيم الغامدي',
+      principalName: String(b.principalName || '').trim() || sysSettings.defaultPrincipalName || 'سراج الزهراني',
       issueDate,
       templateStyle: tpl,
       createdById: u.id,
@@ -7420,7 +7757,7 @@ app.patch('/api/certificates/:id', requireAuth, async (req, res) => {
         ...(b.issuerName !== undefined ? { issuerName: String(b.issuerName).trim() } : {}),
         ...(b.principalName !== undefined ? { principalName: String(b.principalName).trim() } : {}),
         ...(b.issueDate !== undefined && String(b.issueDate).trim() ? { issueDate: String(b.issueDate).trim() } : {}),
-        ...(ALLOWED_CERT_TEMPLATES.includes(b.templateStyle) ? { templateStyle: b.templateStyle } : {}),
+        ...(b.templateStyle !== undefined ? { templateStyle: normalizeCertTemplate(b.templateStyle) } : {}),
       };
       writeLocal(db);
       const updated = db.certificates[idx];
@@ -7451,7 +7788,7 @@ app.patch('/api/certificates/:id', requireAuth, async (req, res) => {
       ...(b.issuerName !== undefined ? { issuerName: String(b.issuerName).trim() } : {}),
       ...(b.principalName !== undefined ? { principalName: String(b.principalName).trim() } : {}),
       ...(b.issueDate !== undefined && String(b.issueDate).trim() ? { issueDate: String(b.issueDate).trim() } : {}),
-      ...(ALLOWED_CERT_TEMPLATES.includes(b.templateStyle) ? { templateStyle: b.templateStyle } : {}),
+      ...(b.templateStyle !== undefined ? { templateStyle: normalizeCertTemplate(b.templateStyle) } : {}),
     };
     const r = await p.query(
       `UPDATE certificates SET student_id=$1, recipient_name=$2, grade_or_title=$3, certificate_type=$4, reason=$5, school_name=$6, issuer_title=$7, issuer_name=$8, principal_name=$9, issue_date=$10, template_style=$11 WHERE id=$12 RETURNING *`,
