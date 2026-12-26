@@ -47214,9 +47214,12 @@ function printDutyScheduleLandscape() {
 }
 function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS, canOpenSettings = false, onOpenSettings }) {
 	const toast = useToast();
+	const initialCanManage = (0, import_react.useMemo)(() => canManageDutySchedule(user, systemSettings), [user, systemSettings]);
+	const initialCanEditLocations = (0, import_react.useMemo)(() => canOpenSettings || canManageDutyLocations(user), [canOpenSettings, user]);
 	const [loading, setLoading] = (0, import_react.useState)(true);
+	const [loadError, setLoadError] = (0, import_react.useState)(null);
 	const [saving, setSaving] = (0, import_react.useState)(false);
-	const [canManage, setCanManage] = (0, import_react.useState)(false);
+	const [canManage, setCanManage] = (0, import_react.useState)(initialCanManage);
 	const [locations, setLocations] = (0, import_react.useState)(systemSettings.dutyLocations ?? []);
 	const [entries, setEntries] = (0, import_react.useState)([]);
 	const [draftMap, setDraftMap] = (0, import_react.useState)({});
@@ -47226,11 +47229,12 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 	const [unitFilter, setUnitFilter] = (0, import_react.useState)("all");
 	const [locationFilter, setLocationFilter] = (0, import_react.useState)("all");
 	const [chartMode, setChartMode] = (0, import_react.useState)("by_day");
-	const [canEditLocations, setCanEditLocations] = (0, import_react.useState)(canOpenSettings);
+	const [canEditLocations, setCanEditLocations] = (0, import_react.useState)(initialCanEditLocations);
 	const [bulkDay, setBulkDay] = (0, import_react.useState)("all");
 	const [bulkLocation, setBulkLocation] = (0, import_react.useState)("");
 	const fetchSchedule = (0, import_react.useCallback)(async () => {
 		setLoading(true);
+		setLoadError(null);
 		try {
 			const res = await api.getSystemDutySchedule();
 			setLocations(res.locations.length > 0 ? res.locations : systemSettings.dutyLocations ?? []);
@@ -47238,7 +47242,7 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 			setMySchedule(res.mySchedule ?? null);
 			setTodayDay(res.todayDay ?? getTodayDutyDayKey());
 			setCanManage(Boolean(res.canManage));
-			setCanEditLocations(Boolean(res.canEditLocations ?? canOpenSettings));
+			setCanEditLocations(Boolean(res.canEditLocations ?? initialCanEditLocations));
 			const nextDraft = {};
 			for (const e of res.entries ?? []) nextDraft[e.studentId] = {
 				days: { ...e.days },
@@ -47246,11 +47250,17 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 			};
 			setDraftMap(nextDraft);
 		} catch (err) {
-			toast.error(getArabicErrorMessage(err, "تعذر تحميل جدول أماكن التنظيم"));
+			const msg = getArabicErrorMessage(err, "تعذر تحميل جدول أماكن التنظيم");
+			setLoadError(msg);
+			toast.error(msg);
 		} finally {
 			setLoading(false);
 		}
-	}, [systemSettings.dutyLocations, toast]);
+	}, [
+		initialCanEditLocations,
+		systemSettings.dutyLocations,
+		toast
+	]);
 	(0, import_react.useEffect)(() => {
 		fetchSchedule();
 	}, [fetchSchedule]);
@@ -47474,6 +47484,12 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 			children: "جاري تحميل جدول أماكن التنظيم..."
 		})]
 	});
+	if (loadError) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorStateCard, {
+		title: "تعذر تحميل جدول أماكن التنظيم",
+		message: loadError,
+		onRetry: () => void fetchSchedule(),
+		retrying: loading
+	});
 	if (!canManage) {
 		const myDays = mySchedule?.days ?? {
 			sun: "",
@@ -47516,7 +47532,7 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "text-2xl sm:text-3xl font-extrabold flex items-center gap-2.5",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MapPin, { className: "w-7 h-7 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: !todayDay ? "لا يوجد تنظيم اليوم" : todayLoc || "غير مكلف بمكان اليوم" })]
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MapPin, { className: "w-7 h-7 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: !todayDay ? "إجازة نهاية الأسبوع" : todayLoc || "غير محدد" })]
 								}),
 								mySchedule?.notes && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
 									className: "text-xs sm:text-sm opacity-90 pt-1",
@@ -47527,7 +47543,7 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 							className: "flex flex-col items-start sm:items-end gap-1.5 shrink-0",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
 								tone: "brand",
-								label: `عدد أيام التكليف: ${assignedDaysCount} من 5`
+								label: `الأيام المحددة: ${assignedDaysCount} من 5`
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 								className: "text-xs opacity-75",
 								children: user.fullName
@@ -47536,52 +47552,71 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 					})
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "luxury-card rounded-2xl p-5 sm:p-6 space-y-5",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "flex items-center justify-between gap-2",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
-							className: "text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChartColumn, { className: "w-5 h-5 text-[var(--brand)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "جدول الأسبوع (الأحد — الخميس)" })]
-						})
-					}), assignedDaysCount === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
-						icon: CalendarDays,
-						title: "لم يُحدد لك جدول تنظيم بعد",
-						description: "سيظهر مكان تنظيمك لكل يوم هنا بمجرد إضافته من قبل رئيس أو إدارة فرع النظام.",
-						compact: true
-					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5",
-						children: SYSTEM_DUTY_DAYS.map((day) => {
-							const loc = (myDays[day] ?? "").trim();
-							const style = getLocationStyle(loc, colorMap);
-							const isToday = todayDay === day;
-							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: `rounded-2xl border p-4 flex flex-col justify-between gap-3 transition-all ${isToday ? "ring-2 ring-[var(--brand)] border-[var(--brand)] bg-teal-50/40 dark:bg-teal-950/30" : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50"}`,
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center justify-between gap-2",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-bold text-sm text-slate-900 dark:text-slate-100",
-											children: SYSTEM_DUTY_DAY_LABELS[day]
-										}), isToday && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
-											tone: "brand",
-											label: "اليوم"
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: `rounded-xl border px-3 py-3 text-center text-sm font-bold flex items-center justify-center gap-1.5 ${style.badge}`,
-										children: loc ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MapPin, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: loc })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "راحة / غير مكلف" })
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden",
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: `h-full rounded-full transition-all ${loc ? style.bar : "bg-transparent"}`,
-											style: { width: loc ? "100%" : "0%" }
+					className: "luxury-card rounded-2xl overflow-hidden print-table-sheet",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "hidden print:flex items-center justify-between p-4 border-b border-slate-300",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
+								className: "text-lg font-bold text-slate-900",
+								children: ["جدول التنظيم اليومي — ", user.fullName]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-xs text-slate-600",
+								children: [systemSettings.schoolName, " — من الأحد إلى الخميس"]
+							})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+								src: "/assets/moe-logo.png",
+								alt: "",
+								className: "h-10 w-auto object-contain"
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 no-print",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
+								className: "text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CalendarDays, { className: "w-5 h-5 text-[var(--brand)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "جدول الأسبوع (الأحد — الخميس)" })]
+							}), assignedDaysCount === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: "بانتظار تحديد الأماكن من الإدارة"
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "overflow-x-auto",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", {
+								className: "w-full text-right border-collapse min-w-[720px]",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
+									className: "bg-slate-50/90 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+										className: "py-3 px-4 border-l border-slate-200/70 dark:border-slate-700 min-w-[160px]",
+										children: "الطالب"
+									}), SYSTEM_DUTY_DAYS.map((day) => {
+										const isToday = todayDay === day;
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+											className: `py-3 px-3 text-center min-w-[120px] ${isToday ? "bg-teal-50/80 dark:bg-teal-950/40 text-[var(--brand)] dark:text-teal-300" : ""}`,
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "inline-flex items-center gap-1",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: SYSTEM_DUTY_DAY_LABELS[day] }), isToday && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[10px] px-1.5 py-0.5 rounded bg-[var(--brand)] text-white no-print",
+													children: "اليوم"
+												})]
+											})
+										}, day);
+									})]
+								}) }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+									className: "py-3.5 px-4 border-l border-slate-200/70 dark:border-slate-800 font-bold text-sm text-slate-900 dark:text-slate-100",
+									children: user.fullName
+								}), SYSTEM_DUTY_DAYS.map((day) => {
+									const loc = (myDays[day] ?? "").trim();
+									const style = getLocationStyle(loc, colorMap);
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+										className: `py-3 px-2.5 text-center ${todayDay === day ? "bg-teal-50/35 dark:bg-teal-950/20" : ""}`,
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: `inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl border text-xs font-bold w-full ${style.badge}`,
+											children: loc ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MapPin, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: loc })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "غير محدد" })
 										})
-									})
-								]
-							}, day);
+									}, day);
+								})] }) })]
+							})
 						})
-					})]
+					]
 				})
 			]
 		});
@@ -47596,11 +47631,11 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 					children: "جدول أماكن التنظيم اليومي"
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "text-sm text-slate-600 dark:text-slate-300 mt-0.5",
-					children: "تحديد مكان كل طالب في فرع النظام من الأحد إلى الخميس مع رسم بياني مباشر لتوزيع التغطية"
+					children: "أسماء جميع الطلاب (عدا الإدارة) على اليمين وأيام الأسبوع من الأحد إلى الخميس بالأعلى — اختر مكان كل طالب من الأماكن المضافة في الإعدادات"
 				})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex flex-wrap items-center gap-2 shrink-0",
 					children: [
-						canOpenSettings && onOpenSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						(canEditLocations || canOpenSettings) && onOpenSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: onOpenSettings,
 							className: "touch-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer",
@@ -47621,6 +47656,257 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 						})
 					]
 				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "luxury-card rounded-2xl overflow-hidden print-table-sheet",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hidden print:flex items-center justify-between p-4 border-b border-slate-300",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+							className: "text-lg font-bold text-slate-900",
+							children: "جدول أماكن تنظيم طلاب فرع النظام"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+							className: "text-xs text-slate-600",
+							children: [systemSettings.schoolName, " — من الأحد إلى الخميس"]
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+							src: "/assets/moe-logo.png",
+							alt: "",
+							className: "h-10 w-auto object-contain"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "p-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2.5 no-print",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "relative flex-1 min-w-[200px]",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "text",
+									value: searchQuery,
+									onChange: (e) => setSearchQuery(e.target.value),
+									placeholder: "ابحث باسم الطالب أو الصف...",
+									className: "w-full h-10 pr-9 pl-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+								value: unitFilter,
+								onChange: (e) => setUnitFilter(e.target.value),
+								className: "h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "all",
+									children: "كل الأقسام"
+								}), unitOptions.map((u) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: u,
+									children: getUnitLabel(u, systemSettings)
+								}, u))]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+								value: locationFilter,
+								onChange: (e) => setLocationFilter(e.target.value),
+								className: "h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "all",
+										children: "كل الأماكن"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "__unassigned__",
+										children: "طلاب غير محددين"
+									}),
+									allLocations.map((loc) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: loc,
+										children: loc
+									}, loc))
+								]
+							})
+						]
+					}),
+					filteredEntries.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex flex-wrap items-center gap-2 no-print",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0",
+								children: [
+									"تعبئة سريعة للطلاب الظاهرين (",
+									filteredEntries.length,
+									"):"
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+								value: bulkDay,
+								onChange: (e) => setBulkDay(e.target.value),
+								className: "h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "all",
+									children: "كل الأيام (الأحد–الخميس)"
+								}), SYSTEM_DUTY_DAYS.map((d) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: d,
+									children: SYSTEM_DUTY_DAY_LABELS[d]
+								}, d))]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+								value: bulkLocation,
+								onChange: (e) => setBulkLocation(e.target.value),
+								className: "h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "",
+									children: "غير محدد"
+								}), allLocations.map((loc) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: loc,
+									children: loc
+								}, loc))]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: handleBulkFill,
+								className: "h-9 px-3 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold cursor-pointer transition-colors",
+								children: "تطبيق على الكل"
+							})
+						]
+					}),
+					filteredEntries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "p-6",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
+							icon: CalendarDays,
+							title: "لا يوجد طلاب مطابقون للبحث",
+							description: "تأكد من وجود طلاب نشطين (غير الإدارة) في فرع النظام أو غيّر خيارات التصفية.",
+							compact: true
+						})
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "overflow-x-auto",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", {
+							className: "w-full text-right border-collapse min-w-[820px]",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
+								className: "bg-slate-50/90 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("th", {
+										className: "py-3 px-4 sticky right-0 z-10 bg-slate-50 dark:bg-slate-800 border-l border-slate-200/70 dark:border-slate-700 min-w-[190px]",
+										children: [
+											"اسم الطالب (",
+											filteredEntries.length,
+											")"
+										]
+									}),
+									SYSTEM_DUTY_DAYS.map((day) => {
+										const isToday = todayDay === day;
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+											className: `py-3 px-2.5 text-center min-w-[135px] ${isToday ? "bg-teal-50/80 dark:bg-teal-950/40 text-[var(--brand)] dark:text-teal-300" : ""}`,
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "inline-flex items-center gap-1",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: SYSTEM_DUTY_DAY_LABELS[day] }), isToday && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[10px] px-1.5 py-0.5 rounded bg-[var(--brand)] text-white no-print",
+													children: "اليوم"
+												})]
+											})
+										}, day);
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+										className: "py-3 px-3 min-w-[150px] no-print",
+										children: "ملاحظة"
+									})
+								]
+							}) }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", {
+								className: "divide-y divide-slate-200/70 dark:divide-slate-800 text-xs sm:text-sm",
+								children: filteredEntries.map((entry) => {
+									const rowDraft = draftMap[entry.studentId] ?? {
+										days: { ...entry.days },
+										notes: entry.notes ?? ""
+									};
+									const isDirty = dirtyStudentIds.includes(entry.studentId);
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
+										className: `transition-colors ${isDirty ? "bg-amber-50/45 dark:bg-amber-950/20" : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"}`,
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "py-2.5 px-4 sticky right-0 z-10 bg-white dark:bg-[#111923] border-l border-slate-200/70 dark:border-slate-800",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-2",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "min-w-0",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "font-bold text-slate-900 dark:text-slate-100 truncate",
+															children: entry.studentName
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "text-[11px] text-slate-500 dark:text-slate-400 truncate",
+															children: [entry.unit ? getUnitLabel(entry.unit, systemSettings) : "", entry.gradeOrDept ? ` · ${entry.gradeOrDept}` : ""]
+														})]
+													}), isDirty && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "w-2 h-2 rounded-full bg-amber-500 shrink-0 no-print",
+														title: "تعديل غير محفوظ"
+													})]
+												})
+											}),
+											SYSTEM_DUTY_DAYS.map((day) => {
+												const val = (rowDraft.days[day] ?? "").trim();
+												const style = getLocationStyle(val, colorMap);
+												return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("td", {
+													className: `py-2 px-2 text-center ${todayDay === day ? "bg-teal-50/35 dark:bg-teal-950/20" : ""}`,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+														value: val,
+														onChange: (e) => handleChangeCell(entry.studentId, day, e.target.value),
+														"aria-label": `مكان ${entry.studentName ?? "الطالب"} يوم ${SYSTEM_DUTY_DAY_LABELS[day]}`,
+														className: `w-full h-9 px-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors no-print ${style.cell}`,
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "",
+															children: "غير محدد"
+														}), allLocations.map((loc) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: loc,
+															children: loc
+														}, loc))]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "hidden print:block text-[11px] font-bold",
+														children: val ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: `inline-block px-2 py-0.5 rounded border ${style.badge}`,
+															children: val
+														}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "text-slate-400",
+															children: "غير محدد"
+														})
+													})]
+												}, day);
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "py-2 px-2.5 no-print",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: rowDraft.notes,
+													onChange: (e) => handleChangeNotes(entry.studentId, e.target.value),
+													placeholder: "اختياري...",
+													className: "w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+												})
+											})
+										]
+									}, entry.studentId);
+								})
+							})]
+						})
+					}),
+					dirtyStudentIds.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "p-4 border-t border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-3 no-print",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100",
+							children: [
+								"لديك تعديلات غير محفوظة لـ ",
+								dirtyStudentIds.length,
+								" ",
+								dirtyStudentIds.length === 1 ? "طالب" : "طلاب"
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: handleDiscardChanges,
+								disabled: saving,
+								className: "touch-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "تراجع" })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: handleSaveAll,
+								disabled: saving,
+								className: "touch-btn inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-xs sm:text-sm font-bold cursor-pointer",
+								children: [saving ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Save, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "حفظ الجدول الآن" })]
+							})]
+						})]
+					})
+				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "grid grid-cols-2 lg:grid-cols-4 gap-3.5 no-print",
@@ -47645,7 +47931,7 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-5 h-5" })
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "text-[11px] font-semibold text-slate-500 dark:text-slate-400",
-							children: todayDay ? `مكلفون اليوم (${SYSTEM_DUTY_DAY_LABELS[todayDay]})` : "مكلفو اليوم"
+							children: todayDay ? `محددون اليوم (${SYSTEM_DUTY_DAY_LABELS[todayDay]})` : "محددو اليوم"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "text-xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums",
 							children: todayDay ? stats.todayAssigned : "إجازة"
@@ -47704,8 +47990,8 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 						})]
 					})]
 				}), stats.totalSlots === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "py-6 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400",
-					children: "اختر أماكن الطلاب من الجدول بالأسفل ليظهر الرسم البياني لتوزيع التغطية مباشرة."
+					className: "py-5 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400",
+					children: "اختر أماكن الطلاب من الجدول بالأعلى ليظهر الرسم البياني لتوزيع التغطية مباشرة."
 				}) : chartMode === "by_day" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "space-y-4",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -47799,258 +48085,6 @@ function SystemDutyScheduleView({ user, systemSettings = DEFAULT_SYSTEM_SETTINGS
 						}, item.name);
 					})
 				})]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-				className: "luxury-card rounded-2xl overflow-hidden print-table-sheet",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "hidden print:flex items-center justify-between p-4 border-b border-slate-300",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-							className: "text-lg font-bold text-slate-900",
-							children: "جدول أماكن تنظيم طلاب فرع النظام"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-							className: "text-xs text-slate-600",
-							children: [systemSettings.schoolName, " — من الأحد إلى الخميس"]
-						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-							src: "/assets/moe-logo.png",
-							alt: "",
-							className: "h-10 w-auto object-contain"
-						})]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "p-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2.5 no-print",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "relative flex-1 min-w-[200px]",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-									type: "text",
-									value: searchQuery,
-									onChange: (e) => setSearchQuery(e.target.value),
-									placeholder: "ابحث باسم الطالب أو الصف...",
-									className: "w-full h-10 pr-9 pl-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-								value: unitFilter,
-								onChange: (e) => setUnitFilter(e.target.value),
-								className: "h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-									value: "all",
-									children: "كل الأقسام"
-								}), unitOptions.map((u) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-									value: u,
-									children: getUnitLabel(u, systemSettings)
-								}, u))]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-								value: locationFilter,
-								onChange: (e) => setLocationFilter(e.target.value),
-								className: "h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-										value: "all",
-										children: "كل الأماكن"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-										value: "__unassigned__",
-										children: "طلاب بدون تكليف"
-									}),
-									allLocations.map((loc) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-										value: loc,
-										children: loc
-									}, loc))
-								]
-							})
-						]
-					}),
-					filteredEntries.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex flex-wrap items-center gap-2 no-print",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0",
-								children: [
-									"تعبئة سريعة للطلاب الظاهرين (",
-									filteredEntries.length,
-									"):"
-								]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-								value: bulkDay,
-								onChange: (e) => setBulkDay(e.target.value),
-								className: "h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-									value: "all",
-									children: "كل الأيام (الأحد–الخميس)"
-								}), SYSTEM_DUTY_DAYS.map((d) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-									value: d,
-									children: SYSTEM_DUTY_DAY_LABELS[d]
-								}, d))]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-								value: bulkLocation,
-								onChange: (e) => setBulkLocation(e.target.value),
-								className: "h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-									value: "",
-									children: "— تفريغ المكان —"
-								}), allLocations.map((loc) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-									value: loc,
-									children: loc
-								}, loc))]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: handleBulkFill,
-								className: "h-9 px-3 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold cursor-pointer transition-colors",
-								children: "تطبيق على الكل"
-							}),
-							(canEditLocations || canOpenSettings) && onOpenSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: onOpenSettings,
-								className: "h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer ms-auto",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Settings, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "تعديل قائمة الأماكن" })]
-							})
-						]
-					}),
-					filteredEntries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "p-6",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
-							icon: CalendarDays,
-							title: "لا يوجد طلاب مطابقون للبحث",
-							description: "تأكد من وجود طلاب نشطين في فرع النظام أو غيّر خيارات التصفية.",
-							compact: true
-						})
-					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "overflow-x-auto",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", {
-							className: "w-full text-right border-collapse min-w-[820px]",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
-								className: "bg-slate-50/90 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
-										className: "py-3 px-4 sticky right-0 z-10 bg-slate-50 dark:bg-slate-800 border-l border-slate-200/70 dark:border-slate-700 min-w-[180px]",
-										children: "الطالب"
-									}),
-									SYSTEM_DUTY_DAYS.map((day) => {
-										const isToday = todayDay === day;
-										return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
-											className: `py-3 px-2.5 text-center min-w-[130px] ${isToday ? "bg-teal-50/80 dark:bg-teal-950/40 text-[var(--brand)] dark:text-teal-300" : ""}`,
-											children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "inline-flex items-center gap-1",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: SYSTEM_DUTY_DAY_LABELS[day] }), isToday && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "text-[10px] px-1.5 py-0.5 rounded bg-[var(--brand)] text-white no-print",
-													children: "اليوم"
-												})]
-											})
-										}, day);
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
-										className: "py-3 px-3 min-w-[150px] no-print",
-										children: "ملاحظة"
-									})
-								]
-							}) }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", {
-								className: "divide-y divide-slate-200/70 dark:divide-slate-800 text-xs sm:text-sm",
-								children: filteredEntries.map((entry) => {
-									const rowDraft = draftMap[entry.studentId] ?? {
-										days: { ...entry.days },
-										notes: entry.notes ?? ""
-									};
-									const isDirty = dirtyStudentIds.includes(entry.studentId);
-									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
-										className: `transition-colors ${isDirty ? "bg-amber-50/45 dark:bg-amber-950/20" : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"}`,
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
-												className: "py-2.5 px-4 sticky right-0 z-10 bg-white dark:bg-[#111923] border-l border-slate-200/70 dark:border-slate-800",
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center gap-2",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "min-w-0",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-															className: "font-bold text-slate-900 dark:text-slate-100 truncate",
-															children: entry.studentName
-														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-															className: "text-[11px] text-slate-500 dark:text-slate-400 truncate",
-															children: [entry.unit ? getUnitLabel(entry.unit, systemSettings) : "", entry.gradeOrDept ? ` · ${entry.gradeOrDept}` : ""]
-														})]
-													}), isDirty && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "w-2 h-2 rounded-full bg-amber-500 shrink-0 no-print",
-														title: "تعديل غير محفوظ"
-													})]
-												})
-											}),
-											SYSTEM_DUTY_DAYS.map((day) => {
-												const val = (rowDraft.days[day] ?? "").trim();
-												const style = getLocationStyle(val, colorMap);
-												return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("td", {
-													className: `py-2 px-2 text-center ${todayDay === day ? "bg-teal-50/35 dark:bg-teal-950/20" : ""}`,
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-														value: val,
-														onChange: (e) => handleChangeCell(entry.studentId, day, e.target.value),
-														className: `w-full h-9 px-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors no-print ${style.cell}`,
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-															value: "",
-															children: "— غير مكلف —"
-														}), allLocations.map((loc) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-															value: loc,
-															children: loc
-														}, loc))]
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-														className: "hidden print:block text-[11px] font-bold",
-														children: val ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-															className: `inline-block px-2 py-0.5 rounded border ${style.badge}`,
-															children: val
-														}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-															className: "text-slate-400",
-															children: "—"
-														})
-													})]
-												}, day);
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
-												className: "py-2 px-2.5 no-print",
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-													type: "text",
-													value: rowDraft.notes,
-													onChange: (e) => handleChangeNotes(entry.studentId, e.target.value),
-													placeholder: "اختياري...",
-													className: "w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-												})
-											})
-										]
-									}, entry.studentId);
-								})
-							})]
-						})
-					}),
-					dirtyStudentIds.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "p-4 border-t border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-3 no-print",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100",
-							children: [
-								"لديك تعديلات غير محفوظة لـ ",
-								dirtyStudentIds.length,
-								" ",
-								dirtyStudentIds.length === 1 ? "طالب" : "طلاب"
-							]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: handleDiscardChanges,
-								disabled: saving,
-								className: "touch-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "تراجع" })]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: handleSaveAll,
-								disabled: saving,
-								className: "touch-btn inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-xs sm:text-sm font-bold cursor-pointer",
-								children: [saving ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Save, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "حفظ الجدول الآن" })]
-							})]
-						})]
-					})
-				]
 			})
 		]
 	});

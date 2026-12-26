@@ -36,7 +36,7 @@ const BRANCH_LABELS = {
   clinic: 'العيادة الصحية',
 };
 const SYSTEM_BRANCH_ALLOWED_PATH_RE =
-  /^\/api\/(?:auth\/me|dashboard\/overview|users(?:\/\d+)?|settings|audit-logs|directives(?:\/\d+(?:\/ack)?)?|chat(?:\/(?:state|messages(?:\/\d+)?|clear|mute|settings|read))?|groups(?:\/(?:auto-divide|\d+(?:\/(?:assign-student|remove-student|missions(?:\/\d+)?|chat(?:\/\d+)?))?))?)\/?$/;
+  /^\/api\/(?:auth\/me|dashboard\/overview|users(?:\/\d+)?|settings|system-duty-schedule|audit-logs|directives(?:\/\d+(?:\/ack)?)?|chat(?:\/(?:state|messages(?:\/\d+)?|clear|mute|settings|read))?|groups(?:\/(?:auto-divide|\d+(?:\/(?:assign-student|remove-student|missions(?:\/\d+)?|chat(?:\/\d+)?))?))?)\/?$/;
 const CLINIC_BRANCH_ALLOWED_PATH_RE =
   /^\/api\/(?:auth\/me|dashboard\/overview|users(?:\/\d+)?|settings|audit-logs|directives(?:\/\d+(?:\/ack)?)?|submissions(?:\/\d+)?|complaints(?:\/\d+)?|chat(?:\/(?:state|messages(?:\/\d+)?|clear|mute|settings|read))?|groups(?:\/(?:auto-divide|\d+(?:\/(?:assign-student|remove-student|missions(?:\/\d+)?|chat(?:\/\d+)?))?))?)\/?$/;
 const DEFAULT_UNIT_DEFINITIONS = [
