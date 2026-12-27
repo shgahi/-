@@ -1,0 +1,821 @@
+{
+  "counters": {
+    "users": 2,
+    "systemUsers": 1,
+    "clinicUsers": 1,
+    "activities": 2,
+    "tasks": 0,
+    "broadcasts": 1,
+    "discipline": 0,
+    "directives": 1,
+    "systemDirectives": 0,
+    "clinicDirectives": 0,
+    "submissions": 0,
+    "complaints": 0,
+    "clinicSubmissions": 0,
+    "clinicComplaints": 0,
+    "suggestions": 0,
+    "initiatives": 0,
+    "programReports": 0,
+    "certificates": 0,
+    "chatMessages": 0,
+    "systemChatMessages": 0,
+    "clinicChatMessages": 0,
+    "studentGroups": 0,
+    "groupMissions": 0,
+    "groupChatMessages": 0,
+    "systemStudentGroups": 0,
+    "systemGroupMissions": 0,
+    "systemGroupChatMessages": 0,
+    "clinicStudentGroups": 0,
+    "clinicGroupMissions": 0,
+    "clinicGroupChatMessages": 0,
+    "broadcastParticipations": 0,
+    "auditLogs": 0,
+    "systemAuditLogs": 3,
+    "clinicAuditLogs": 0,
+    "studentWarnings": 0,
+    "broadcastTeams": 0
+  },
+  "systemUsers": [
+    {
+      "title": "الرئيس المؤسس",
+      "id": 1,
+      "memberCode": "CMD-001",
+      "loginCode": "245662",
+      "username": "president",
+      "fullName": "عبدالرحمن نسيم",
+      "passwordHash": "$2b$10$LRtDlOY7fZyw9eLe1ekly.18j7lMYyZzVcLmNqZMyhJ4uY9ZmdKJG",
+      "role": "president",
+      "unit": "command",
+      "phone": "0551001001",
+      "gradeOrDept": "القيادة العليا",
+      "points": 0,
+      "isActive": true,
+      "permissions": [
+        "manage_directory",
+        "manage_broadcasts",
+        "manage_broadcast_teams",
+        "manage_broadcast_attendance",
+        "manage_activities",
+        "manage_reports",
+        "manage_groups",
+        "manage_duty_schedule",
+        "manage_duty_locations",
+        "manage_discipline",
+        "manage_warnings",
+        "view_monitoring",
+        "view_leaderboard",
+        "award_badges",
+        "manage_certificates",
+        "manage_wheel",
+        "review_submissions",
+        "review_achievements",
+        "review_complaints",
+        "issue_directives",
+        "moderate_chat",
+        "view_audit_logs",
+        "manage_settings"
+      ],
+      "badges": [],
+      "createdAt": "2026-12-26T20:02:08.556Z"
+    }
+  ],
+  "clinicUsers": [
+    {
+      "title": "الرئيس المؤسس",
+      "id": 1,
+      "memberCode": "CMD-001",
+      "loginCode": "245662",
+      "username": "president",
+      "fullName": "عبدالرحمن نسيم",
+      "passwordHash": "$2b$10$LRtDlOY7fZyw9eLe1ekly.18j7lMYyZzVcLmNqZMyhJ4uY9ZmdKJG",
+      "role": "president",
+      "unit": "command",
+      "phone": "0551001001",
+      "gradeOrDept": "القيادة العليا",
+      "points": 0,
+      "isActive": true,
+      "permissions": [
+        "manage_directory",
+        "manage_broadcasts",
+        "manage_broadcast_teams",
+        "manage_broadcast_attendance",
+        "manage_activities",
+        "manage_reports",
+        "manage_groups",
+        "manage_duty_schedule",
+        "manage_duty_locations",
+        "manage_discipline",
+        "manage_warnings",
+        "view_monitoring",
+        "view_leaderboard",
+        "award_badges",
+        "manage_certificates",
+        "manage_wheel",
+        "review_submissions",
+        "review_achievements",
+        "review_complaints",
+        "issue_directives",
+        "moderate_chat",
+        "view_audit_logs",
+        "manage_settings"
+      ],
+      "badges": [],
+      "createdAt": "2026-12-26T20:02:08.556Z"
+    }
+  ],
+  "users": [
+    {
+      "title": "رئيس النشاط الطلابي",
+      "id": 1,
+      "memberCode": "CMD-001",
+      "loginCode": "245662",
+      "username": "president",
+      "fullName": "عبدالرحمن نسيم",
+      "passwordHash": "$2b$10$g3UMKpVOTycpe4yG9/Sng.fWmgoUM2MNnCGWYDiPmATEfm.RxlBt2",
+      "role": "president",
+      "unit": "command",
+      "phone": "0551001001",
+      "gradeOrDept": "الإدارة العليا",
+      "points": 100,
+      "isActive": true,
+      "permissions": [
+        "manage_directory",
+        "manage_broadcasts",
+        "manage_broadcast_teams",
+        "manage_broadcast_attendance",
+        "manage_activities",
+        "manage_reports",
+        "manage_groups",
+        "manage_duty_schedule",
+        "manage_duty_locations",
+        "manage_discipline",
+        "manage_warnings",
+        "view_monitoring",
+        "view_leaderboard",
+        "award_badges",
+        "manage_certificates",
+        "manage_wheel",
+        "review_submissions",
+        "review_achievements",
+        "review_complaints",
+        "issue_directives",
+        "moderate_chat",
+        "view_audit_logs",
+        "manage_settings"
+      ],
+      "badges": [],
+      "createdAt": "2026-12-26T20:02:08.556Z"
+    },
+    {
+      "title": "نائب رئيس النشاط الطلابي",
+      "id": 2,
+      "memberCode": "CMD-002",
+      "loginCode": "324662",
+      "username": "vice",
+      "fullName": "خالد رحيم",
+      "passwordHash": "$2b$10$g3UMKpVOTycpe4yG9/Sng.fWmgoUM2MNnCGWYDiPmATEfm.RxlBt2",
+      "role": "vice_president",
+      "unit": "command",
+      "phone": "0551001002",
+      "gradeOrDept": "الإدارة العليا",
+      "points": 96,
+      "isActive": true,
+      "permissions": [
+        "manage_directory",
+        "manage_broadcasts",
+        "manage_broadcast_teams",
+        "manage_broadcast_attendance",
+        "manage_activities",
+        "manage_reports",
+        "manage_groups",
+        "manage_duty_schedule",
+        "manage_duty_locations",
+        "manage_discipline",
+        "manage_warnings",
+        "view_monitoring",
+        "view_leaderboard",
+        "award_badges",
+        "manage_certificates",
+        "manage_wheel",
+        "review_submissions",
+        "review_achievements",
+        "review_complaints",
+        "issue_directives",
+        "moderate_chat",
+        "view_audit_logs",
+        "manage_settings"
+      ],
+      "badges": [],
+      "createdAt": "2026-12-26T20:02:08.556Z"
+    }
+  ],
+  "activities": [
+    {
+      "targetAudience": "جميع الطلاب",
+      "officerNote": "",
+      "createdById": 1,
+      "approvedByName": "عبدالرحمن نسيم",
+      "participantsCount": 0,
+      "id": 1,
+      "title": "مسابقة الإلقاء والخطابة",
+      "unit": "activity_1",
+      "category": "ثقافي",
+      "description": "مسابقة للطلاب في الإلقاء والخطابة على مسرح المدرسة.",
+      "eventDate": "2026-11-22",
+      "eventTime": "09:30",
+      "location": "المسرح المدرسي",
+      "status": "approved",
+      "officerReady": true,
+      "createdByName": "عبدالرحمن نسيم",
+      "createdAt": "2026-12-26T20:02:08.556Z"
+    },
+    {
+      "targetAudience": "جميع الطلاب",
+      "officerNote": "",
+      "createdById": 2,
+      "approvedByName": "عبدالرحمن نسيم",
+      "participantsCount": 0,
+      "id": 2,
+      "title": "دوري كرة القدم المصغر",
+      "unit": "activity_2",
+      "category": "رياضي",
+      "description": "مباريات ودية بين فصول المرحلة المتوسطة في الفسحة.",
+      "eventDate": "2026-11-24",
+      "eventTime": "09:45",
+      "location": "الملعب الرئيسي",
+      "status": "approved",
+      "officerReady": true,
+      "createdByName": "خالد رحيم",
+      "createdAt": "2026-12-26T20:02:08.556Z"
+    }
+  ],
+  "tasks": [],
+  "broadcasts": [
+    {
+      "department": "النشاط الطلابي",
+      "reviewNote": "معتمدة مباشرة",
+      "id": 1,
+      "title": "إذاعة الانضباط والهمة العالية",
+      "airDate": "1448/07/18هـ",
+      "airTime": "07:15",
+      "theme": "القيم والانضباط",
+      "presenters": "يُحدد من أفراد الإذاعة",
+      "supervisorName": "إدارة النشاط الطلابي",
+      "status": "approved",
+      "officerChecked": true,
+      "segments": {
+        "intro": "بسم الله الرحمن الرحيم، والصلاة والسلام على أشرف الأنبياء والمرسلين سيدنا محمد وعلى آله وصحبه أجمعين.\nمديرنا الفاضل، معلمينا الكرام، زملائي الطلاب، السلام عليكم ورحمة الله وبركاته.\nأهلاً بكم في إذاعتنا الصباحية عن الانضباط والهمة العالية.",
+        "quran": "خير ما نبدأ به إذاعتنا آيات عطرة من القرآن الكريم، يتلوها على مسامعكم الطالب............\n\n﴿وَالْعَصْرِ * إِنَّ الْإِنسَانَ لَفِي خُسْرٍ * إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ﴾.",
+        "hadith": "والآن مع الحديث الشريف، يقدمه الطالب............\n\nقال رسول الله ﷺ: «كُلُّكُمْ رَاعٍ وَكُلُّكُمْ مَسْؤُولٌ عَنْ رَعِيَّتِهِ».",
+        "morningWord": "والآن مع كلمة الصباح، يقدمها الطالب............\n\nالالتزام بالوقت والمحافظة على النظام سر تميز الطالب المتفوق، وبناء مستقبل مشرق بالعلم والعمل.",
+        "didYouKnow": "والآن مع فقرة هل تعلم، يقدمها الطالب............\n\n• هل تعلم أن الاستيقاظ المبكر ينشط الذاكرة ويزيد التركيز في الحصص؟\n• هل تعلم أن تنظيم الوقت يرفع التحصيل الدراسي؟\n• هل تعلم أن الانضباط المدرسي يعكس وعي الطالب واحترامه لنفسه؟",
+        "closing": "وفي ختام إذاعتنا المدرسية، نشكركم على حسن استماعكم، ونتمنى لكم يوماً دراسياً سعيداً.\nوالسلام عليكم ورحمة الله وبركاته."
+      },
+      "createdAt": "2026-12-26T20:02:08.556Z"
+    }
+  ],
+  "broadcastParticipations": [],
+  "disciplineLogs": [],
+  "directives": [
+    {
+      "issuedById": 1,
+      "id": 1,
+      "title": "بدء استقبال إنجازات واقتراحات الطلاب",
+      "content": "نرحب بجميع الطلاب المسجلين في النشاط لرفع إنجازاتهم واقتراحاتهم عبر المنصة ليتم تقييمها واحتساب نقاطها.",
+      "targetUnit": "all",
+      "priority": "normal",
+      "issuedByName": "عبدالرحمن نسيم",
+      "issuedByRole": "president",
+      "acknowledgedByIds": [
+        1
+      ],
+      "createdAt": "2026-12-26T20:02:08.556Z"
+    }
+  ],
+  "systemDirectives": [],
+  "clinicDirectives": [],
+  "submissions": [],
+  "complaints": [],
+  "clinicSubmissions": [],
+  "clinicComplaints": [],
+  "suggestions": [],
+  "initiatives": [],
+  "programReports": [],
+  "certificates": [],
+  "chatMessages": [],
+  "systemChatMessages": [],
+  "clinicChatMessages": [],
+  "chatMessageReads": [],
+  "chatSettings": {
+    "mutedAll": false,
+    "mutedByName": null,
+    "mutedUserIds": [],
+    "allowedUserIds": [],
+    "imageMode": "all",
+    "allowedImageUserIds": [],
+    "deniedImageUserIds": [],
+    "updatedAt": "2026-12-26T20:02:08.556Z"
+  },
+  "systemChatSettings": {
+    "mutedAll": false,
+    "mutedByName": null,
+    "mutedUserIds": [],
+    "allowedUserIds": [],
+    "imageMode": "all",
+    "allowedImageUserIds": [],
+    "deniedImageUserIds": [],
+    "updatedAt": "2026-12-26T20:02:08.556Z"
+  },
+  "clinicChatSettings": {
+    "mutedAll": false,
+    "mutedByName": null,
+    "mutedUserIds": [],
+    "allowedUserIds": [],
+    "imageMode": "all",
+    "allowedImageUserIds": [],
+    "deniedImageUserIds": [],
+    "updatedAt": "2026-12-26T20:02:08.556Z"
+  },
+  "pushSubscriptions": [],
+  "pushVapidKeys": null,
+  "studentGroups": [],
+  "groupMissions": [],
+  "groupChatMessages": [],
+  "systemStudentGroups": [],
+  "systemGroupMissions": [],
+  "systemGroupChatMessages": [],
+  "clinicStudentGroups": [],
+  "clinicGroupMissions": [],
+  "clinicGroupChatMessages": [],
+  "auditLogs": [],
+  "systemAuditLogs": [
+    {
+      "id": 3,
+      "actorId": 1,
+      "actorName": "عبدالرحمن نسيم",
+      "actorRole": "president",
+      "category": "auth",
+      "action": "auth.login",
+      "actionLabel": "تسجيل دخول إلى المنظومة",
+      "targetType": "user",
+      "targetId": 1,
+      "targetName": "عبدالرحمن نسيم",
+      "details": "الدخول عبر بوابة الإدارة · فرع النظام",
+      "createdAt": "2026-12-26T20:04:11.431Z"
+    },
+    {
+      "id": 2,
+      "actorId": 1,
+      "actorName": "عبدالرحمن نسيم",
+      "actorRole": "president",
+      "category": "auth",
+      "action": "auth.login",
+      "actionLabel": "تسجيل دخول إلى المنظومة",
+      "targetType": "user",
+      "targetId": 1,
+      "targetName": "عبدالرحمن نسيم",
+      "details": "الدخول عبر بوابة الإدارة · فرع النظام",
+      "createdAt": "2026-12-26T20:02:40.972Z"
+    },
+    {
+      "id": 1,
+      "actorId": 1,
+      "actorName": "عبدالرحمن نسيم",
+      "actorRole": "president",
+      "category": "auth",
+      "action": "auth.login",
+      "actionLabel": "تسجيل دخول إلى المنظومة",
+      "targetType": "user",
+      "targetId": 1,
+      "targetName": "عبدالرحمن نسيم",
+      "details": "الدخول عبر بوابة الإدارة · فرع النظام",
+      "createdAt": "2026-12-26T20:02:08.803Z"
+    }
+  ],
+  "clinicAuditLogs": [],
+  "studentWarnings": [],
+  "broadcastTeams": [],
+  "systemSettings": {
+    "schoolName": "مدرسة الحديبية المتوسطة",
+    "defaultDepartmentName": "النشاط الطلابي",
+    "defaultPrincipalName": "",
+    "defaultBroadcastTime": "07:15",
+    "broadcastDepartments": [
+      "النشاط الطلابي",
+      "التوجيه الصحي",
+      "التوجيه الطلابي",
+      "الأمن والسلامة"
+    ],
+    "reportDepartments": [
+      "النشاط الطلابي",
+      "التوجيه الصحي",
+      "التوجيه الطلابي",
+      "شؤون الطلاب"
+    ],
+    "reportExecutors": [
+      "الأستاذ \\ إبراهيم الغامدي",
+      "الأستاذ \\ إبراهيم الغامدي والتوجيه الصحي",
+      "الأستاذ \\ إبراهيم الغامدي والنشاط الطلابي",
+      "الأستاذ \\ إبراهيم الغامدي والنظام",
+      "التوجيه الطلابي (المعلمون / يحي اليحياوي , زيد الزبيدي , ماجد الاحمدي )",
+      "وكيل شؤون الطلاب \\ معروف الزهراني"
+    ],
+    "reportJobTitles": [
+      "المعلم",
+      "رائد النشاط",
+      "مدير المدرسة",
+      "وكيل المدرسة",
+      "وكيل شؤون الطلاب",
+      "الموجه الطلابي",
+      "رئيس النشاط الطلابي"
+    ],
+    "certificateTypes": [
+      "شهادة شكر وتقدير",
+      "شهادة تفوق وتميز",
+      "شهادة مشاركة وإبداع",
+      "شهادة مبادرة وانضباط"
+    ],
+    "initiativeCategories": [
+      "تطوعية",
+      "بيئية",
+      "ثقافية وعلمية",
+      "اجتماعية ووطنية",
+      "صحية ورياضية",
+      "إذاعية وتوعوية"
+    ],
+    "activityCategories": [
+      "ثقافي وأدبي",
+      "علمي وابتكار",
+      "رياضي",
+      "تطوعي واجتماعي",
+      "إذاعي وإعلامي"
+    ],
+    "dutyLocations": [
+      "البوابة الرئيسية",
+      "الساحة الداخلية",
+      "الممرات",
+      "المقصف",
+      "المصلى",
+      "فناء المدرسة",
+      "الدرج"
+    ],
+    "unitDefinitions": [
+      {
+        "key": "command",
+        "label": "القيادة العليا"
+      },
+      {
+        "key": "officers",
+        "label": "الضباط"
+      },
+      {
+        "key": "activity_1",
+        "label": "نشاط 1"
+      },
+      {
+        "key": "activity_2",
+        "label": "نشاط 2"
+      },
+      {
+        "key": "broadcast",
+        "label": "لجنة الإذاعة المدرسية"
+      },
+      {
+        "key": "general",
+        "label": "النشاط العام"
+      },
+      {
+        "key": "exempt",
+        "label": "مستثنى"
+      }
+    ],
+    "roleDefinitions": [
+      {
+        "key": "president",
+        "label": "رئيس النشاط",
+        "isManagement": true
+      },
+      {
+        "key": "vice_president",
+        "label": "نائب رئيس النشاط",
+        "isManagement": true
+      },
+      {
+        "key": "teacher",
+        "label": "المعلم / المشرف",
+        "isManagement": true
+      },
+      {
+        "key": "officer",
+        "label": "ضابط",
+        "isManagement": false
+      },
+      {
+        "key": "broadcast_member",
+        "label": "فرد (إذاعة مدرسية)",
+        "isManagement": false
+      },
+      {
+        "key": "student",
+        "label": "طالب",
+        "isManagement": false
+      },
+      {
+        "key": "member",
+        "label": "فرد",
+        "isManagement": false
+      }
+    ],
+    "broadcastAchievementPoints": 5,
+    "organizationAchievementPoints": 3,
+    "customAchievementPoints": 5,
+    "initiativeDefaultPoints": 5,
+    "broadcastAbsencePenalty": 3,
+    "updatedAt": "2026-12-26T20:02:08.556Z",
+    "updatedByName": ""
+  },
+  "systemBranchSettings": {
+    "schoolName": "مدرسة الحديبية المتوسطة",
+    "defaultDepartmentName": "النشاط الطلابي",
+    "defaultPrincipalName": "",
+    "defaultBroadcastTime": "07:15",
+    "broadcastDepartments": [
+      "النشاط الطلابي",
+      "التوجيه الصحي",
+      "التوجيه الطلابي",
+      "الأمن والسلامة"
+    ],
+    "reportDepartments": [
+      "النشاط الطلابي",
+      "التوجيه الصحي",
+      "التوجيه الطلابي",
+      "شؤون الطلاب"
+    ],
+    "reportExecutors": [
+      "الأستاذ \\ إبراهيم الغامدي",
+      "الأستاذ \\ إبراهيم الغامدي والتوجيه الصحي",
+      "الأستاذ \\ إبراهيم الغامدي والنشاط الطلابي",
+      "الأستاذ \\ إبراهيم الغامدي والنظام",
+      "التوجيه الطلابي (المعلمون / يحي اليحياوي , زيد الزبيدي , ماجد الاحمدي )",
+      "وكيل شؤون الطلاب \\ معروف الزهراني"
+    ],
+    "reportJobTitles": [
+      "المعلم",
+      "رائد النشاط",
+      "مدير المدرسة",
+      "وكيل المدرسة",
+      "وكيل شؤون الطلاب",
+      "الموجه الطلابي",
+      "رئيس النشاط الطلابي"
+    ],
+    "certificateTypes": [
+      "شهادة شكر وتقدير",
+      "شهادة تفوق وتميز",
+      "شهادة مشاركة وإبداع",
+      "شهادة مبادرة وانضباط"
+    ],
+    "initiativeCategories": [
+      "تطوعية",
+      "بيئية",
+      "ثقافية وعلمية",
+      "اجتماعية ووطنية",
+      "صحية ورياضية",
+      "إذاعية وتوعوية"
+    ],
+    "activityCategories": [
+      "ثقافي وأدبي",
+      "علمي وابتكار",
+      "رياضي",
+      "تطوعي واجتماعي",
+      "إذاعي وإعلامي"
+    ],
+    "dutyLocations": [
+      "البوابة الرئيسية",
+      "الساحة الداخلية",
+      "الممرات",
+      "المقصف",
+      "المصلى",
+      "فناء المدرسة",
+      "الدرج"
+    ],
+    "unitDefinitions": [
+      {
+        "key": "command",
+        "label": "القيادة العليا"
+      },
+      {
+        "key": "officers",
+        "label": "الضباط"
+      },
+      {
+        "key": "activity_1",
+        "label": "نشاط 1"
+      },
+      {
+        "key": "activity_2",
+        "label": "نشاط 2"
+      },
+      {
+        "key": "broadcast",
+        "label": "لجنة الإذاعة المدرسية"
+      },
+      {
+        "key": "general",
+        "label": "النشاط العام"
+      },
+      {
+        "key": "exempt",
+        "label": "مستثنى"
+      }
+    ],
+    "roleDefinitions": [
+      {
+        "key": "president",
+        "label": "رئيس النشاط",
+        "isManagement": true
+      },
+      {
+        "key": "vice_president",
+        "label": "نائب رئيس النشاط",
+        "isManagement": true
+      },
+      {
+        "key": "teacher",
+        "label": "المعلم / المشرف",
+        "isManagement": true
+      },
+      {
+        "key": "officer",
+        "label": "ضابط",
+        "isManagement": false
+      },
+      {
+        "key": "broadcast_member",
+        "label": "فرد (إذاعة مدرسية)",
+        "isManagement": false
+      },
+      {
+        "key": "student",
+        "label": "طالب",
+        "isManagement": false
+      },
+      {
+        "key": "member",
+        "label": "فرد",
+        "isManagement": false
+      }
+    ],
+    "broadcastAchievementPoints": 5,
+    "organizationAchievementPoints": 3,
+    "customAchievementPoints": 5,
+    "initiativeDefaultPoints": 5,
+    "broadcastAbsencePenalty": 3,
+    "updatedAt": "2026-12-26T20:02:08.556Z",
+    "updatedByName": ""
+  },
+  "clinicBranchSettings": {
+    "schoolName": "مدرسة الحديبية المتوسطة",
+    "defaultDepartmentName": "النشاط الطلابي",
+    "defaultPrincipalName": "",
+    "defaultBroadcastTime": "07:15",
+    "broadcastDepartments": [
+      "النشاط الطلابي",
+      "التوجيه الصحي",
+      "التوجيه الطلابي",
+      "الأمن والسلامة"
+    ],
+    "reportDepartments": [
+      "النشاط الطلابي",
+      "التوجيه الصحي",
+      "التوجيه الطلابي",
+      "شؤون الطلاب"
+    ],
+    "reportExecutors": [
+      "الأستاذ \\ إبراهيم الغامدي",
+      "الأستاذ \\ إبراهيم الغامدي والتوجيه الصحي",
+      "الأستاذ \\ إبراهيم الغامدي والنشاط الطلابي",
+      "الأستاذ \\ إبراهيم الغامدي والنظام",
+      "التوجيه الطلابي (المعلمون / يحي اليحياوي , زيد الزبيدي , ماجد الاحمدي )",
+      "وكيل شؤون الطلاب \\ معروف الزهراني"
+    ],
+    "reportJobTitles": [
+      "المعلم",
+      "رائد النشاط",
+      "مدير المدرسة",
+      "وكيل المدرسة",
+      "وكيل شؤون الطلاب",
+      "الموجه الطلابي",
+      "رئيس النشاط الطلابي"
+    ],
+    "certificateTypes": [
+      "شهادة شكر وتقدير",
+      "شهادة تفوق وتميز",
+      "شهادة مشاركة وإبداع",
+      "شهادة مبادرة وانضباط"
+    ],
+    "initiativeCategories": [
+      "تطوعية",
+      "بيئية",
+      "ثقافية وعلمية",
+      "اجتماعية ووطنية",
+      "صحية ورياضية",
+      "إذاعية وتوعوية"
+    ],
+    "activityCategories": [
+      "ثقافي وأدبي",
+      "علمي وابتكار",
+      "رياضي",
+      "تطوعي واجتماعي",
+      "إذاعي وإعلامي"
+    ],
+    "dutyLocations": [
+      "البوابة الرئيسية",
+      "الساحة الداخلية",
+      "الممرات",
+      "المقصف",
+      "المصلى",
+      "فناء المدرسة",
+      "الدرج"
+    ],
+    "unitDefinitions": [
+      {
+        "key": "command",
+        "label": "القيادة العليا"
+      },
+      {
+        "key": "officers",
+        "label": "الضباط"
+      },
+      {
+        "key": "activity_1",
+        "label": "نشاط 1"
+      },
+      {
+        "key": "activity_2",
+        "label": "نشاط 2"
+      },
+      {
+        "key": "broadcast",
+        "label": "لجنة الإذاعة المدرسية"
+      },
+      {
+        "key": "general",
+        "label": "النشاط العام"
+      },
+      {
+        "key": "exempt",
+        "label": "مستثنى"
+      }
+    ],
+    "roleDefinitions": [
+      {
+        "key": "president",
+        "label": "رئيس النشاط",
+        "isManagement": true
+      },
+      {
+        "key": "vice_president",
+        "label": "نائب رئيس النشاط",
+        "isManagement": true
+      },
+      {
+        "key": "teacher",
+        "label": "المعلم / المشرف",
+        "isManagement": true
+      },
+      {
+        "key": "officer",
+        "label": "ضابط",
+        "isManagement": false
+      },
+      {
+        "key": "broadcast_member",
+        "label": "فرد (إذاعة مدرسية)",
+        "isManagement": false
+      },
+      {
+        "key": "student",
+        "label": "طالب",
+        "isManagement": false
+      },
+      {
+        "key": "member",
+        "label": "فرد",
+        "isManagement": false
+      }
+    ],
+    "broadcastAchievementPoints": 5,
+    "organizationAchievementPoints": 3,
+    "customAchievementPoints": 5,
+    "initiativeDefaultPoints": 5,
+    "broadcastAbsencePenalty": 3,
+    "updatedAt": "2026-12-26T20:02:08.556Z",
+    "updatedByName": ""
+  },
+  "systemDutySchedule": {},
+  "permissionsV2Upgraded": true,
+  "permissionsV3Upgraded": true,
+  "broadcastCatalogV1Upgraded": true
+}

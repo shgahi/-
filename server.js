@@ -2445,7 +2445,11 @@ async function ensureReady() {
           "INSERT INTO app_meta (key, value) VALUES ('broadcast_catalog_v1_upgraded', '1') ON CONFLICT (key) DO NOTHING"
         );
       }
-    })();
+    })().catch((err) => {
+      dbInitPromise = null;
+      console.error('Database initialization error:', err);
+      throw err;
+    });
   }
   return dbInitPromise;
 }
@@ -3125,8 +3129,15 @@ app.post('/api/auth/login', async (req, res) => {
       branch
     );
     res.json({ token, branch, user: sanitizeUser(u, null, sysSettings, branch) });
-  } catch {
-    res.status(500).json({ error: 'تعذر تسجيل الدخول' });
+  } catch (err) {
+    console.error('Login error:', err);
+    const msg = err instanceof Error ? err.message : String(err || '');
+    const isDbConn = /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|SSL|certificate|password authentication|database|connection terminated|timeout/i.test(msg);
+    res.status(500).json({
+      error: isDbConn
+        ? 'تعذر الاتصال بقاعدة البيانات حالياً، يرجى إعادة المحاولة بعد لحظات'
+        : 'تعذر تسجيل الدخول',
+    });
   }
 });
 
