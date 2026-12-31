@@ -2902,17 +2902,94 @@ async function findUserByLoginCode(code, branch = 'activity') {
   return r.rows[0] ? mapUser(r.rows[0]) : null;
 }
 
+// ===== ذاكرة تخزين مؤقت داخل الخادم لتقليل سحب البيانات (Egress) من قاعدة البيانات =====
+const SERVER_CACHE_TTL = {
+  user: 60 * 1000,
+  settings: 120 * 1000,
+  reports: 5 * 60 * 1000,
+  chat: 60 * 1000,
+  chatPurge: 10 * 60 * 1000,
+};
+const _userCache = new Map();
+const _settingsCache = new Map();
+const _reportsCache = { rows: null, expiresAt: 0 };
+const _chatListCache = new Map();
+const _chatLastPurgeAt = new Map();
+
+function invalidateUserCache(id, branch) {
+  if (id === undefined || id === null) {
+    _userCache.clear();
+    return;
+  }
+  const numId = Number(id);
+  if (branch) {
+    _userCache.delete(`${normalizeSystemBranch(branch)}:${numId}`);
+    return;
+  }
+  const suffix = `:${numId}`;
+  for (const key of _userCache.keys()) {
+    if (key.endsWith(suffix)) _userCache.delete(key);
+  }
+}
+
+function invalidateSettingsCache(branch) {
+  if (!branch) {
+    _settingsCache.clear();
+    return;
+  }
+  _settingsCache.delete(normalizeSystemBranch(branch));
+}
+
+function invalidateReportsCache() {
+  _reportsCache.rows = null;
+  _reportsCache.expiresAt = 0;
+}
+
+function invalidateChatCache(branch) {
+  if (!branch) {
+    _chatListCache.clear();
+    return;
+  }
+  const prefix = `${normalizeSystemBranch(branch)}:`;
+  for (const key of _chatListCache.keys()) {
+    if (key.startsWith(prefix)) _chatListCache.delete(key);
+  }
+}
+
+async function listProgramReportsCached() {
+  if (!isNeon) {
+    return readLocal().programReports || [];
+  }
+  const now = Date.now();
+  if (_reportsCache.rows && now < _reportsCache.expiresAt) {
+    return _reportsCache.rows;
+  }
+  const r = await getPool().query('SELECT * FROM program_reports ORDER BY id DESC');
+  const mapped = r.rows.map(mapProgramReport);
+  _reportsCache.rows = mapped;
+  _reportsCache.expiresAt = now + SERVER_CACHE_TTL.reports;
+  return mapped;
+}
+
 async function findUserById(id, branch = 'activity') {
   await ensureReady();
   const resolvedBranch = normalizeSystemBranch(branch);
+  const numId = Number(id);
   if (!isNeon) {
     const db = readLocal();
     const list = db[getLocalUsersKey(resolvedBranch)] || [];
-    return list.find((u) => u.id === Number(id)) || null;
+    return list.find((u) => u.id === numId) || null;
+  }
+  const cacheKey = `${resolvedBranch}:${numId}`;
+  const cached = _userCache.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.value ? { ...cached.value } : null;
   }
   const tableName = getPgUsersTable(resolvedBranch);
-  const r = await getPool().query(`SELECT * FROM ${tableName} WHERE id = $1 LIMIT 1`, [Number(id)]);
-  return r.rows[0] ? mapUser(r.rows[0]) : null;
+  const r = await getPool().query(`SELECT * FROM ${tableName} WHERE id = $1 LIMIT 1`, [numId]);
+  const mapped = r.rows[0] ? mapUser(r.rows[0]) : null;
+  _userCache.set(cacheKey, { value: mapped, expiresAt: Date.now() + SERVER_CACHE_TTL.user });
+  return mapped ? { ...mapped } : null;
 }
 
 async function requireAuth(req, res, next) {
@@ -3132,11 +3209,15 @@ app.post('/api/auth/login', async (req, res) => {
   } catch (err) {
     console.error('Login error:', err);
     const msg = err instanceof Error ? err.message : String(err || '');
+    const code = err && typeof err === 'object' ? String(err.code || '') : '';
+    const isQuota = code === '53000' || /exceeded the quota|quota/i.test(msg);
     const isDbConn = /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|SSL|certificate|password authentication|database|connection terminated|timeout/i.test(msg);
     res.status(500).json({
-      error: isDbConn
-        ? 'تعذر الاتصال بقاعدة البيانات حالياً، يرجى إعادة المحاولة بعد لحظات'
-        : 'تعذر تسجيل الدخول',
+      error: isQuota
+        ? 'تم استهلاك حصة قاعدة البيانات المجانية، يرجى ترقية الخطة أو تغيير رابط DATABASE_URL أو انتظار التجديد الشهري'
+        : isDbConn
+          ? 'تعذر الاتصال بقاعدة البيانات حالياً، يرجى إعادة المحاولة بعد لحظات'
+          : 'تعذر تسجيل الدخول',
     });
   }
 });
@@ -3241,7 +3322,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
         : isRestricted
           ? Promise.resolve({ rows: [] })
           : p.query('SELECT * FROM initiatives WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
-      canSeeReports ? p.query('SELECT * FROM program_reports ORDER BY id DESC') : Promise.resolve({ rows: [] }),
+      canSeeReports ? listProgramReportsCached() : Promise.resolve([]),
       canManageCerts
         ? p.query('SELECT * FROM certificates ORDER BY id DESC')
         : isRestricted
@@ -3252,10 +3333,15 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
         : canSeeWarnings
           ? p.query('SELECT * FROM student_warnings ORDER BY id DESC')
           : p.query('SELECT * FROM student_warnings WHERE student_id=$1 ORDER BY id DESC', [viewer.id]),
-      p.query('SELECT id, member_code, full_name, role, unit, grade_or_dept, points, is_active, badges_json FROM users ORDER BY id ASC'),
-      p.query("SELECT student_id, status FROM submissions WHERE status = 'approved'"),
+      canSeeLeaderboard && !canSeeUsers
+        ? p.query('SELECT id, member_code, full_name, role, unit, grade_or_dept, points, is_active, badges_json FROM users ORDER BY id ASC')
+        : Promise.resolve({ rows: [] }),
+      canSeeLeaderboard
+        ? p.query("SELECT student_id, status FROM submissions WHERE status = 'approved'")
+        : Promise.resolve({ rows: [] }),
     ]);
-    const leaderboard = canSeeLeaderboard ? computeLeaderboard(lbUR.rows, lbSubR.rows, sysSettings) : [];
+    const leaderboardUsers = canSeeUsers ? uR.rows : lbUR.rows;
+    const leaderboard = canSeeLeaderboard ? computeLeaderboard(leaderboardUsers, lbSubR.rows, sysSettings) : [];
     const myRank = canSeeLeaderboard ? (leaderboard.find((e) => e.id === viewer.id)?.rank ?? null) : null;
     res.json({
       users: uR.rows.map((r) => sanitizeUser(mapUser(r), viewer, sysSettings, 'activity')),
@@ -3267,7 +3353,7 @@ app.get('/api/workspace', requireAuth, async (req, res) => {
       complaints: cmpR.rows.map(mapComplaint),
       suggestions: sugR.rows.map(mapSuggestion),
       initiatives: iniR.rows.map(mapInitiative),
-      programReports: repR.rows.map(mapProgramReport),
+      programReports: repR,
       certificates: certR.rows.map(mapCertificate),
       warnings: warnR.rows.map(mapStudentWarning),
       leaderboard: { entries: leaderboard, myRank, totalRanked: leaderboard.length, updatedAt: new Date().toISOString() },
@@ -3602,6 +3688,7 @@ app.post('/api/users', requireAuth, async (req, res) => {
       },
       branch
     );
+    invalidateUserCache(createdUser.id, branch);
     res.status(201).json({ user: createdUser });
   } catch (e) {
     res.status(400).json({ error: e.message || 'تعذر إضافة الحساب' });
@@ -3786,6 +3873,7 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
         branch
       );
     }
+    invalidateUserCache(updatedUser.id, branch);
     res.json({ user: updatedUser });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث الحساب' });
@@ -3818,6 +3906,7 @@ app.delete('/api/users/:id', requireAuth, async (req, res) => {
     } else {
       const tableName = getPgUsersTable(branch);
       await getPool().query(`DELETE FROM ${tableName} WHERE id=$1`, [id]);
+      invalidateUserCache(id, branch);
     }
     await recordAuditLog(
       actor,
@@ -4036,6 +4125,7 @@ app.patch('/api/submissions/:id', requireAuth, async (req, res) => {
     );
     if (!isClinic && diff !== 0) {
       await p.query('UPDATE users SET points = GREATEST(0, points + $1) WHERE id=$2', [diff, prev.student_id]);
+      invalidateUserCache(prev.student_id, 'activity');
     }
     const reviewed = mapSubmission(r.rows[0]);
     await recordAuditLog(req.user, {
@@ -4531,6 +4621,7 @@ app.patch('/api/initiatives/:id', requireAuth, async (req, res) => {
     );
     if (prev.status === 'pending' && shouldAward && prev.awardedPoints === 0 && requestedPoints > 0) {
       await getPool().query('UPDATE users SET points = points + $1 WHERE id = $2', [requestedPoints, prev.studentId]);
+      invalidateUserCache(prev.studentId, 'activity');
     }
     const updatedInit = mapInitiative(r.rows[0]);
     await recordAuditLog(actor, {
@@ -4738,15 +4829,21 @@ async function getSystemSettingsSafe(branch = 'activity') {
           : db.systemSettings
     );
   }
+  const cached = _settingsCache.get(normBranch);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.value;
+  }
   const rowId = normBranch === 'clinic' ? 3 : normBranch === 'system' ? 2 : 1;
   const r = await getPool().query('SELECT data, updated_by_name, updated_at FROM system_settings WHERE id = $1 LIMIT 1', [rowId]);
-  if (!r.rows[0]) return { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: new Date().toISOString() };
-  const row = r.rows[0];
-  return normalizeSystemSettings({
-    ...(row.data || {}),
-    updatedByName: row.updated_by_name || row.data?.updatedByName || '',
-    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : row.data?.updatedAt,
-  });
+  const normalized = !r.rows[0]
+    ? { ...DEFAULT_SYSTEM_SETTINGS, updatedAt: new Date().toISOString() }
+    : normalizeSystemSettings({
+        ...(r.rows[0].data || {}),
+        updatedByName: r.rows[0].updated_by_name || r.rows[0].data?.updatedByName || '',
+        updatedAt: r.rows[0].updated_at ? new Date(r.rows[0].updated_at).toISOString() : r.rows[0].data?.updatedAt,
+      });
+  _settingsCache.set(normBranch, { value: normalized, expiresAt: Date.now() + SERVER_CACHE_TTL.settings });
+  return normalized;
 }
 
 app.get('/api/settings', requireAuth, async (req, res) => {
@@ -4967,6 +5064,7 @@ app.put('/api/settings', requireAuth, async (req, res) => {
                updated_at = NOW()`,
           [JSON.stringify(merged), actor.fullName, rowId]
         );
+        invalidateSettingsCache(branch);
       }
       await recordAuditLog(
         actor,
@@ -5106,6 +5204,7 @@ app.put('/api/settings', requireAuth, async (req, res) => {
              updated_at = NOW()`,
         [JSON.stringify(merged), actor.fullName]
       );
+      invalidateSettingsCache('activity');
     }
 
     await recordAuditLog(actor, {
@@ -6470,6 +6569,7 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
         absencePenalty,
         prev.studentId,
       ]);
+      invalidateUserCache(prev.studentId, 'activity');
     } else if (attendanceStatus !== 'absent' && deductedPoints > 0) {
       const refund = deductedPoints;
       if (disciplineLogId) {
@@ -6479,6 +6579,7 @@ app.patch('/api/broadcast-participations/:id/attendance', requireAuth, async (re
         refund,
         prev.studentId,
       ]);
+      invalidateUserCache(prev.studentId, 'activity');
       deductedPoints = 0;
       disciplineLogId = null;
     }
@@ -6783,6 +6884,7 @@ app.delete('/api/broadcast-participations/:id', requireAuth, async (req, res) =>
         target.deductedPoints,
         target.studentId,
       ]);
+      invalidateUserCache(target.studentId, 'activity');
     }
     await p.query('DELETE FROM broadcast_participations WHERE id=$1', [id]);
     res.json({ ok: true });
@@ -7207,6 +7309,7 @@ app.post('/api/discipline', requireAuth, async (req, res) => {
       [target.id, target.fullName, target.memberCode, target.unit, category || 'commendation', delta, note.trim(), req.user.id, req.user.fullName, logDate]
     );
     await p.query('UPDATE users SET points = GREATEST(0, points + $1) WHERE id=$2', [delta, target.id]);
+    invalidateUserCache(target.id, 'activity');
     const createdLog = mapDiscipline(r.rows[0]);
     await recordAuditLog(req.user, {
       category: 'points',
@@ -7254,6 +7357,7 @@ app.delete('/api/discipline/:id', requireAuth, async (req, res) => {
     if (prev.rowCount === 0) return res.status(404).json({ error: 'السجل غير موجود' });
     await p.query('DELETE FROM discipline_logs WHERE id=$1', [id]);
     await p.query('UPDATE users SET points = GREATEST(0, points - $1) WHERE id=$2', [prev.rows[0].points_delta, prev.rows[0].user_id]);
+    invalidateUserCache(prev.rows[0].user_id, 'activity');
     await recordAuditLog(req.user, {
       category: 'points',
       action: 'points.delete',
@@ -7425,11 +7529,8 @@ app.get('/api/reports', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'الاطلاع على تقارير البرامج يتطلب صلاحية إدارة التقارير أو المتابعة' });
     }
     await ensureReady();
-    if (!isNeon) {
-      return res.json({ reports: readLocal().programReports || [] });
-    }
-    const r = await getPool().query('SELECT * FROM program_reports ORDER BY id DESC');
-    res.json({ reports: r.rows.map(mapProgramReport) });
+    const reports = await listProgramReportsCached();
+    res.json({ reports });
   } catch {
     res.status(500).json({ error: 'تعذر جلب تقارير البرامج' });
   }
@@ -7521,6 +7622,7 @@ app.post('/api/reports', requireAuth, async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16,$17,$18,$19,$20,$21) RETURNING *`,
       [safeType, safeSchool, safeDept, cleanTitle, safeField, cleanExec, safeParticipants, safeLocation, safeDuration, cleanDate, safeBen, safeCnt, JSON.stringify(safeSteps), JSON.stringify(safeObjs), JSON.stringify(safeImgs), safeTeacherTitle, safeTeacher, safeSupervisorTitle, safeSupervisor, req.user.id, req.user.fullName]
     );
+    invalidateReportsCache();
     res.status(201).json({ report: mapProgramReport(r.rows[0]) });
   } catch {
     res.status(500).json({ error: 'تعذر حفظ التقرير' });
@@ -7617,6 +7719,7 @@ app.patch('/api/reports/:id', requireAuth, async (req, res) => {
       ]
     );
     if (r.rowCount === 0) return res.status(404).json({ error: 'التقرير غير موجود' });
+    invalidateReportsCache();
     res.json({ report: mapProgramReport(r.rows[0]) });
   } catch {
     res.status(500).json({ error: 'تعذر تحديث التقرير' });
@@ -7648,6 +7751,7 @@ app.delete('/api/reports/:id', requireAuth, async (req, res) => {
     }
     const existing = await getPool().query('SELECT title, execution_date FROM program_reports WHERE id=$1 LIMIT 1', [id]);
     await getPool().query('DELETE FROM program_reports WHERE id=$1', [id]);
+    invalidateReportsCache();
     await recordAuditLog(req.user, {
       category: 'reports',
       action: 'report.delete',
@@ -7978,6 +8082,7 @@ app.post('/api/users/:id/badges', requireAuth, async (req, res) => {
     }
 
     const r = await getPool().query('UPDATE users SET badges_json=$1 WHERE id=$2 RETURNING *', [JSON.stringify(nextBadges), id]);
+    invalidateUserCache(id, 'activity');
     await recordAuditLog(req.user, {
       category: 'badges',
       action: 'badge.award',
@@ -8026,6 +8131,7 @@ app.delete('/api/users/:id/badges/:badgeId', requireAuth, async (req, res) => {
     }
 
     const r = await getPool().query('UPDATE users SET badges_json=$1 WHERE id=$2 RETURNING *', [JSON.stringify(nextBadges), id]);
+    invalidateUserCache(id, 'activity');
     await recordAuditLog(req.user, {
       category: 'badges',
       action: 'badge.revoke',
@@ -8117,7 +8223,7 @@ const getLocalChatSettingsKey = (branch = 'activity') => {
   return b === 'clinic' ? 'clinicChatSettings' : b === 'system' ? 'systemChatSettings' : 'chatSettings';
 };
 
-async function purgeExpiredChatMessages(branch = 'activity') {
+async function purgeExpiredChatMessages(branch = 'activity', force = false) {
   await ensureReady();
   const resolvedBranch = normalizeSystemBranch(branch);
   if (!isNeon) {
@@ -8147,6 +8253,12 @@ async function purgeExpiredChatMessages(branch = 'activity') {
     }
     return removed;
   }
+  const nowMs = Date.now();
+  const lastPurge = _chatLastPurgeAt.get(resolvedBranch) || 0;
+  if (!force && nowMs - lastPurge < SERVER_CACHE_TTL.chatPurge) {
+    return 0;
+  }
+  _chatLastPurgeAt.set(resolvedBranch, nowMs);
   const table = getPgChatTable(resolvedBranch);
   const r = await getPool().query(
     `DELETE FROM ${table} WHERE expires_at <= NOW() OR created_at <= NOW() - INTERVAL '2 days' RETURNING id`
@@ -8157,6 +8269,7 @@ async function purgeExpiredChatMessages(branch = 'activity') {
       'DELETE FROM chat_message_reads WHERE branch = $1 AND message_id = ANY($2::int[])',
       [resolvedBranch, ids]
     );
+    invalidateChatCache(resolvedBranch);
   }
   return ids.length;
 }
@@ -8332,12 +8445,19 @@ async function listChatMessages(limit = 150, branch = 'activity', includeReads =
     const list = readLocal()[getLocalChatKey(resolvedBranch)];
     messages = (Array.isArray(list) ? list : []).slice(-limit);
   } else {
-    const table = getPgChatTable(resolvedBranch);
-    const r = await getPool().query(
-      `SELECT * FROM (SELECT * FROM ${table} ORDER BY id DESC LIMIT $1) sub ORDER BY id ASC`,
-      [limit]
-    );
-    messages = r.rows.map(mapPgChatMessage);
+    const cacheKey = `${resolvedBranch}:${limit}`;
+    const cached = _chatListCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      messages = cached.rows;
+    } else {
+      const table = getPgChatTable(resolvedBranch);
+      const r = await getPool().query(
+        `SELECT * FROM (SELECT * FROM ${table} ORDER BY id DESC LIMIT $1) sub ORDER BY id ASC`,
+        [limit]
+      );
+      messages = r.rows.map(mapPgChatMessage);
+      _chatListCache.set(cacheKey, { rows: messages, expiresAt: Date.now() + SERVER_CACHE_TTL.chat });
+    }
   }
   if (!includeReads) return messages;
   const readsByMsg = await getChatReadsForMessages(resolvedBranch, messages.map((m) => m.id));
@@ -8580,6 +8700,7 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
         ]
       );
       message = mapPgChatMessage(r.rows[0]);
+      invalidateChatCache(branch);
     }
 
     const modMessage = { ...message, readBy: [] };
@@ -8889,6 +9010,7 @@ app.delete('/api/chat/messages/:id', requireAuth, async (req, res) => {
     } else {
       await getPool().query(`DELETE FROM ${getPgChatTable(branch)} WHERE id = $1`, [id]);
       await getPool().query('DELETE FROM chat_message_reads WHERE branch = $1 AND message_id = $2', [branch, id]);
+      invalidateChatCache(branch);
     }
     if (existing.senderId !== req.user.id) {
       await recordAuditLog(
@@ -8927,6 +9049,7 @@ app.post('/api/chat/clear', requireAuth, async (req, res) => {
     } else {
       await getPool().query(`DELETE FROM ${getPgChatTable(branch)}`);
       await getPool().query('DELETE FROM chat_message_reads WHERE branch = $1', [branch]);
+      invalidateChatCache(branch);
     }
     await recordAuditLog(
       req.user,
@@ -11446,8 +11569,13 @@ const wsHeartbeat = setInterval(() => {
 wsHeartbeat.unref?.();
 
 const chatPurgeTimer = setInterval(async () => {
+  if (chatClients.size === 0) return;
   try {
-    for (const branch of ['activity', 'system']) {
+    const activeBranches = new Set();
+    for (const c of chatClients) {
+      if (c && c.branch) activeBranches.add(c.branch);
+    }
+    for (const branch of activeBranches) {
       const removed = await purgeExpiredChatMessages(branch);
       if (removed > 0 && chatClients.size > 0) {
         const [plainMessages, modMessages] = await Promise.all([

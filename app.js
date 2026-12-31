@@ -28556,7 +28556,7 @@ async function compressChatImage(file) {
 		el.onerror = () => reject(/* @__PURE__ */ new Error("تعذر معالجة الصورة"));
 		el.src = rawDataUrl;
 	});
-	const maxDim = 1080;
+	const maxDim = 960;
 	let targetW = img.width;
 	let targetH = img.height;
 	if (targetW > maxDim || targetH > maxDim) {
@@ -28576,8 +28576,8 @@ async function compressChatImage(file) {
 	ctx.fillStyle = "#ffffff";
 	ctx.fillRect(0, 0, canvas.width, canvas.height);
 	ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-	let compressed = canvas.toDataURL("image/jpeg", .78);
-	if (compressed.length > 16e5) compressed = canvas.toDataURL("image/jpeg", .6);
+	let compressed = canvas.toDataURL("image/jpeg", .68);
+	if (compressed.length > 45e4) compressed = canvas.toDataURL("image/jpeg", .5);
 	return compressed;
 }
 function formatMessageTime$1(iso) {
@@ -38457,7 +38457,7 @@ var TEMPLATE_ORDER = [
 	"developed",
 	"evidence_appendix"
 ];
-async function compressImageFile(file, maxDim = 1080) {
+async function compressImageFile(file, maxDim = 1e3) {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
 		reader.onerror = () => reject(/* @__PURE__ */ new Error("تعذر قراءة الصورة"));
@@ -38487,7 +38487,9 @@ async function compressImageFile(file, maxDim = 1080) {
 				ctx.fillStyle = "#ffffff";
 				ctx.fillRect(0, 0, width, height);
 				ctx.drawImage(img, 0, 0, width, height);
-				resolve(canvas.toDataURL("image/jpeg", .82));
+				let compressed = canvas.toDataURL("image/jpeg", .7);
+				if (compressed.length > 45e4) compressed = canvas.toDataURL("image/jpeg", .55);
+				resolve(compressed);
 			};
 			img.src = String(reader.result);
 		};
@@ -41708,7 +41710,7 @@ async function compressGroupChatImage(file) {
 		el.onerror = () => reject(/* @__PURE__ */ new Error("تعذر معالجة الصورة"));
 		el.src = rawDataUrl;
 	});
-	const maxDim = 1080;
+	const maxDim = 960;
 	let targetW = img.width;
 	let targetH = img.height;
 	if (targetW > maxDim || targetH > maxDim) {
@@ -41728,8 +41730,8 @@ async function compressGroupChatImage(file) {
 	ctx.fillStyle = "#ffffff";
 	ctx.fillRect(0, 0, canvas.width, canvas.height);
 	ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-	let compressed = canvas.toDataURL("image/jpeg", .78);
-	if (compressed.length > 16e5) compressed = canvas.toDataURL("image/jpeg", .6);
+	let compressed = canvas.toDataURL("image/jpeg", .68);
+	if (compressed.length > 45e4) compressed = canvas.toDataURL("image/jpeg", .5);
 	return compressed;
 }
 function formatMessageTime(iso) {
