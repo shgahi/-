@@ -11529,19 +11529,6 @@ var createLucideIcon = (iconName, iconNode) => {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var ArrowDownRight = createLucideIcon("arrow-down-right", [["path", {
-	d: "m7 7 10 10",
-	key: "1fmybs"
-}], ["path", {
-	d: "M17 7v10H7",
-	key: "6fjiku"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
 var ArrowDown = createLucideIcon("arrow-down", [["path", {
 	d: "M12 5v14",
 	key: "s699le"
@@ -11598,19 +11585,6 @@ var ArrowRight = createLucideIcon("arrow-right", [["path", {
 }], ["path", {
 	d: "m12 5 7 7-7 7",
 	key: "xquz4c"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var ArrowUpRight = createLucideIcon("arrow-up-right", [["path", {
-	d: "M7 7h10v10",
-	key: "1tivn9"
-}], ["path", {
-	d: "M7 17 17 7",
-	key: "1vkiza"
 }]]);
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -12177,6 +12151,28 @@ var Eye = createLucideIcon("eye", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var FileBadge2 = createLucideIcon("file-badge-2", [
+	["path", {
+		d: "m13.69 12.479 1.29 4.88a.5.5 0 0 1-.697.591l-1.844-.849a1 1 0 0 0-.88.001l-1.846.85a.5.5 0 0 1-.693-.593l1.29-4.88",
+		key: "7a4gmr"
+	}],
+	["path", {
+		d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z",
+		key: "1mlx9k"
+	}],
+	["circle", {
+		cx: "12",
+		cy: "10",
+		r: "3",
+		key: "ilqhr7"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var FileBadge = createLucideIcon("file-badge", [
 	["path", {
 		d: "M12 22h6a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3.072",
@@ -12195,6 +12191,34 @@ var FileBadge = createLucideIcon("file-badge", [
 		cy: "14",
 		r: "3",
 		key: "ufru5t"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var FileChartColumn = createLucideIcon("file-chart-column", [
+	["path", {
+		d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z",
+		key: "1rqfz7"
+	}],
+	["path", {
+		d: "M14 2v4a2 2 0 0 0 2 2h4",
+		key: "tnqrlb"
+	}],
+	["path", {
+		d: "M8 18v-1",
+		key: "zg0ygc"
+	}],
+	["path", {
+		d: "M12 18v-6",
+		key: "17g6i2"
+	}],
+	["path", {
+		d: "M16 18v-3",
+		key: "j5jt4h"
 	}]
 ]);
 /**
@@ -36518,52 +36542,7 @@ function MobileBottomNav({ user, branch = "activity", activeSection, systemSetti
 	})] });
 }
 // src/components/OverviewView.tsx
-function computeWeeklyDelta(items) {
-	const now = Date.now();
-	const weekMs = 6048e5;
-	let thisWeek = 0;
-	let prevWeek = 0;
-	for (const item of items) {
-		if (!item.createdAt) continue;
-		const t = Date.parse(item.createdAt);
-		if (Number.isNaN(t)) continue;
-		const age = now - t;
-		if (age >= 0 && age <= weekMs) thisWeek += 1;
-		else if (age > weekMs && age <= weekMs * 2) prevWeek += 1;
-	}
-	return {
-		thisWeek,
-		delta: thisWeek - prevWeek
-	};
-}
-function WeeklyDeltaTag({ delta, thisWeek }) {
-	if (delta > 0) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-		className: "inline-flex items-center gap-0.5 text-[11px] font-semibold text-[var(--brand)] dark:text-teal-300 bg-[var(--brand-soft)] border border-[var(--brand-border)] rounded-full px-2 py-0.5 tabular-nums",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowUpRight, {
-			className: "w-3 h-3",
-			"aria-hidden": "true"
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-			"+",
-			delta,
-			" عن الأسبوع الماضي"
-		] })]
-	});
-	if (delta < 0) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-		className: "inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-700/60 rounded-full px-2 py-0.5 tabular-nums",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowDownRight, {
-			className: "w-3 h-3",
-			"aria-hidden": "true"
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [delta, " عن الأسبوع الماضي"] })]
-	});
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-		className: "inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full px-2 py-0.5 tabular-nums",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Minus, {
-			className: "w-3 h-3",
-			"aria-hidden": "true"
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: thisWeek > 0 ? `${thisWeek} هذا الأسبوع` : "مستقر هذا الأسبوع" })]
-	});
-}
-function OverviewView({ user, overview, users = [], broadcasts = [], submissions = [], initiatives = [], complaints = [], suggestions = [], systemSettings = DEFAULT_SYSTEM_SETTINGS, loading, error, onRefresh, onNavigate }) {
+function OverviewView({ user, overview, users = [], groups = [], tasks = [], systemSettings = DEFAULT_SYSTEM_SETTINGS, loading, error, onRefresh, onNavigate }) {
 	const confirm = useConfirm();
 	const toast = useToast();
 	const [showDirectiveModal, setShowDirectiveModal] = (0, import_react.useState)(false);
@@ -36687,197 +36666,380 @@ function OverviewView({ user, overview, users = [], broadcasts = [], submissions
 			retrying: loading
 		});
 	}
-	const memberDelta = computeWeeklyDelta(users.filter((u) => !isManagement(u.role)));
-	const pendingSubDelta = computeWeeklyDelta(submissions.filter((s) => s.status === "pending"));
-	const feedbackDelta = computeWeeklyDelta([
-		...complaints.filter((c) => c.status !== "resolved"),
-		...suggestions.filter((s) => s.status === "new"),
-		...initiatives.filter((i) => i.status === "pending")
-	]);
-	const broadcastDelta = computeWeeklyDelta(broadcasts);
+	const isRestricted = isExemptUnit(user) || isBroadcastRestrictedMember(user, systemSettings);
+	const canSeeChat = !isRestricted;
+	const canManagePoints = hasPermission(user, "manage_discipline");
+	const canSeeLeaderboard = !isRestricted && (isManagement(user.role, systemSettings) || hasPermission(user, "view_leaderboard") || hasPermission(user, "award_badges"));
+	const canSeeReports = hasPermission(user, "manage_reports") || hasPermission(user, "view_monitoring");
+	const canSeeCertificates = hasPermission(user, "manage_certificates");
+	const canSeeAuditLogs = hasAllPermissions(user);
+	const canOpenSettings = canManageSystemSettings(user);
+	const unreadDirectivesCount = overview.recentDirectives.filter((d) => !d.acknowledgedByIds.includes(user.id)).length;
+	const totalFeedbackPending = overview.stats.openComplaintsCount + overview.stats.newSuggestionsCount + (overview.stats.pendingInitiativesCount ?? 0);
+	const pendingApprovalsTotal = (canApprove ? overview.pendingActivities.length : 0) + (canApproveBroadcasts ? overview.pendingBroadcasts.length : 0);
+	const totalUsers = overview.stats.totalUsers || users.length;
+	const openTasksCount = overview.stats.openTasksCount ?? tasks.filter((t) => t.status !== "completed").length;
+	const myGroups = groups.filter((g) => g.leaderId === user.id || g.memberIds.includes(user.id));
+	const visibleActions = [
+		{
+			id: "directives",
+			title: "التوجيهات والتنبيهات",
+			description: "التنبيهات والتوجيهات الرسمية داخل النشاط الطلابي مع تأكيد الاطلاع والمتابعة.",
+			meta: overview.recentDirectives.length > 0 ? `${overview.recentDirectives.length} توجيه${unreadDirectivesCount > 0 ? ` · ${unreadDirectivesCount} غير مقروء` : ""}` : "لا توجد توجيهات حالياً",
+			icon: Bell,
+			tone: "bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/70",
+			visible: true
+		},
+		{
+			id: "chat",
+			title: "الدردشة العامة",
+			description: "التواصل المباشر مع أعضاء النشاط الطلابي مع تحكم المشرفين في الكلام والصور.",
+			meta: "تواصل فوري داخل النشاط",
+			icon: MessageSquare,
+			tone: "bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800/70",
+			visible: canSeeChat
+		},
+		{
+			id: "groups",
+			title: "المجموعات",
+			description: "تنظيم الفرق والمجموعات وتعيين القادة والمهام والدردشة الخاصة بكل مجموعة.",
+			meta: `${groups.length} مجموعة${myGroups.length > 0 ? ` · تنتمي إلى ${myGroups.length}` : ""}`,
+			icon: Layers,
+			tone: "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/70",
+			visible: true
+		},
+		{
+			id: "broadcasts",
+			title: "الإذاعات المدرسية",
+			description: "إعداد جدول الإذاعة الصباحية واعتماد البث ومتابعة حضور وتقييم المشاركين.",
+			meta: `${overview.stats.broadcastsCount} إذاعة · ${overview.upcomingBroadcasts.length} قادمة`,
+			icon: Radio,
+			tone: "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70",
+			visible: canSeeBroadcasts
+		},
+		{
+			id: "submissions",
+			title: "مراجعة التقديمات والشكاوى",
+			description: "اعتماد الإنجازات والمبادرات والرد على الشكاوى والمقترحات الواردة من الطلاب.",
+			meta: `${overview.stats.pendingSubmissionsCount} إنجاز · ${totalFeedbackPending} قيد المتابعة`,
+			icon: ClipboardCheck,
+			tone: "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/70",
+			visible: canReviewSubmissions
+		},
+		{
+			id: "points",
+			title: "النقاط والانضباط",
+			description: "تسجيل ملاحظات التميز أو المخالفات وتعديل رصيد نقاط الطلاب بدقة وتوثيق.",
+			meta: `${overview.stats.activeMembersCount} طالب مسجل`,
+			icon: Award,
+			tone: "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70",
+			visible: canManagePoints
+		},
+		{
+			id: "leaderboard",
+			title: "لوحة الترتيب",
+			description: "متابعة ترتيب الطلاب حسب النقاط والأوسمة وتحفيز المتميزين داخل المنظومة.",
+			meta: "ترتيب محدث حسب النقاط",
+			icon: Trophy,
+			tone: "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/70",
+			visible: canSeeLeaderboard
+		},
+		{
+			id: "reports",
+			title: "التقارير والشواهد",
+			description: "إعداد وتصدير تقارير البرامج الدورية والختامية وتوثيق الشواهد المصوّرة.",
+			meta: "تقارير جاهزة للطباعة PDF",
+			icon: FileChartColumn,
+			tone: "bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/70",
+			visible: canSeeReports
+		},
+		{
+			id: "certificates",
+			title: "الشهادات",
+			description: "إصدار شهادات الشكر والتقدير للطلاب وتخصيص القالب والتوقيعات للطباعة.",
+			meta: "إصدار وطباعة فورية",
+			icon: FileBadge2,
+			tone: "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/70",
+			visible: canSeeCertificates
+		},
+		{
+			id: "directory",
+			title: "الأفراد والصلاحيات",
+			description: "إدارة حسابات الأفراد والإدارة وإصدار رموز الدخول وتوزيع صلاحيات النشاط الطلابي.",
+			meta: `${totalUsers} حساب مسجل`,
+			icon: Users,
+			tone: "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/70",
+			visible: canSeeDirectory
+		},
+		{
+			id: "audit_logs",
+			title: "سجل التدقيق",
+			description: "مراجعة عمليات تسجيل الدخول والتعديلات الإدارية وحركات النقاط داخل النشاط الطلابي.",
+			meta: "سجل موثّق وغير قابل للتعديل",
+			icon: ScrollText,
+			tone: "bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/70",
+			visible: canSeeAuditLogs
+		},
+		{
+			id: "settings",
+			title: "الإعدادات",
+			description: "تخصيص الأقسام والرتب والنقاط وإعدادات التقارير والشهادات داخل النشاط الطلابي.",
+			meta: `${systemSettings.roleDefinitions.length} رتب · ${systemSettings.unitDefinitions.length} أقسام`,
+			icon: Settings,
+			tone: "bg-slate-100 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700",
+			visible: canOpenSettings
+		}
+	].filter((a) => a.visible);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-6",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
-					className: "text-xl font-bold text-slate-900 dark:text-slate-100",
-					children: ["مرحباً، ", user.fullName]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-					className: "text-sm text-slate-600 dark:text-slate-300 mt-0.5",
-					children: [
-						ROLE_LABELS[user.role],
-						" · ",
-						UNIT_LABELS[user.unit]
-					]
-				})] }), canIssueDirective && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-					type: "button",
-					onClick: () => setShowDirectiveModal(true),
-					className: "touch-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-xs",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, {
-						className: "w-4 h-4",
-						"aria-hidden": "true"
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "إصدار توجيه أو تنبيه" })]
-				})]
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
+				className: "rounded-3xl bg-[#0d1f21] dark:bg-[#081214] text-white p-6 sm:p-8 border border-teal-900/60 islamic-pattern-dark overflow-hidden relative",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-start gap-4 min-w-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PersonAvatar, {
+							name: user.fullName,
+							size: "lg"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0 space-y-1.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap items-center gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-amber-400/40 text-xs font-semibold text-amber-200",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, {
+											className: "w-3.5 h-3.5",
+											"aria-hidden": "true"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "النشاط الطلابي" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs font-semibold text-emerald-200",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "tabular-nums",
+											children: pendingApprovalsTotal + overview.stats.pendingSubmissionsCount > 0 ? `${pendingApprovalsTotal + overview.stats.pendingSubmissionsCount} بانتظار المراجعة` : `${overview.stats.activeMembersCount} طالب نشط`
+										})
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
+									className: "text-2xl sm:text-3xl font-bold font-display truncate",
+									children: ["مرحباً، ", user.fullName]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									className: "text-sm text-slate-200/90",
+									children: [
+										getRoleDisplayLabel(user.role, user.unit, systemSettings),
+										" · ",
+										getUnitLabel(user.unit, systemSettings)
+									]
+								})
+							]
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-wrap items-center gap-2 self-start md:self-center",
+						children: [canIssueDirective && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => setShowDirectiveModal(true),
+							className: "touch-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] border border-teal-400/30 text-sm font-semibold text-white cursor-pointer transition-colors whitespace-nowrap",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, {
+								className: "w-4 h-4",
+								"aria-hidden": "true"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "إصدار توجيه أو تنبيه" })]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: onRefresh,
+							disabled: loading,
+							className: "touch-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold text-white cursor-pointer disabled:opacity-60",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, {
+								className: `w-4 h-4 ${loading ? "animate-spin" : ""}`,
+								"aria-hidden": "true"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "تحديث الملخص" })]
+						})]
+					})]
+				})
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: `grid grid-cols-1 sm:grid-cols-2 ${canSeeBroadcasts ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-4`,
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				"aria-label": "ملخص مؤشرات النشاط الطلابي",
+				className: "grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4",
 				children: [
-					canSeeDirectory ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						type: "button",
-						onClick: () => onNavigate("directory"),
-						className: "text-right luxury-card luxury-card-interactive rounded-2xl p-5 cursor-pointer stagger-1 flex flex-col justify-between gap-3",
+						onClick: () => canSeeDirectory && onNavigate("directory"),
+						disabled: !canSeeDirectory,
+						className: `text-right luxury-card rounded-2xl p-4 sm:p-5 space-y-1.5 ${canSeeDirectory ? "hover:border-[var(--brand)] dark:hover:border-teal-400 cursor-pointer transition-colors" : "cursor-default"}`,
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-2 w-full",
+								className: "flex items-center justify-between text-slate-600 dark:text-slate-300",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-xs font-semibold text-slate-600 dark:text-slate-300",
+									className: "text-xs font-semibold",
 									children: "الطلاب المسجلون"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "w-10 h-10 rounded-full bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand)] dark:text-teal-300 flex items-center justify-center shrink-0",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, {
-										className: "w-4 h-4",
-										"aria-hidden": "true"
-									})
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, {
+									className: "w-4 h-4 text-[var(--brand)] dark:text-teal-300",
+									"aria-hidden": "true"
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "text-3xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums",
+								className: "text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100",
 								children: overview.stats.activeMembersCount
 							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: [totalUsers, " إجمالي الحسابات"]
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => canReviewSubmissions && onNavigate("submissions"),
+						disabled: !canReviewSubmissions,
+						className: `text-right luxury-card rounded-2xl p-4 sm:p-5 space-y-1.5 ${canReviewSubmissions ? "hover:border-[var(--brand)] dark:hover:border-teal-400 cursor-pointer transition-colors" : "cursor-default"}`,
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between text-slate-600 dark:text-slate-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-xs font-semibold",
+									children: "إنجازات بانتظار المراجعة"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Award, {
+									className: "w-4 h-4 text-amber-600 dark:text-amber-300",
+									"aria-hidden": "true"
+								})]
+							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "flex items-center justify-between gap-2 w-full",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeeklyDeltaTag, {
-									delta: memberDelta.delta,
-									thisWeek: memberDelta.thisWeek
-								})
+								className: "text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100",
+								children: overview.stats.pendingSubmissionsCount
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: "تقديمات طلاب قيد الاعتماد"
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => canReviewSubmissions && onNavigate("submissions"),
+						disabled: !canReviewSubmissions,
+						className: `text-right luxury-card rounded-2xl p-4 sm:p-5 space-y-1.5 ${canReviewSubmissions ? "hover:border-[var(--brand)] dark:hover:border-teal-400 cursor-pointer transition-colors" : "cursor-default"}`,
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between text-slate-600 dark:text-slate-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-xs font-semibold",
+									children: "شكاوى ومقترحات ومبادرات"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquareWarning, {
+									className: "w-4 h-4 text-rose-600 dark:text-rose-300",
+									"aria-hidden": "true"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100",
+								children: totalFeedbackPending
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: "مفتوحة وبانتظار المتابعة"
+							})
+						]
+					}),
+					canSeeBroadcasts ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => onNavigate("broadcasts"),
+						className: "text-right luxury-card rounded-2xl p-4 sm:p-5 space-y-1.5 hover:border-[var(--brand)] dark:hover:border-teal-400 cursor-pointer transition-colors",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between text-slate-600 dark:text-slate-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-xs font-semibold",
+									children: "الإذاعات المدرسية"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Radio, {
+									className: "w-4 h-4 text-teal-600 dark:text-teal-300",
+									"aria-hidden": "true"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100",
+								children: overview.stats.broadcastsCount
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: [overview.upcomingBroadcasts.length, " مجدولة قادمة"]
 							})
 						]
 					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "text-right luxury-card rounded-2xl p-5 stagger-1 flex flex-col justify-between gap-3",
+						className: "luxury-card rounded-2xl p-4 sm:p-5 space-y-1.5",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-2 w-full",
+								className: "flex items-center justify-between text-slate-600 dark:text-slate-300",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-xs font-semibold text-slate-600 dark:text-slate-300",
-									children: "الطلاب المسجلون"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "w-10 h-10 rounded-full bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand)] dark:text-teal-300 flex items-center justify-center shrink-0",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, {
-										className: "w-4 h-4",
-										"aria-hidden": "true"
-									})
+									className: "text-xs font-semibold",
+									children: "المهام المفتوحة"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClipboardCheck, {
+									className: "w-4 h-4 text-indigo-600 dark:text-indigo-300",
+									"aria-hidden": "true"
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "text-3xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums",
-								children: overview.stats.activeMembersCount
+								className: "text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100",
+								children: openTasksCount
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "flex items-center justify-between gap-2 w-full",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeeklyDeltaTag, {
-									delta: memberDelta.delta,
-									thisWeek: memberDelta.thisWeek
-								})
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						onClick: () => canReviewSubmissions && onNavigate("submissions"),
-						disabled: !canReviewSubmissions,
-						className: `text-right luxury-card rounded-2xl p-5 stagger-2 flex flex-col justify-between gap-3 ${canReviewSubmissions ? "luxury-card-interactive cursor-pointer" : "cursor-default"}`,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-2 w-full",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-xs font-semibold text-slate-600 dark:text-slate-300",
-									children: "إنجازات بانتظار المراجعة"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "w-10 h-10 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[#8a6510] dark:text-amber-300 flex items-center justify-center shrink-0",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Award, {
-										className: "w-4 h-4",
-										"aria-hidden": "true"
-									})
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "text-3xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums",
-								children: overview.stats.pendingSubmissionsCount
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "flex items-center justify-between gap-2 w-full",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeeklyDeltaTag, {
-									delta: pendingSubDelta.delta,
-									thisWeek: pendingSubDelta.thisWeek
-								})
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						onClick: () => canReviewSubmissions && onNavigate("submissions"),
-						disabled: !canReviewSubmissions,
-						className: `text-right luxury-card rounded-2xl p-5 stagger-3 flex flex-col justify-between gap-3 ${canReviewSubmissions ? "luxury-card-interactive cursor-pointer" : "cursor-default"}`,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-2 w-full",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-xs font-semibold text-slate-600 dark:text-slate-300",
-									children: "شكاوى ومقترحات ومبادرات"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-700/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquareWarning, {
-										className: "w-4 h-4",
-										"aria-hidden": "true"
-									})
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "text-3xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums",
-								children: overview.stats.openComplaintsCount + overview.stats.newSuggestionsCount + (overview.stats.pendingInitiativesCount ?? 0)
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "flex items-center justify-between gap-2 w-full",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeeklyDeltaTag, {
-									delta: feedbackDelta.delta,
-									thisWeek: feedbackDelta.thisWeek
-								})
-							})
-						]
-					}),
-					canSeeBroadcasts && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						onClick: () => onNavigate("broadcasts"),
-						className: "text-right luxury-card luxury-card-interactive rounded-2xl p-5 cursor-pointer stagger-4 flex flex-col justify-between gap-3",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-2 w-full",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-xs font-semibold text-slate-600 dark:text-slate-300",
-									children: "الإذاعات المدرسية"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "w-10 h-10 rounded-full bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand)] dark:text-teal-300 flex items-center justify-center shrink-0",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Radio, {
-										className: "w-4 h-4",
-										"aria-hidden": "true"
-									})
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "text-3xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums",
-								children: overview.stats.broadcastsCount
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "flex items-center justify-between gap-2 w-full",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeeklyDeltaTag, {
-									delta: broadcastDelta.delta,
-									thisWeek: broadcastDelta.thisWeek
-								})
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-xs text-slate-500 dark:text-slate-400",
+								children: [groups.length, " مجموعات نشطة"]
 							})
 						]
 					})
 				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GoldDivider, {}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "space-y-3.5",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+					className: "text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100",
+					children: "الأقسام المتاحة لك"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5",
+					children: "انتقل مباشرة إلى أي قسم مفعّل داخل النشاط الطلابي."
+				})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "grid grid-cols-1 md:grid-cols-2 gap-4",
+					children: visibleActions.map((action) => {
+						const Icon = action.icon;
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => onNavigate(action.id),
+							className: "group text-right luxury-card rounded-2xl p-5 hover:border-[var(--brand)] dark:hover:border-teal-400 transition-all duration-150 flex flex-col justify-between gap-4 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-start gap-3.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: `w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${action.tone}`,
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, {
+										className: "w-5 h-5",
+										"aria-hidden": "true"
+									})
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-w-0 flex-1 space-y-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
+										className: "text-base font-bold text-slate-900 dark:text-slate-100",
+										children: action.title
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed",
+										children: action.description
+									})]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pt-3 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs font-semibold",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-slate-500 dark:text-slate-400 tabular-nums",
+									children: action.meta
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "inline-flex items-center gap-1 text-[var(--brand)] dark:text-teal-300",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "فتح القسم" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, {
+										className: "w-3.5 h-3.5 transition-transform group-hover:-translate-x-1",
+										"aria-hidden": "true"
+									})]
+								})]
+							})]
+						}, action.id);
+					})
+				})]
 			}),
 			(canApprove && overview.pendingActivities.length > 0 || canApproveBroadcasts && overview.pendingBroadcasts.length > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 				className: "luxury-card rounded-2xl overflow-hidden",
@@ -49122,6 +49284,7 @@ function AppWorkspace() {
 								complaints,
 								suggestions,
 								tasks,
+								groups,
 								systemSettings,
 								loading: loadingData,
 								error: workspaceError,
