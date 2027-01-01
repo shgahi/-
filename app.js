@@ -13675,6 +13675,38 @@ var UserMinus = createLucideIcon("user-minus", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var UserX = createLucideIcon("user-x", [
+	["path", {
+		d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
+		key: "1yyitq"
+	}],
+	["circle", {
+		cx: "9",
+		cy: "7",
+		r: "4",
+		key: "nufk8"
+	}],
+	["line", {
+		x1: "17",
+		x2: "22",
+		y1: "8",
+		y2: "13",
+		key: "3nzzx3"
+	}],
+	["line", {
+		x1: "22",
+		x2: "17",
+		y1: "8",
+		y2: "13",
+		key: "1swrse"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Users = createLucideIcon("users", [
 	["path", {
 		d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
@@ -16149,6 +16181,15 @@ var api = {
 	},
 	deleteUser(id) {
 		return apiRequest(`/api/users/${id}`, { method: "DELETE" });
+	},
+	bulkSetUsersActive(isActive, userIds) {
+		return apiRequest("/api/users/bulk-active", {
+			method: "POST",
+			body: JSON.stringify({
+				isActive,
+				userIds
+			})
+		});
 	},
 	getLeaderboard() {
 		return apiRequest("/api/leaderboard");
@@ -30567,6 +30608,7 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 	const [editPoints, setEditPoints] = (0, import_react.useState)("0");
 	const [editActive, setEditActive] = (0, import_react.useState)(true);
 	const [editPerms, setEditPerms] = (0, import_react.useState)([]);
+	const [bulkTogglingActive, setBulkTogglingActive] = (0, import_react.useState)(false);
 	const availablePermissions = isClinicBranch ? CLINIC_BRANCH_PERMISSIONS : isSystemBranch ? SYSTEM_BRANCH_PERMISSIONS : ALL_PERMISSIONS;
 	const canAccessDirectory = canAccessDirectoryForBranch(user, branch);
 	const isSupremeActor = isSupremePresident(user);
@@ -30745,6 +30787,9 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 	}
 	const usersWithCodes = filteredUsers.filter((u) => Boolean(u.loginCode));
 	const allVisibleCodesRevealed = usersWithCodes.length > 0 && usersWithCodes.every((u) => Boolean(revealedCodeIds[u.id]));
+	const controllableVisibleUsers = filteredUsers.filter((item) => item.id !== user.id && !isSupremePresident(item) && (item.role !== "president" || isSupremeActor));
+	const activeControllableUsers = controllableVisibleUsers.filter((u) => u.isActive);
+	const inactiveControllableUsers = controllableVisibleUsers.filter((u) => !u.isActive);
 	function toggleRevealRowCode(userId) {
 		setRevealedCodeIds((prev) => ({
 			...prev,
@@ -30986,6 +31031,28 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 			toast.error(getArabicErrorMessage(err, "تعذر تحديث حالة الحساب"));
 		}
 	}
+	async function handleBulkSetActive(nextState) {
+		const targets = nextState ? inactiveControllableUsers : activeControllableUsers;
+		if (targets.length === 0) return;
+		if (!await confirm({
+			title: nextState ? "تأكيد تفعيل الكل" : "تأكيد إيقاف الكل",
+			message: nextState ? hasActiveFilter ? `هل تريد إعادة تفعيل جميع الحسابات الموقوفة ضمن النتائج المعروضة (${targets.length} حساب) والسماح لهم بالدخول مجدداً؟` : `هل تريد إعادة تفعيل جميع الحسابات الموقوفة (${targets.length} حساب) والسماح لهم بالدخول مجدداً؟` : hasActiveFilter ? `هل أنت متأكد من إيقاف جميع الحسابات النشطة ضمن النتائج المعروضة (${targets.length} حساب) مؤقتاً؟` : `هل أنت متأكد من إيقاف جميع الحسابات النشطة (${targets.length} حساب) مؤقتاً ومنع الدخول للمنظومة؟`,
+			detail: nextState ? void 0 : "سيبقى حسابك وحساب الرئيس المؤسس نشطين تلقائياً حتى تتمكن من إعادة التفعيل في أي وقت.",
+			confirmLabel: nextState ? `نعم، تفعيل الكل (${targets.length})` : `نعم، إيقاف الكل (${targets.length})`,
+			tone: nextState ? "primary" : "amber"
+		})) return;
+		setBulkTogglingActive(true);
+		try {
+			const result = await api.bulkSetUsersActive(nextState, targets.map((u) => u.id));
+			if (result.updatedCount > 0) toast.success(nextState ? `تم تفعيل ${result.updatedCount} حساب بنجاح` : `تم إيقاف ${result.updatedCount} حساب مؤقتاً بنجاح`);
+			else toast.info(nextState ? "جميع الحسابات المستهدفة مفعّلة بالفعل" : "جميع الحسابات المستهدفة موقوفة بالفعل");
+			onRefresh();
+		} catch (err) {
+			toast.error(getArabicErrorMessage(err, "تعذر تحديث حالة الحسابات دفعة واحدة"));
+		} finally {
+			setBulkTogglingActive(false);
+		}
+	}
 	async function handleDeleteUser(target) {
 		if (!await confirm({
 			title: "تحذير: حذف حساب نهائياً",
@@ -31191,6 +31258,40 @@ function DirectoryView({ user, branch = "activity", users, groups = [], submissi
 								className: "w-3.5 h-3.5",
 								"aria-hidden": "true"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: allVisibleCodesRevealed ? "حجب جميع الرموز" : "فك حجب الرموز" })]
+						}),
+						canManageDirectory && roleFilter !== "groups" && activeControllableUsers.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							disabled: bulkTogglingActive,
+							onClick: () => void handleBulkSetActive(false),
+							className: "touch-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100/80 dark:hover:bg-rose-900/50 text-rose-800 dark:text-rose-200 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60",
+							children: [bulkTogglingActive ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+								className: "w-3.5 h-3.5 animate-spin",
+								"aria-hidden": "true"
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserX, {
+								className: "w-3.5 h-3.5",
+								"aria-hidden": "true"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+								"إيقاف الكل (",
+								activeControllableUsers.length,
+								")"
+							] })]
+						}),
+						canManageDirectory && roleFilter !== "groups" && inactiveControllableUsers.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							disabled: bulkTogglingActive,
+							onClick: () => void handleBulkSetActive(true),
+							className: "touch-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-700/70 bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60",
+							children: [bulkTogglingActive ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+								className: "w-3.5 h-3.5 animate-spin",
+								"aria-hidden": "true"
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserCheck, {
+								className: "w-3.5 h-3.5",
+								"aria-hidden": "true"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+								"تفعيل الكل (",
+								inactiveControllableUsers.length,
+								")"
+							] })]
 						}),
 						canAddUsers && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",

@@ -3880,6 +3880,89 @@ app.patch('/api/users/:id', requireAuth, async (req, res) => {
   }
 });
 
+app.post('/api/users/bulk-active', requireAuth, async (req, res) => {
+  try {
+    await ensureReady();
+    const branch = req.authBranch || 'activity';
+    const actor = req.user;
+    if (!canAccessDirectoryForBranch(actor, branch)) {
+      return res.status(403).json({
+        error: isSecondaryBranch(branch)
+          ? 'إدارة حالة الحسابات تتطلب صلاحية إدارة الأفراد والصلاحيات'
+          : 'إدارة حالة الحسابات تتطلب امتلاك كامل الصلاحيات الإدارية',
+      });
+    }
+    const body = req.body || {};
+    if (typeof body.isActive !== 'boolean') {
+      return res.status(400).json({ error: 'يرجى تحديد الحالة المطلوبة (تفعيل أو إيقاف)' });
+    }
+    const nextActive = body.isActive;
+    const requestedIds = Array.isArray(body.userIds)
+      ? new Set(body.userIds.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))
+      : null;
+
+    const actorIsSupreme = isSupremePresident(actor);
+    const allUsers = await listAllUsersForGroups(branch);
+    const eligibleIds = allUsers
+      .filter((u) => {
+        if (requestedIds && !requestedIds.has(u.id)) return false;
+        if (u.id === actor.id) return false;
+        if (isSupremePresident(u)) return false;
+        if (u.role === 'president' && !actorIsSupreme) return false;
+        return Boolean(u.isActive) !== nextActive;
+      })
+      .map((u) => u.id);
+
+    let updatedIds = [];
+    if (eligibleIds.length > 0) {
+      if (!isNeon) {
+        const db = readLocal();
+        const usersKey = getLocalUsersKey(branch);
+        const idSet = new Set(eligibleIds);
+        for (const u of db[usersKey] || []) {
+          if (idSet.has(u.id) && Boolean(u.isActive) !== nextActive) {
+            u.isActive = nextActive;
+            updatedIds.push(u.id);
+          }
+        }
+        if (updatedIds.length > 0) writeLocal(db);
+      } else {
+        const tableName = getPgUsersTable(branch);
+        const r = await getPool().query(
+          `UPDATE ${tableName} SET is_active = $1 WHERE id = ANY($2::int[]) AND is_active IS DISTINCT FROM $1 RETURNING id`,
+          [nextActive, eligibleIds]
+        );
+        updatedIds = (r.rows || []).map((row) => Number(row.id)).filter((n) => Number.isInteger(n) && n > 0);
+        for (const uid of updatedIds) {
+          invalidateUserCache(uid, branch);
+        }
+      }
+    }
+
+    if (updatedIds.length > 0) {
+      await recordAuditLog(
+        actor,
+        {
+          category: 'users',
+          action: nextActive ? 'user.bulk_activate' : 'user.bulk_deactivate',
+          actionLabel: nextActive ? 'تفعيل جماعي للحسابات' : 'إيقاف جماعي للحسابات',
+          targetType: 'users',
+          targetId: null,
+          targetName: `${updatedIds.length} حساب`,
+          details: nextActive
+            ? `تم تفعيل ${updatedIds.length} حساب دفعة واحدة`
+            : `تم إيقاف ${updatedIds.length} حساب مؤقتاً دفعة واحدة (مع بقاء حسابك وحساب الرئيس المؤسس نشطين)`,
+        },
+        branch
+      );
+    }
+    res.json({ ok: true, updatedCount: updatedIds.length, updatedIds });
+  } catch (err) {
+    console.error('Bulk user active error:', err);
+    res.status(500).json({ error: 'تعذر تحديث حالة الحسابات دفعة واحدة' });
+  }
+});
+
 app.delete('/api/users/:id', requireAuth, async (req, res) => {
   try {
     const branch = req.authBranch || 'activity';

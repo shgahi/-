@@ -5497,6 +5497,16 @@
       background-color: var(--color-rose-100);
     }
 
+    .hover\:bg-rose-100\/80:hover {
+      background-color: #ffe4e6cc;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-rose-100\/80:hover {
+        background-color: color-mix(in oklab, var(--color-rose-100) 80%, transparent);
+      }
+    }
+
     .hover\:bg-rose-700:hover {
       background-color: var(--color-rose-700);
     }
@@ -8334,6 +8344,16 @@
       }
     }
 
+    .dark\:hover\:bg-emerald-900\/50:where(.dark, .dark *):hover {
+      background-color: #004e3b80;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .dark\:hover\:bg-emerald-900\/50:where(.dark, .dark *):hover {
+        background-color: color-mix(in oklab, var(--color-emerald-900) 50%, transparent);
+      }
+    }
+
     .dark\:hover\:bg-emerald-900\/60:where(.dark, .dark *):hover {
       background-color: #004e3b99;
     }
@@ -8405,6 +8425,16 @@
     @supports (color: color-mix(in lab, red, red)) {
       .dark\:hover\:bg-red-950\/80:where(.dark, .dark *):hover {
         background-color: color-mix(in oklab, var(--color-red-950) 80%, transparent);
+      }
+    }
+
+    .dark\:hover\:bg-rose-900\/50:where(.dark, .dark *):hover {
+      background-color: #8b083680;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .dark\:hover\:bg-rose-900\/50:where(.dark, .dark *):hover {
+        background-color: color-mix(in oklab, var(--color-rose-900) 50%, transparent);
       }
     }
 
